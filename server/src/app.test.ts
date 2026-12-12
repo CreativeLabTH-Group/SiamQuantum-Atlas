@@ -99,4 +99,49 @@ describe('SiamQuantum Hono API', () => {
     expect(body.ok).toBe(false)
     expect(body.error.code).toBe('not_found')
   })
+
+  it('applies Kaggle-for-Quantum schema migrations idempotently', () => {
+    ensureSqliteSchema(database)
+
+    const migrations = database
+      .query('SELECT filename FROM schema_migrations ORDER BY filename ASC')
+      .all() as Array<{ filename: string }>
+    expect(migrations.map((m) => m.filename)).toEqual(['0001_schema.sql', '0002_kaggle_schema.sql'])
+
+    const tables = database
+      .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('datasets', 'dataset_versions', 'benchmarks', 'benchmark_submissions') ORDER BY name ASC")
+      .all() as Array<{ name: string }>
+    expect(tables.map((t) => t.name)).toEqual([
+      'benchmark_submissions',
+      'benchmarks',
+      'dataset_versions',
+      'datasets',
+    ])
+
+    const now = new Date().toISOString()
+    database.run(
+      `INSERT INTO local_users (id, email, password_salt, password_hash, role, created_at, updated_at)
+       VALUES ('kaggle-schema-user', 'kaggle-schema@example.com', 'salt', 'hash', 'user', ?, ?)`,
+      [now, now]
+    )
+    database.run(
+      `INSERT INTO datasets (slug, owner_id, title, domain, created_at, updated_at)
+       VALUES ('bell-state-benchmark', 'kaggle-schema-user', 'Bell State Corpus', 'quantum-ml', ?, ?)`,
+      [now, now]
+    )
+    const dataset = database.query("SELECT id FROM datasets WHERE slug = 'bell-state-benchmark'").get() as { id: number }
+    database.run(
+      `INSERT INTO dataset_versions (dataset_id, version_tag, storage_key, file_name, sha256, size_bytes, created_by, created_at)
+       VALUES (?, 'v1.0.0', 'datasets/1/v1.0.0.json', 'v1.0.0.json', 'abc123', 42, 'kaggle-schema-user', ?)`,
+      [dataset.id, now]
+    )
+
+    expect(() =>
+      database.run(
+        `INSERT INTO dataset_versions (dataset_id, version_tag, storage_key, file_name, sha256, size_bytes, created_by, created_at)
+         VALUES (?, 'v1.0.0', 'datasets/1/dup.json', 'dup.json', 'def456', 10, 'kaggle-schema-user', ?)`,
+        [dataset.id, now]
+      )
+    ).toThrow()
+  })
 })

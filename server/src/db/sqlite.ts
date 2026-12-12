@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Executor, Row } from './client'
 
@@ -28,11 +28,16 @@ function hasColumn(db: Database, table: string, column: string): boolean {
 }
 
 export function ensureSqliteSchema(db: Database): void {
-  const schema = readFileSync(
-    join(import.meta.dir, '..', '..', 'migrations', 'd1', '0001_schema.sql'),
-    'utf8'
-  )
-  db.exec(schema)
+  const migrationsDir = join(import.meta.dir, '..', '..', 'migrations', 'd1')
+  const migrationFiles = readdirSync(migrationsDir)
+    .filter((file) => file.endsWith('.sql'))
+    .sort()
+
+  for (const filename of migrationFiles) {
+    const schema = readFileSync(join(migrationsDir, filename), 'utf8')
+    db.exec(schema)
+    db.run('INSERT OR IGNORE INTO schema_migrations (filename) VALUES (?)', [filename])
+  }
 
   const columns: Array<[string, string, string]> = [
     ['local_users', 'organization', 'TEXT'],
