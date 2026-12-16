@@ -145,6 +145,8 @@ describe('SiamQuantum Hono API', () => {
       '0001_schema.sql',
       '0002_kaggle_schema.sql',
       '0003_slug_owner_uniqueness.sql',
+      '0004_competition_rules.sql',
+      '0005_kaggle_expansion.sql',
     ])
 
     const tables = database
@@ -1138,5 +1140,357 @@ measure q[1] -> c[1];`
     expect(aliceGlobal.dataset_count).toBeGreaterThanOrEqual(1)
     expect(aliceGlobal.first_place_count).toBeGreaterThanOrEqual(1)
     expect(aliceGlobal.points).toBeGreaterThanOrEqual(110)
+  })
+
+  it('enforces competition rules, submission limits (#26), public researcher profiles (#7), and admin moderation (#8)', async () => {
+    const admin = await registerUser('comp-admin')
+    database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
+    const alice = await registerUser('comp-alice')
+    const bob = await registerUser('comp-bob')
+
+    const dsRes = await app.request('/api/datasets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ title: 'Competition Ground Truth', domain: 'quantum-ml' }),
+    })
+    const ds = ((await dsRes.json()) as any).data.dataset
+    const verRes = await app.request(`/api/datasets/${ds.slug}/versions`, {
+      method: 'POST',
+      headers: { Cookie: alice.cookie },
+      body: artifactForm({ version_tag: 'v1.0.0' }, 'truth.csv', 'id,target\n1,a\n2,b\n', 'text/csv'),
+    })
+    const versionId = ((await verRes.json()) as any).data.version.id
+
+    // #26 Competition with rules_text and submission_limit_per_user = 1
+    const bmRes = await app.request('/api/benchmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Rules Limited Challenge',
+        slug: 'rules-limited-challenge',
+        task_type: 'classification',
+        metric_name: 'accuracy',
+        dataset_id: ds.id,
+        dataset_version_id: versionId,
+        rules_text: 'One submission per researcher. No external leaks.',
+        submission_limit_per_user: 1,
+      }),
+    })
+    expect(bmRes.status).toBe(201)
+    const bmBody = (await bmRes.json()) as any
+    expect(bmBody.data.benchmark.rules_text).toBe('One submission per researcher. No external leaks.')
+    expect(bmBody.data.benchmark.submission_limit_per_user).toBe(1)
+
+    const sub1 = await app.request('/api/benchmarks/rules-limited-challenge/submissions', {
+      method: 'POST',
+      headers: { Cookie: bob.cookie },
+      body: artifactForm({ title: 'Bob First' }, 'p.csv', 'id,prediction\n1,a\n2,b\n', 'text/csv'),
+    })
+    expect(sub1.status).toBe(201)
+    const sub1Id = ((await sub1.json()) as any).data.submission.id
+
+    const sub2 = await app.request('/api/benchmarks/rules-limited-challenge/submissions', {
+      method: 'POST',
+      headers: { Cookie: bob.cookie },
+      body: artifactForm({ title: 'Bob Over Limit' }, 'p.csv', 'id,prediction\n1,a\n2,b\n', 'text/csv'),
+    })
+    expect(sub2.status).toBe(409)
+    expect(((await sub2.json()) as any).error.code).toBe('benchmark_submission_limit_exceeded')
+
+    // #7 Public researcher profile (no email/password_hash leaked)
+    const profileRes = await app.request(`/api/researchers/${bob.userId}`)
+    expect(profileRes.status).toBe(200)
+    const profileText = await profileRes.text()
+    expect(profileText).not.toContain('password_hash')
+    expect(profileText).not.toContain('@siamquantum.test')
+    const profileBody = JSON.parse(profileText)
+    expect(profileBody.data.leaderboard_placements.length).toBe(1)
+
+    // #8 Admin moderation: non-admin 403, admin moderates dataset/benchmark/submission + audit log
+    const nonAdminMod = await app.request('/api/admin/datasets', { headers: { Cookie: alice.cookie } })
+    expect(nonAdminMod.status).toBe(403)
+
+    const hideDs = await app.request(`/api/admin/datasets/${ds.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ moderation_status: 'hidden' }),
+    })
+    expect(hideDs.status).toBe(200)
+    expect((await app.request(`/api/datasets/${ds.slug}`)).status).toBe(404)
+
+    const approveDs = await app.request(`/api/admin/datasets/${ds.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ moderation_status: 'approved', visibility: 'public' }),
+    })
+    expect(approveDs.status).toBe(200)
+    expect((await app.request(`/api/datasets/${ds.slug}`)).status).toBe(200)
+
+    const disqSub = await app.request(`/api/admin/benchmark-submissions/${sub1Id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ status: 'disqualified', error_text: 'Flagged in QA' }),
+    })
+    expect(disqSub.status).toBe(200)
+
+    const closeBm = await app.request(`/api/admin/benchmarks/${bmBody.data.benchmark.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ status: 'closed' }),
+    })
+    expect(closeBm.status).toBe(200)
+
+    const auditRows = database
+      .query("SELECT action FROM admin_audit_log WHERE target_type IN ('dataset', 'benchmark', 'benchmark_submission')")
+      .all() as Array<{ action: string }>
+    expect(auditRows.length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('passes #16 E2E smoke loop and #17 security & privacy boundary audit', async () => {
+    const admin = await registerUser('e2e-admin')
+    database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
+    const researcher = await registerUser('e2e-researcher')
+    const outsider = await registerUser('e2e-outsider')
+
+    // #16 E2E: register -> publish dataset -> upload truth -> create benchmark -> submit -> leaderboard -> download & SHA-256
+    const dsCreate = await app.request('/api/datasets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: researcher.cookie },
+      body: JSON.stringify({ title: 'E2E Smoke Corpus', domain: 'quantum-computing', license: 'MIT' }),
+    })
+    expect(dsCreate.status).toBe(201)
+    const ds = ((await dsCreate.json()) as any).data.dataset
+
+    const truthCsv = 'id,target\n1,0.9\n2,0.8\n'
+    const expectedSha = createHash('sha256').update(truthCsv).digest('hex')
+    const verUpload = await app.request(`/api/datasets/${ds.slug}/versions`, {
+      method: 'POST',
+      headers: { Cookie: researcher.cookie },
+      body: artifactForm({ version_tag: 'v1.0.0' }, 'truth.csv', truthCsv, 'text/csv'),
+    })
+    expect(verUpload.status).toBe(201)
+    const verId = ((await verUpload.json()) as any).data.version.id
+
+    const bmCreate = await app.request('/api/benchmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'E2E Fidelity Benchmark',
+        task_type: 'regression',
+        metric_name: 'fidelity',
+        dataset_id: ds.id,
+        dataset_version_id: verId,
+      }),
+    })
+    expect(bmCreate.status).toBe(201)
+    const bm = ((await bmCreate.json()) as any).data.benchmark
+
+    const sub = await app.request(`/api/benchmarks/${bm.slug}/submissions`, {
+      method: 'POST',
+      headers: { Cookie: outsider.cookie },
+      body: artifactForm({ title: 'Outsider Pred' }, 'pred.csv', 'id,prediction\n1,0.9\n2,0.8\n', 'text/csv'),
+    })
+    expect(sub.status).toBe(201)
+    expect(((await sub.json()) as any).data.submission.score).toBe(1)
+
+    const lb = await app.request(`/api/benchmarks/${bm.slug}/leaderboard`)
+    expect(lb.status).toBe(200)
+    const lbText = await lb.text()
+    expect(lbText).not.toContain('password_hash')
+    expect(lbText).not.toContain('@siamquantum.test')
+    expect(lbText).not.toContain('storage_key')
+
+    const dl = await app.request(`/api/datasets/${ds.slug}/versions/v1.0.0/download`)
+    expect(dl.status).toBe(200)
+    expect(dl.headers.get('x-checksum-sha256')).toBe(expectedSha)
+    expect(createHash('sha256').update(await dl.text()).digest('hex')).toBe(expectedSha)
+
+    // #17 Security & privacy checks: path traversal, CORS, HttpOnly/SameSite cookies
+    const traversal = await app.request(`/api/datasets/${ds.slug}/versions/..%2F..%2Fetc%2Fpasswd/download`)
+    expect(traversal.status).toBe(404)
+
+    const corsRes = await app.request('/api/datasets', {
+      headers: { Origin: 'http://localhost:5173' },
+    })
+    expect(corsRes.headers.get('access-control-allow-origin')).toBe('http://localhost:5173')
+    expect(corsRes.headers.get('access-control-allow-credentials')).toBe('true')
+
+    const loginEmail = `cookie-check-${Date.now()}@siamquantum.test`
+    await app.request('/api/auth/local/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: loginEmail, password: 'Password123!', display_name: 'Cookie Check' }),
+    })
+    const loginRes = await app.request('/api/auth/local/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: loginEmail, password: 'Password123!' }),
+    })
+    const setCookie = loginRes.headers.get('set-cookie') ?? ''
+    expect(setCookie).toContain('HttpOnly')
+    expect(setCookie).toContain('SameSite=Lax')
+  })
+
+  it('supports Kaggle expansion #20 notebooks, #21 discussions, #22 teams, #23 models, #24 courses, #25 medals & notifications', async () => {
+    const admin = await registerUser('exp-admin')
+    database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
+    const alice = await registerUser('exp-alice')
+    const bob = await registerUser('exp-bob')
+
+    // Dataset & benchmark for attachments
+    const ds = ((await (await app.request('/api/datasets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ title: 'Expansion Dataset' }),
+    })).json()) as any).data.dataset
+    const ver = ((await (await app.request(`/api/datasets/${ds.slug}/versions`, {
+      method: 'POST',
+      headers: { Cookie: alice.cookie },
+      body: artifactForm({ version_tag: 'v1.0.0' }, 't.csv', 'id,target\n1,a\n', 'text/csv'),
+    })).json()) as any).data.version
+    const bm = ((await (await app.request('/api/benchmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Expansion Bench',
+        task_type: 'classification',
+        metric_name: 'accuracy',
+        dataset_id: ds.id,
+        dataset_version_id: ver.id,
+      }),
+    })).json()) as any).data.benchmark
+
+    // #20 Notebooks (public/private visibility, queued outside Hono)
+    const nbPub = await app.request('/api/notebooks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({
+        title: 'Quantum Circuit Analysis',
+        dataset_id: ds.id,
+        dataset_version_id: ver.id,
+        benchmark_id: bm.id,
+        code_content: 'print("hello quantum")',
+        visibility: 'public',
+      }),
+    })
+    expect(nbPub.status).toBe(201)
+    const nbPriv = await app.request('/api/notebooks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ title: 'Private Notes', visibility: 'private' }),
+    })
+    expect(nbPriv.status).toBe(201)
+    const privSlug = ((await nbPriv.json()) as any).data.notebook.slug
+    expect((await app.request(`/api/notebooks/${privSlug}`, { headers: { Cookie: bob.cookie } })).status).toBe(404)
+    const queueRes = await app.request(`/api/notebooks/${((await nbPub.json()) as any).data.notebook.slug}/queue`, {
+      method: 'POST',
+      headers: { Cookie: alice.cookie },
+    })
+    expect(queueRes.status).toBe(200)
+    expect(((await queueRes.json()) as any).data.notebook.execution_status).toBe('queued')
+
+    // #21 Discussions (thread, reply, author edit, admin moderate -> audit log)
+    const threadRes = await app.request('/api/discussions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ target_type: 'dataset', target_id: ds.id, title: 'Qubit Noise?', body: 'How was noise calibrated?' }),
+    })
+    expect(threadRes.status).toBe(201)
+    const threadId = ((await threadRes.json()) as any).data.thread.id
+    const replyRes = await app.request(`/api/discussions/${threadId}/replies`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+      body: JSON.stringify({ body: 'Calibrated on IBMQ.' }),
+    })
+    expect(replyRes.status).toBe(201)
+    expect((await app.request(`/api/discussions?target_type=dataset&target_id=${ds.id}`)).status).toBe(200)
+    const modThread = await app.request(`/api/admin/discussions/${threadId}/moderate`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ status: 'hidden' }),
+    })
+    expect(modThread.status).toBe(200)
+
+    // #22 Teams (create, invite, accept, team submission, team leaderboard)
+    const teamRes = await app.request('/api/teams', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ name: 'Bangkok Qubits' }),
+    })
+    expect(teamRes.status).toBe(201)
+    const teamId = ((await teamRes.json()) as any).data.team.id
+    expect((await app.request(`/api/teams/${teamId}/invite`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ user_id: bob.userId }),
+    })).status).toBe(201)
+    expect((await app.request(`/api/teams/${teamId}/respond`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+      body: JSON.stringify({ action: 'accept' }),
+    })).status).toBe(200)
+    const teamSub = await app.request(`/api/benchmarks/${bm.slug}/submissions`, {
+      method: 'POST',
+      headers: { Cookie: bob.cookie },
+      body: artifactForm({ title: 'Team Entry', team_id: String(teamId) }, 'p.csv', 'id,prediction\n1,a\n', 'text/csv'),
+    })
+    expect(teamSub.status).toBe(201)
+    const teamLb = ((await (await app.request(`/api/benchmarks/${bm.slug}/leaderboard`)).json()) as any)
+    expect(teamLb.data.items[0].team.name).toBe('Bangkok Qubits')
+
+    // #23 Models catalog
+    const modelRes = await app.request('/api/models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ title: 'Qiskit Transpiler v1', framework: 'qiskit' }),
+    })
+    expect(modelRes.status).toBe(201)
+    const modelSlug = ((await modelRes.json()) as any).data.model.slug
+    const modelVer = await app.request(`/api/models/${modelSlug}/versions`, {
+      method: 'POST',
+      headers: { Cookie: alice.cookie },
+      body: artifactForm({ version_tag: 'v1.0.0' }, 'weights.json', '{"weights":[1,2]}', 'application/json'),
+    })
+    expect(modelVer.status).toBe(201)
+    const modelDl = await app.request(`/api/models/${modelSlug}/versions/v1.0.0/download`)
+    expect(modelDl.status).toBe(200)
+    expect(modelDl.headers.get('x-checksum-sha256')).toHaveLength(64)
+
+    // #24 Courses
+    const courseRes = await app.request('/api/courses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Intro to Quantum ML',
+        status: 'published',
+        lessons: [{ title: 'Lesson 1', content_md: '# Welcome', dataset_id: ds.id, benchmark_id: bm.id }],
+      }),
+    })
+    expect(courseRes.status).toBe(201)
+    const courseBody = (await courseRes.json()) as any
+    const lessonId = courseBody.data.lessons[0].id
+    const completeRes = await app.request(`/api/courses/${courseBody.data.course.slug}/lessons/${lessonId}/complete`, {
+      method: 'POST',
+      headers: { Cookie: bob.cookie },
+    })
+    expect(completeRes.status).toBe(200)
+
+    // #25 Medals, rankings & notifications
+    const medalSync = await app.request('/api/admin/medals/sync', {
+      method: 'POST',
+      headers: { Cookie: admin.cookie },
+    })
+    expect(medalSync.status).toBe(200)
+    const rankings = await app.request('/api/rankings/users')
+    expect(rankings.status).toBe(200)
+    const rankText = await rankings.text()
+    expect(rankText).not.toContain('password_hash')
+    expect(rankText).not.toContain('@siamquantum.test')
+
+    const aliceNotifs = ((await (await app.request('/api/notifications', { headers: { Cookie: alice.cookie } })).json()) as any).data.items
+    expect(aliceNotifs.some((n: any) => n.kind === 'discussion_reply')).toBe(true)
+    const bobNotifs = ((await (await app.request('/api/notifications', { headers: { Cookie: bob.cookie } })).json()) as any).data.items
+    expect(bobNotifs.some((n: any) => n.kind === 'team_invite')).toBe(true)
+    expect(bobNotifs.some((n: any) => n.kind === 'medal_awarded')).toBe(true)
   })
 })

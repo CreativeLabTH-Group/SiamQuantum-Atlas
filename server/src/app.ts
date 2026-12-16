@@ -11,6 +11,14 @@ import { avatarRoutes } from './routes/avatar'
 import { datasetRoutes } from './routes/datasets'
 import { benchmarkRoutes } from './routes/benchmarks'
 import { leaderboardRoutes } from './routes/leaderboards'
+import { researcherRoutes } from './routes/researchers'
+import { adminRoutes } from './routes/admin'
+import { notebookRoutes } from './routes/notebooks'
+import { discussionRoutes } from './routes/discussions'
+import { teamRoutes } from './routes/teams'
+import { modelRoutes } from './routes/models'
+import { courseRoutes } from './routes/courses'
+import { communityRoutes } from './routes/community'
 import type { AppEnv } from './db/client'
 
 export const app = new Hono<AppEnv>()
@@ -50,6 +58,14 @@ app.route('/api', submissionRoutes)
 app.route('/api', datasetRoutes)
 app.route('/api', benchmarkRoutes)
 app.route('/api', leaderboardRoutes)
+app.route('/api', researcherRoutes)
+app.route('/api', adminRoutes)
+app.route('/api', notebookRoutes)
+app.route('/api', discussionRoutes)
+app.route('/api', teamRoutes)
+app.route('/api', modelRoutes)
+app.route('/api', courseRoutes)
+app.route('/api', communityRoutes)
 app.route('/api', exportRoutes)
 app.route('/api', systemRoutes)
 
