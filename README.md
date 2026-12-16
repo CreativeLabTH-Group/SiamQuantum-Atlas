@@ -74,6 +74,8 @@ R2_BUCKET=qatlas-storage
 
 Create an R2 API token with **Object Read & Write** for the bucket. The browser only talks to the Hono API; credentials never reach the frontend.
 
+When R2 is not configured, the local Bun runtime stores objects on disk instead (default: `storage/` next to the SQLite file, or `STORAGE_LOCAL_PATH`).
+
 - `POST /api/profile/avatar` — authenticated multipart upload
 - `GET /api/avatar/:userId/:file` — public cached image
 - The object key is stored as `/api/avatar/...` in `local_users.avatar_url`

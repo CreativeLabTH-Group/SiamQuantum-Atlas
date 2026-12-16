@@ -31,6 +31,7 @@ export interface AppBindings {
   R2_ACCESS_KEY_ID?: string
   R2_SECRET_ACCESS_KEY?: string
   R2_BUCKET?: string
+  STORAGE_LOCAL_PATH?: string
   YOUTUBE_API_KEY?: string
   GDELT_BASE_URL?: string
   OPENCODE_API_KEY?: string

@@ -3,9 +3,11 @@ import { setLocalSqlExecutor } from './db/client'
 import { createBunSqliteExecutor, ensureSqliteSchema, openSqlite } from './db/sqlite'
 
 const port = Number(process.env.PORT ?? 8766)
-const sqlitePath =
-  process.env.SQLITE_PATH ??
-  new URL('../../data/processed/siamquantum_atlas.db', import.meta.url).pathname
+const repoRoot = new URL('../../', import.meta.url)
+const sqlitePath = process.env.SQLITE_PATH
+  ? new URL(process.env.SQLITE_PATH, repoRoot).pathname
+  : new URL('data/processed/siamquantum_atlas.db', repoRoot).pathname
+process.env.SQLITE_PATH = sqlitePath
 
 const database = openSqlite(sqlitePath)
 ensureSqliteSchema(database)

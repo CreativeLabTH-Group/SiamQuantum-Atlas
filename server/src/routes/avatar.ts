@@ -28,7 +28,7 @@ avatarRoutes.post('/profile/avatar', async (c) => {
 
   const storage = getStorage(c)
   if (!storage) {
-    return fail(c, 503, 'storage_not_configured', 'R2 storage is not configured.')
+    return fail(c, 503, 'storage_not_configured', 'Object storage is not configured.')
   }
 
   const body = await c.req.parseBody()
@@ -78,7 +78,7 @@ avatarRoutes.get('/avatar/:userId/:file', async (c) => {
 
   const storage = getStorage(c)
   if (!storage) {
-    return fail(c, 503, 'storage_not_configured', 'R2 storage is not configured.')
+    return fail(c, 503, 'storage_not_configured', 'Object storage is not configured.')
   }
 
   const object = await storage.get(`avatars/${userId}/${file}`)

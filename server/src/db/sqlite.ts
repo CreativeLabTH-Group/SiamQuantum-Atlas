@@ -33,7 +33,21 @@ export function ensureSqliteSchema(db: Database): void {
     .filter((file) => file.endsWith('.sql'))
     .sort()
 
+  const hasMigrationsTable = Boolean(
+    db
+      .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'")
+      .get()
+  )
+  const applied = new Set<string>(
+    hasMigrationsTable
+      ? (db.query('SELECT filename FROM schema_migrations').all() as Array<{ filename: string }>).map(
+          (row) => row.filename
+        )
+      : []
+  )
+
   for (const filename of migrationFiles) {
+    if (applied.has(filename)) continue
     const schema = readFileSync(join(migrationsDir, filename), 'utf8')
     db.exec(schema)
     db.run('INSERT OR IGNORE INTO schema_migrations (filename) VALUES (?)', [filename])

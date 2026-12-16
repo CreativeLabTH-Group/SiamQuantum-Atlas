@@ -18,6 +18,7 @@ docs/
 Screenshot*.png
 scripts/download_geoip.sh
 
+context
 
 # data
 data/raw/
