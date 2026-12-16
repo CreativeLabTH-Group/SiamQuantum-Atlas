@@ -896,11 +896,12 @@ export function useBenchmarkLeaderboardQuery(slug: Ref<string>, owner?: Ref<stri
 export function useSubmitBenchmarkMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: { slug: string; owner?: string; title: string; notes?: string; file: File }) => {
+    mutationFn: async (payload: { slug: string; owner?: string; title: string; notes?: string; team_id?: number | null; file: File }) => {
       const fd = new FormData()
       fd.set('title', payload.title.trim())
       if (payload.notes?.trim()) fd.set('notes', payload.notes.trim())
-      fd.set('file', payload.file)
+      if (payload.team_id) fd.set('team_id', String(payload.team_id))
+      formFileSet: fd.set('file', payload.file)
 
       const search = new URLSearchParams()
       if (payload.owner) search.set('owner', payload.owner)
@@ -1089,6 +1090,454 @@ export function useAdminUpdateBenchmarkMutation() {
     },
   })
 }
+
+// ---------- #20 Notebooks ----------
+
+export interface NotebookItem {
+  id: number
+  slug: string
+  owner_id: string
+  title: string
+  summary: string | null
+  language: 'python' | 'qasm' | 'typescript'
+  code_content?: string
+  execution_status: string
+  dataset_id: number | null
+  dataset_version_id: number | null
+  benchmark_id: number | null
+  visibility: 'public' | 'private'
+  owner_name: string
+  owner_avatar?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export function useNotebooksQuery(q?: Ref<string>) {
+  return useQuery({
+    queryKey: computed(() => ['notebooks', q?.value ?? '']),
+    queryFn: async () => {
+      const qs = q?.value?.trim() ? `?q=${encodeURIComponent(q.value.trim())}` : ''
+      const res = await fetch(`/api/notebooks${qs}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load notebooks')
+      return json.data.items as NotebookItem[]
+    },
+  })
+}
+
+export function useNotebookDetailQuery(slug: Ref<string>, owner?: Ref<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => ['notebooks', 'detail', slug.value, owner?.value ?? '']),
+    enabled: computed(() => Boolean(slug.value)),
+    queryFn: async () => {
+      const qs = owner?.value ? `?owner=${encodeURIComponent(owner.value)}` : ''
+      const res = await fetch(`/api/notebooks/${encodeURIComponent(slug.value)}${qs}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Notebook not found')
+      return json.data.notebook as NotebookItem
+    },
+  })
+}
+
+export function useCreateNotebookMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: {
+      title: string
+      summary?: string
+      language: 'python' | 'qasm' | 'typescript'
+      code_content: string
+      dataset_id?: number | null
+      benchmark_id?: number | null
+      visibility: 'public' | 'private'
+    }) => {
+      const res = await fetch('/api/notebooks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to create notebook')
+      return json.data.notebook as NotebookItem
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notebooks'] })
+    },
+  })
+}
+
+export function useQueueNotebookMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (slug: string) => {
+      const res = await fetch(`/api/notebooks/${encodeURIComponent(slug)}/queue`, { method: 'POST' })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to queue notebook')
+      return json.data.notebook
+    },
+    onSuccess: (_d, slug) => {
+      queryClient.invalidateQueries({ queryKey: ['notebooks', 'detail', slug] })
+    },
+  })
+}
+
+// ---------- #21 Discussions ----------
+
+export interface DiscussionThread {
+  id: number
+  target_type: 'dataset' | 'benchmark'
+  target_id: number
+  author_id: string
+  author_name: string
+  title: string
+  body: string
+  edited_at: string | null
+  created_at: string
+}
+
+export interface DiscussionReply {
+  id: number
+  discussion_id: number
+  author_id: string
+  author_name: string
+  body: string
+  edited_at: string | null
+  created_at: string
+}
+
+export function useDiscussionsQuery(targetType: 'dataset' | 'benchmark', targetId: Ref<number | undefined>) {
+  return useQuery({
+    queryKey: computed(() => ['discussions', targetType, targetId.value ?? 0]),
+    enabled: computed(() => Boolean(targetId.value)),
+    queryFn: async () => {
+      const res = await fetch(`/api/discussions?target_type=${targetType}&target_id=${targetId.value}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load discussions')
+      return json.data as { threads: DiscussionThread[]; replies: DiscussionReply[] }
+    },
+  })
+}
+
+export function useCreateDiscussionMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { target_type: 'dataset' | 'benchmark'; target_id: number; title: string; body: string }) => {
+      const res = await fetch('/api/discussions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to start discussion')
+      return json.data.thread as DiscussionThread
+    },
+    onSuccess: (_d, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['discussions', vars.target_type, vars.target_id] })
+    },
+  })
+}
+
+export function useReplyDiscussionMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { discussion_id: number; body: string; target_type: 'dataset' | 'benchmark'; target_id: number }) => {
+      const res = await fetch(`/api/discussions/${payload.discussion_id}/replies`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: payload.body }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to post reply')
+      return json.data.reply as DiscussionReply
+    },
+    onSuccess: (_d, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['discussions', vars.target_type, vars.target_id] })
+    },
+  })
+}
+
+export function useEditDiscussionMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { id: number; title?: string; body: string; target_type: 'dataset' | 'benchmark'; target_id: number }) => {
+      const res = await fetch(`/api/discussions/${payload.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: payload.title, body: payload.body }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to edit discussion')
+      return json.data.thread
+    },
+    onSuccess: (_d, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['discussions', vars.target_type, vars.target_id] })
+    },
+  })
+}
+
+// ---------- #22 Teams ----------
+
+export interface TeamMembership {
+  id: number
+  slug: string
+  name: string
+  owner_id: string
+  role: string
+  status: 'accepted' | 'invited' | 'declined'
+  created_at: string
+}
+
+export function useMyTeamsQuery(enabled: Ref<boolean>) {
+  return useQuery({
+    queryKey: ['teams', 'mine'],
+    enabled,
+    queryFn: async () => {
+      const res = await fetch('/api/teams/mine')
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load teams')
+      return json.data.items as TeamMembership[]
+    },
+  })
+}
+
+export function useCreateTeamMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const res = await fetch('/api/teams', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to create team')
+      return json.data.team
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['teams', 'mine'] }),
+  })
+}
+
+export function useInviteTeamMemberMutation() {
+  return useMutation({
+    mutationFn: async (payload: { teamId: number; userId: string }) => {
+      const res = await fetch(`/api/teams/${payload.teamId}/invite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: payload.userId }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to invite member')
+      return json.data
+    },
+  })
+}
+
+export function useRespondTeamInviteMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { teamId: number; action: 'accept' | 'decline' }) => {
+      const res = await fetch(`/api/teams/${payload.teamId}/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: payload.action }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to respond to invite')
+      return json.data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['teams', 'mine'] }),
+  })
+}
+
+// ---------- #23 Models ----------
+
+export interface ModelItem {
+  id: number
+  slug: string
+  owner_id: string
+  title: string
+  summary: string | null
+  framework: string
+  task_type: string
+  license: string
+  visibility: 'public' | 'private'
+  latest_version: string | null
+  download_count: number
+  owner_name: string
+  created_at: string
+}
+
+export interface ModelVersionItem {
+  id: number
+  model_id: number
+  version_tag: string
+  changelog: string | null
+  file_name: string
+  sha256: string
+  size_bytes: number
+  created_at: string
+}
+
+export function useModelsQuery(q?: Ref<string>) {
+  return useQuery({
+    queryKey: computed(() => ['models', q?.value ?? '']),
+    queryFn: async () => {
+      const qs = q?.value?.trim() ? `?q=${encodeURIComponent(q.value.trim())}` : ''
+      const res = await fetch(`/api/models${qs}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load models')
+      return json.data.items as ModelItem[]
+    },
+  })
+}
+
+export function useModelDetailQuery(slug: Ref<string>, owner?: Ref<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => ['models', 'detail', slug.value, owner?.value ?? '']),
+    enabled: computed(() => Boolean(slug.value)),
+    queryFn: async () => {
+      const qs = owner?.value ? `?owner=${encodeURIComponent(owner.value)}` : ''
+      const res = await fetch(`/api/models/${encodeURIComponent(slug.value)}${qs}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Model not found')
+      return json.data as { model: ModelItem; versions: ModelVersionItem[] }
+    },
+  })
+}
+
+// ---------- #24 Courses ----------
+
+export interface CourseItem {
+  id: number
+  slug: string
+  title: string
+  summary: string | null
+  level: string
+  status: string
+  owner_name: string
+  lesson_count: number
+  created_at: string
+}
+
+export interface CourseLesson {
+  id: number
+  course_id: number
+  slug: string
+  title: string
+  content_md: string
+  sort_order: number
+  dataset_id: number | null
+  benchmark_id: number | null
+  notebook_id: number | null
+}
+
+export function useCoursesQuery() {
+  return useQuery({
+    queryKey: ['courses'],
+    queryFn: async () => {
+      const res = await fetch('/api/courses')
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load courses')
+      return json.data.items as CourseItem[]
+    },
+  })
+}
+
+export function useCourseDetailQuery(slug: Ref<string>) {
+  return useQuery({
+    queryKey: computed(() => ['courses', 'detail', slug.value]),
+    enabled: computed(() => Boolean(slug.value)),
+    queryFn: async () => {
+      const res = await fetch(`/api/courses/${encodeURIComponent(slug.value)}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Course not found')
+      return json.data as { course: CourseItem; lessons: CourseLesson[]; completed_lesson_ids: number[] }
+    },
+  })
+}
+
+export function useCompleteLessonMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { slug: string; lessonId: number }) => {
+      const res = await fetch(`/api/courses/${encodeURIComponent(payload.slug)}/lessons/${payload.lessonId}/complete`, {
+        method: 'POST',
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to record lesson progress')
+      return json.data
+    },
+    onSuccess: (_d, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['courses', 'detail', vars.slug] })
+    },
+  })
+}
+
+// ---------- #25 Rankings & Notifications ----------
+
+export interface UserRankingItem {
+  rank: number
+  user: {
+    id: string
+    display_name: string
+    organization: string | null
+    avatar_url: string | null
+  }
+  gold_medals: number
+  silver_medals: number
+  bronze_medals: number
+  dataset_count: number
+  points: number
+}
+
+export interface NotificationItem {
+  id: number
+  kind: string
+  title: string
+  body: string | null
+  link: string | null
+  is_read: number
+  created_at: string
+}
+
+export function useUserRankingsQuery() {
+  return useQuery({
+    queryKey: ['rankings', 'users'],
+    queryFn: async () => {
+      const res = await fetch('/api/rankings/users')
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load rankings')
+      return json.data.items as UserRankingItem[]
+    },
+  })
+}
+
+export function useNotificationsQuery(enabled: Ref<boolean>) {
+  return useQuery({
+    queryKey: ['notifications'],
+    enabled,
+    queryFn: async () => {
+      const res = await fetch('/api/notifications')
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load notifications')
+      return json.data.items as NotificationItem[]
+    },
+  })
+}
+
+export function useMarkNotificationReadMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/notifications/${id}/read`, { method: 'PATCH' })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to mark notification read')
+      return json.data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+  })
+}
+
 
 export function useAdminBenchmarkSubmissionsQuery(enabled: Ref<boolean>) {
   return useQuery({

@@ -125,6 +125,36 @@ const navItems = computed(() => {
       icon: 'benchmarks',
     },
     {
+      name: 'Notebooks',
+      path: '/notebooks',
+      icon: 'notebooks',
+    },
+    {
+      name: 'Models',
+      path: '/models',
+      icon: 'models',
+    },
+    {
+      name: 'Courses',
+      path: '/courses',
+      icon: 'courses',
+    },
+    {
+      name: 'Teams',
+      path: '/teams',
+      icon: 'teams',
+    },
+    {
+      name: 'Rankings',
+      path: '/rankings',
+      icon: 'rankings',
+    },
+    {
+      name: 'Notifications',
+      path: '/notifications',
+      icon: 'notifications',
+    },
+    {
       name: 'Analytics',
       path: '/dashboard',
       icon: 'analytics',
@@ -209,7 +239,10 @@ const dockOffsetStyle = computed(() => ({
                 expandedView ? 'px-2.5 justify-start' : 'px-0 justify-center',
                 route.path === item.path ||
                 (item.path === '/datasets' && route.path.startsWith('/datasets')) ||
-                (item.path === '/benchmarks' && route.path.startsWith('/benchmarks'))
+                (item.path === '/benchmarks' && route.path.startsWith('/benchmarks')) ||
+                (item.path === '/notebooks' && route.path.startsWith('/notebooks')) ||
+                (item.path === '/models' && route.path.startsWith('/models')) ||
+                (item.path === '/courses' && route.path.startsWith('/courses'))
                   ? 'bg-white text-slate-950 font-bold shadow-lg shadow-white/10'
                   : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
               ]"
@@ -245,6 +278,26 @@ const dockOffsetStyle = computed(() => ({
                 <svg v-else-if="item.icon === 'benchmarks'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
                   <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
+                </svg>
+
+                <!-- Expansion Icons (#20-#25) -->
+                <svg v-else-if="item.icon === 'notebooks'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /><path d="M9 8h6M9 12h4" />
+                </svg>
+                <svg v-else-if="item.icon === 'models'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                </svg>
+                <svg v-else-if="item.icon === 'courses'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 10v6M2 10l10-5 10 5-10 5z" /><path d="M6 12v5c3 3 9 3 12 0v-5" />
+                </svg>
+                <svg v-else-if="item.icon === 'teams'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <svg v-else-if="item.icon === 'rankings'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="8" r="6" /><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+                </svg>
+                <svg v-else-if="item.icon === 'notifications'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
                 </svg>
 
                 <!-- Analytics Icon -->

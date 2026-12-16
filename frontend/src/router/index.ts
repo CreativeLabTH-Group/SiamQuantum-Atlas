@@ -14,6 +14,15 @@ const DatasetDetailPage = () => import('@/pages/DatasetDetailPage.vue')
 const BenchmarksPage = () => import('@/pages/BenchmarksPage.vue')
 const BenchmarkDetailPage = () => import('@/pages/BenchmarkDetailPage.vue')
 const ResearcherProfilePage = () => import('@/pages/ResearcherProfilePage.vue')
+const NotebooksPage = () => import('@/pages/NotebooksPage.vue')
+const NotebookDetailPage = () => import('@/pages/NotebookDetailPage.vue')
+const TeamsPage = () => import('@/pages/TeamsPage.vue')
+const ModelsPage = () => import('@/pages/ModelsPage.vue')
+const ModelDetailPage = () => import('@/pages/ModelDetailPage.vue')
+const CoursesPage = () => import('@/pages/CoursesPage.vue')
+const CourseDetailPage = () => import('@/pages/CourseDetailPage.vue')
+const RankingsPage = () => import('@/pages/RankingsPage.vue')
+const NotificationsPage = () => import('@/pages/NotificationsPage.vue')
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -33,6 +42,15 @@ export const router = createRouter({
     { path: '/benchmarks', name: 'benchmarks', component: BenchmarksPage },
     { path: '/benchmarks/:slug', name: 'benchmark-detail', component: BenchmarkDetailPage },
     { path: '/researchers/:id', name: 'researcher-profile', component: ResearcherProfilePage },
+    { path: '/notebooks', name: 'notebooks', component: NotebooksPage },
+    { path: '/notebooks/:slug', name: 'notebook-detail', component: NotebookDetailPage },
+    { path: '/teams', name: 'teams', component: TeamsPage },
+    { path: '/models', name: 'models', component: ModelsPage },
+    { path: '/models/:slug', name: 'model-detail', component: ModelDetailPage },
+    { path: '/courses', name: 'courses', component: CoursesPage },
+    { path: '/courses/:slug', name: 'course-detail', component: CourseDetailPage },
+    { path: '/rankings', name: 'rankings', component: RankingsPage },
+    { path: '/notifications', name: 'notifications', component: NotificationsPage },
     { path: '/submit-data', name: 'submit-data', component: SubmitPage },
     { path: '/login', name: 'login', component: LoginPage },
     { path: '/profile', name: 'profile', component: ProfilePage, meta: { requiresAuth: true } },
