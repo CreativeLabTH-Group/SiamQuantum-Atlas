@@ -6,6 +6,12 @@ import {
   useAdminUpdateSubmissionMutation,
   useAdminUsersQuery,
   useAdminAuditLogQuery,
+  useAdminDatasetsQuery,
+  useAdminModerateDatasetMutation,
+  useAdminBenchmarksQuery,
+  useAdminUpdateBenchmarkMutation,
+  useAdminBenchmarkSubmissionsQuery,
+  useAdminModerateSubmissionMutation,
   type AdminSubmission,
   type AdminUser,
 } from '@/api/queries'
@@ -17,7 +23,7 @@ import { THAI_PROVINCES } from '@/lib/provinces'
 const { data: authUser } = useAuthUserQuery()
 const isAdmin = computed(() => authUser.value?.role === 'admin')
 
-const activeTab = ref<'submissions' | 'access' | 'audit'>('submissions')
+const activeTab = ref<'submissions' | 'datasets' | 'benchmarks' | 'benchSubmissions' | 'access' | 'audit'>('submissions')
 const status = ref('pending')
 const category = ref('all')
 const userSearch = ref('')
@@ -31,6 +37,12 @@ const { data: adminUsers, isPending: isUsersPending, refetch: refetchUsers } =
   useAdminUsersQuery(isAdmin, userSearch)
 
 const { data: auditLog, isPending: isAuditPending } = useAdminAuditLogQuery(isAdmin)
+const { data: adminDatasets } = useAdminDatasetsQuery(isAdmin)
+const { mutateAsync: moderateDataset } = useAdminModerateDatasetMutation()
+const { data: adminBenchmarks } = useAdminBenchmarksQuery(isAdmin)
+const { mutateAsync: updateBenchmark } = useAdminUpdateBenchmarkMutation()
+const { data: adminBenchSubs } = useAdminBenchmarkSubmissionsQuery(isAdmin)
+const { mutateAsync: moderateBenchSub } = useAdminModerateSubmissionMutation()
 
 const errorMessage = computed(() => (error.value as Error | null)?.message ?? '')
 const adminCount = computed(() => (adminUsers.value ?? []).filter((user) => user.role === 'admin').length)
@@ -248,6 +260,33 @@ async function importCorpus() {
         >
           {{ t('Submissions') }}
           <span v-if="activeTab === 'submissions'" class="absolute -bottom-px left-2 right-2 h-0.5 rounded-full bg-[#ff4c2b]" />
+        </button>
+        <button
+          type="button"
+          @click="activeTab = 'datasets'"
+          class="relative px-4 sm:px-5 py-2.5 text-[11px] sm:text-xs font-mono font-bold uppercase tracking-[0.14em] transition cursor-pointer"
+          :class="activeTab === 'datasets' ? 'text-white' : 'text-white/50 hover:text-white/80'"
+        >
+          {{ t('Datasets') }}
+          <span v-if="activeTab === 'datasets'" class="absolute -bottom-px left-2 right-2 h-0.5 rounded-full bg-[#ff4c2b]" />
+        </button>
+        <button
+          type="button"
+          @click="activeTab = 'benchmarks'"
+          class="relative px-4 sm:px-5 py-2.5 text-[11px] sm:text-xs font-mono font-bold uppercase tracking-[0.14em] transition cursor-pointer"
+          :class="activeTab === 'benchmarks' ? 'text-white' : 'text-white/50 hover:text-white/80'"
+        >
+          {{ t('Benchmarks') }}
+          <span v-if="activeTab === 'benchmarks'" class="absolute -bottom-px left-2 right-2 h-0.5 rounded-full bg-[#ff4c2b]" />
+        </button>
+        <button
+          type="button"
+          @click="activeTab = 'benchSubmissions'"
+          class="relative px-4 sm:px-5 py-2.5 text-[11px] sm:text-xs font-mono font-bold uppercase tracking-[0.14em] transition cursor-pointer"
+          :class="activeTab === 'benchSubmissions' ? 'text-white' : 'text-white/50 hover:text-white/80'"
+        >
+          {{ t('Scores') }}
+          <span v-if="activeTab === 'benchSubmissions'" class="absolute -bottom-px left-2 right-2 h-0.5 rounded-full bg-[#ff4c2b]" />
         </button>
         <button
           type="button"
@@ -518,6 +557,114 @@ async function importCorpus() {
             </div>
           </article>
         </div>
+      </div>
+
+      <!-- Datasets Moderation Tab (#8) -->
+      <div v-if="activeTab === 'datasets'" class="space-y-3">
+        <div v-if="!adminDatasets?.length" class="rounded-[26px] p-8 text-center text-white" style="background: #0a3a4f;">
+          No datasets found.
+        </div>
+        <article
+          v-for="ds in adminDatasets"
+          :key="ds.id"
+          class="rounded-[22px] p-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          style="background: #0a3a4f;"
+        >
+          <div class="min-w-0">
+            <div class="text-sm font-bold truncate">{{ ds.title }}</div>
+            <div class="text-[11px] font-mono text-sky-200/75">
+              /{{ ds.slug }} · {{ ds.owner_name }} · {{ ds.visibility }} · {{ ds.moderation_status }}
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 text-xs font-semibold hover:bg-emerald-500/30"
+              @click="moderateDataset({ id: ds.id, patch: { moderation_status: 'approved', visibility: 'public' } })"
+            >
+              Approve
+            </button>
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-200 text-xs font-semibold hover:bg-rose-500/30"
+              @click="moderateDataset({ id: ds.id, patch: { moderation_status: 'hidden' } })"
+            >
+              Hide
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <!-- Benchmarks Moderation Tab (#8) -->
+      <div v-if="activeTab === 'benchmarks'" class="space-y-3">
+        <div v-if="!adminBenchmarks?.length" class="rounded-[26px] p-8 text-center text-white" style="background: #0a3a4f;">
+          No benchmarks found.
+        </div>
+        <article
+          v-for="bm in adminBenchmarks"
+          :key="bm.id"
+          class="rounded-[22px] p-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          style="background: #0a3a4f;"
+        >
+          <div class="min-w-0">
+            <div class="text-sm font-bold truncate">{{ bm.title }}</div>
+            <div class="text-[11px] font-mono text-sky-200/75">
+              /{{ bm.slug }} · {{ bm.metric_name }} · status: {{ bm.status }} · {{ bm.submission_count }} subs
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 text-xs font-semibold hover:bg-emerald-500/30"
+              @click="updateBenchmark({ id: bm.id, patch: { status: 'active' } })"
+            >
+              Activate
+            </button>
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-200 text-xs font-semibold hover:bg-amber-500/30"
+              @click="updateBenchmark({ id: bm.id, patch: { status: 'closed' } })"
+            >
+              Close
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <!-- Benchmark Submissions Moderation Tab (#8) -->
+      <div v-if="activeTab === 'benchSubmissions'" class="space-y-3">
+        <div v-if="!adminBenchSubs?.length" class="rounded-[26px] p-8 text-center text-white" style="background: #0a3a4f;">
+          No benchmark submissions found.
+        </div>
+        <article
+          v-for="sub in adminBenchSubs"
+          :key="sub.id"
+          class="rounded-[22px] p-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          style="background: #0a3a4f;"
+        >
+          <div class="min-w-0">
+            <div class="text-sm font-bold truncate">{{ sub.title }} ({{ sub.benchmark_title }})</div>
+            <div class="text-[11px] font-mono text-sky-200/75">
+              {{ sub.user_name }} · score: {{ sub.score }} · status: {{ sub.status }}
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-200 text-xs font-semibold hover:bg-rose-500/30"
+              @click="moderateBenchSub({ id: sub.id, status: 'disqualified', error_text: 'Invalidated by admin moderation' })"
+            >
+              Invalidate
+            </button>
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 text-xs font-semibold hover:bg-emerald-500/30"
+              @click="moderateBenchSub({ id: sub.id, status: 'scored' })"
+            >
+              Restore
+            </button>
+          </div>
+        </article>
       </div>
 
       <!-- Audit log -->
