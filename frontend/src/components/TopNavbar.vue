@@ -163,7 +163,7 @@ onUnmounted(() => {
 
 <template>
   <header
-    class="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#080f1b]/95 px-4 backdrop-blur-md md:px-7 lg:pl-12"
+    class="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-subtle bg-page px-4 md:px-7 lg:pl-12"
   >
     <!-- Left: Mobile Brand + Search -->
     <div class="flex min-w-0 flex-1 items-center gap-3">
@@ -182,9 +182,9 @@ onUnmounted(() => {
       </router-link>
 
       <div ref="searchContainerRef" class="relative min-w-0 flex-1 max-w-xl">
-        <form @submit.prevent="submitSearch" class="relative flex items-center">
+        <form @submit.prevent="submitSearch" class="relative flex min-w-0 items-center">
           <Search
-            class="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400"
+            class="pointer-events-none absolute left-3.5 h-4 w-4 text-muted"
             aria-hidden="true"
           />
           <input
@@ -192,14 +192,14 @@ onUnmounted(() => {
             type="search"
             :placeholder="t('Search datasets, models, benchmarks, or corpus...')"
             :aria-label="t('Search')"
-            class="h-10 w-full rounded-full border border-white/[0.1] bg-white/[0.04] pl-10 pr-9 text-sm text-white placeholder:text-slate-400 transition focus:border-cyan-400/50 focus:bg-white/[0.07] focus:outline-none"
+            class="h-10 w-full min-w-0 rounded-md border border-subtle bg-surface pl-10 pr-9 text-sm text-primary placeholder:text-muted transition-colors focus:border-accent focus:outline-none"
             @focus="isSearchFocused = true"
             @keydown.escape="isSearchFocused = false"
           />
           <button
             v-if="searchInput"
             type="button"
-            class="absolute right-2.5 flex h-6 w-6 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/10 hover:text-white"
+            class="absolute right-2.5 flex h-6 w-6 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
             :aria-label="t('Clear search')"
             @click="clearSearch"
           >
@@ -210,85 +210,85 @@ onUnmounted(() => {
         <!-- Live Search Dropdown -->
         <div
           v-if="showDropdown"
-          class="absolute left-0 right-0 top-12 z-50 max-h-[70vh] overflow-y-auto rounded-2xl border border-white/[0.12] bg-[#0b1526] p-2 shadow-2xl"
+          class="fixed left-4 right-4 top-[4.25rem] z-50 max-h-[70vh] overflow-y-auto rounded-md border border-subtle bg-surface p-2 shadow-popover sm:absolute sm:left-0 sm:right-0 sm:top-12"
         >
-          <div v-if="isSearching && !hasAnyResults" class="px-3 py-4 text-xs text-slate-400">
+          <div v-if="isSearching && !hasAnyResults" class="px-3 py-4 text-xs text-secondary">
             {{ t('Searching...') }}
           </div>
 
           <template v-else-if="hasAnyResults">
             <div v-if="results.datasets.length" class="mb-2">
-              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
                 {{ t('Datasets') }}
               </div>
               <button
                 v-for="item in results.datasets"
                 :key="`ds-${item.slug}`"
                 type="button"
-                class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-slate-200 transition hover:bg-white/[0.06] hover:text-white"
+                class="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm text-primary transition-colors hover:bg-surface-hover cursor-pointer"
                 @click="navigateResult(`/datasets/${item.slug}`)"
               >
                 <span class="truncate font-medium">{{ item.title }}</span>
-                <span class="ml-2 shrink-0 text-xs text-slate-400">{{ item.subtitle }}</span>
+                <span class="ml-2 shrink-0 text-xs text-secondary">{{ item.subtitle }}</span>
               </button>
             </div>
 
             <div v-if="results.models.length" class="mb-2">
-              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
                 {{ t('Models') }}
               </div>
               <button
                 v-for="item in results.models"
                 :key="`md-${item.slug}`"
                 type="button"
-                class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-slate-200 transition hover:bg-white/[0.06] hover:text-white"
+                class="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm text-primary transition-colors hover:bg-surface-hover cursor-pointer"
                 @click="navigateResult(`/models/${item.slug}`)"
               >
                 <span class="truncate font-medium">{{ item.title }}</span>
-                <span class="ml-2 shrink-0 text-xs text-slate-400">{{ item.subtitle }}</span>
+                <span class="ml-2 shrink-0 text-xs text-secondary">{{ item.subtitle }}</span>
               </button>
             </div>
 
             <div v-if="results.benchmarks.length" class="mb-2">
-              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
                 {{ t('Benchmarks') }}
               </div>
               <button
                 v-for="item in results.benchmarks"
                 :key="`bm-${item.slug}`"
                 type="button"
-                class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-slate-200 transition hover:bg-white/[0.06] hover:text-white"
+                class="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm text-primary transition-colors hover:bg-surface-hover cursor-pointer"
                 @click="navigateResult(`/benchmarks/${item.slug}`)"
               >
                 <span class="truncate font-medium">{{ item.title }}</span>
-                <span class="ml-2 shrink-0 text-xs text-slate-400">{{ item.subtitle }}</span>
+                <span class="ml-2 shrink-0 text-xs text-secondary">{{ item.subtitle }}</span>
               </button>
             </div>
 
             <div v-if="results.notebooks.length" class="mb-2">
-              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
                 {{ t('Notebooks') }}
               </div>
               <button
                 v-for="item in results.notebooks"
                 :key="`nb-${item.slug}`"
                 type="button"
-                class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-slate-200 transition hover:bg-white/[0.06] hover:text-white"
+                class="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm text-primary transition-colors hover:bg-surface-hover cursor-pointer"
                 @click="navigateResult(`/notebooks/${item.slug}`)"
               >
                 <span class="truncate font-medium">{{ item.title }}</span>
-                <span class="ml-2 shrink-0 text-xs text-slate-400">{{ item.subtitle }}</span>
+                <span class="ml-2 shrink-0 text-xs text-secondary">{{ item.subtitle }}</span>
               </button>
             </div>
           </template>
 
-          <div v-else class="px-3 py-3 text-xs text-slate-400">
+          <div v-else class="px-3 py-3 text-xs text-secondary">
             {{ t('No matching datasets, models, benchmarks, or notebooks.') }}
           </div>
 
           <button
             type="button"
-            class="mt-1 flex w-full items-center gap-2 rounded-xl border-t border-white/[0.06] px-3 py-2.5 text-left text-xs font-medium text-cyan-300 transition hover:bg-white/[0.06]"
+            class="mt-1 flex w-full items-center gap-2 rounded-sm border-t border-subtle px-3 py-2.5 text-left text-xs font-medium text-accent transition-colors hover:bg-surface-hover cursor-pointer"
             @click="submitSearch"
           >
             <Search class="h-3.5 w-3.5 shrink-0" />
@@ -306,11 +306,11 @@ onUnmounted(() => {
       <AppTooltip :content="t('Switch language')" side="bottom">
         <button
           type="button"
-          class="flex h-10 items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 text-xs font-medium text-slate-300 transition hover:bg-white/[0.08] hover:text-white cursor-pointer"
+          class="flex h-10 items-center gap-1.5 rounded-md border border-subtle bg-surface px-3 text-xs font-medium text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
           :aria-label="t('Switch language')"
           @click="toggleLang"
         >
-          <Globe class="h-4 w-4 shrink-0 text-slate-400" />
+          <Globe class="h-4 w-4 shrink-0 text-muted" />
           <span class="uppercase">{{ lang === 'th' ? 'TH' : 'EN' }}</span>
         </button>
       </AppTooltip>
@@ -319,13 +319,13 @@ onUnmounted(() => {
       <AppTooltip :content="t('Notifications')" side="bottom">
         <router-link
           to="/notifications"
-          class="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.08] hover:text-white no-underline"
+          class="relative flex h-10 w-10 items-center justify-center rounded-md border border-subtle bg-surface text-secondary transition-colors hover:bg-surface-hover hover:text-primary no-underline"
           :aria-label="t('Notifications')"
         >
           <Bell class="h-4 w-4" />
           <span
             v-if="isSignedIn && unreadCount > 0"
-            class="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-cyan-400 px-1 text-[10px] font-bold text-slate-950"
+            class="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white"
           >
             {{ unreadCount > 9 ? '9+' : unreadCount }}
           </span>
@@ -339,17 +339,17 @@ onUnmounted(() => {
       >
         <button
           type="button"
-          class="flex h-10 items-center gap-2.5 rounded-full border border-white/[0.08] px-2 pr-2.5 transition cursor-pointer"
+          class="flex h-10 items-center gap-2.5 rounded-md border px-2 pr-2.5 transition-colors cursor-pointer"
           :class="
             isProfilePopupOpen
-              ? 'bg-white/15 text-white'
-              : 'bg-white/[0.04] text-slate-200 hover:bg-white/[0.08] hover:text-white'
+              ? 'border-accent/40 bg-accent-tint text-primary'
+              : 'border-subtle bg-surface text-primary hover:bg-surface-hover'
           "
           :aria-label="isSignedIn ? profileName : t('Sign in')"
           @click="emit('open-profile')"
         >
           <template v-if="isSignedIn">
-            <span class="h-7 w-7 shrink-0 overflow-hidden rounded-full bg-[#080f1b]">
+            <span class="h-7 w-7 shrink-0 overflow-hidden rounded-full bg-page">
               <img v-if="profileAvatar" :src="profileAvatar" alt="" class="h-full w-full object-cover" />
               <img v-else src="/default-avatar.svg" alt="" class="h-full w-full object-cover" />
             </span>
@@ -358,7 +358,7 @@ onUnmounted(() => {
             </span>
           </template>
           <template v-else>
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-cyan-300">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-accent-tint text-accent">
               <LogIn class="h-4 w-4" />
             </span>
             <span class="hidden text-sm font-medium sm:inline">

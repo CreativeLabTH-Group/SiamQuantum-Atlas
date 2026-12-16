@@ -29,19 +29,64 @@ jobs:
         working-directory: server
         run: bun test
 
-      - name: API smoke test
+      - name: Fresh D1 migration check
+        run: |
+          rm -f /tmp/fresh_d1_test.db
+          bun -e '
+          import { Database } from "bun:sqlite";
+          import { readdirSync, readFileSync } from "node:fs";
+          import { join } from "node:path";
+          const db = new Database("/tmp/fresh_d1_test.db");
+          const dir = "server/migrations/d1";
+          for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+            db.exec(readFileSync(join(dir, file), "utf8"));
+          }
+          const tables = db.query("SELECT name FROM sqlite_master WHERE type='\''table'\'' AND name NOT LIKE '\''sqlite_%'\''").all();
+          if (tables.length < 30) throw new Error("Unexpected table count: " + tables.length);
+          db.close();
+          '
+
+      - name: API E2E smoke test
         working-directory: server
         run: |
-          SQLITE_PATH=/tmp/siamquantum_atlas.db bun src/index.ts &
+          set -euo pipefail
+          rm -f /tmp/e2e.db /tmp/e2e-cookies.txt
+          rm -rf /tmp/e2e-storage
+          mkdir -p /tmp/e2e-storage
+          SQLITE_PATH=/tmp/e2e.db STORAGE_DIR=/tmp/e2e-storage bun src/index.ts &
           API_PID=$!
-          sleep 2
-          curl --fail http://127.0.0.1:8766/healthz
-          kill $API_PID
+          trap 'kill $API_PID 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8766/healthz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.5
+          done
+
+          curl --fail -sS http://127.0.0.1:8766/healthz | grep -q '"ok":true'
+          curl --fail -sS http://127.0.0.1:8766/api/stats/summary | grep -q '"ok":true'
+          curl --fail -sS http://127.0.0.1:8766/api/datasets | grep -q '"ok":true'
+          curl --fail -sS http://127.0.0.1:8766/api/benchmarks | grep -q '"ok":true'
+
+          curl --fail -sS -c /tmp/e2e-cookies.txt -H 'Content-Type: application/json' \
+            -d '{"email":"ci-smoke@example.com","password":"ci-smoke-password-123","display_name":"CI Smoke"}' \
+            http://127.0.0.1:8766/api/auth/local/register | grep -q '"ok":true'
+
+          curl --fail -sS -b /tmp/e2e-cookies.txt -H 'Content-Type: application/json' \
+            -d '{"title":"CI Smoke Dataset","domain":"quantum-computing","license":"MIT","visibility":"public"}' \
+            http://127.0.0.1:8766/api/datasets | grep -q '"ci-smoke-dataset"'
+
+          curl --fail -sS http://127.0.0.1:8766/api/datasets/ci-smoke-dataset | grep -q '"CI Smoke Dataset"'
 
       - name: Install frontend dependencies
         working-directory: frontend
-        run: npm ci
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck frontend
+        working-directory: frontend
+        run: bun --bun ./node_modules/.bin/vue-tsc --noEmit
 
       - name: Build frontend
         working-directory: frontend
-        run: npm run build
+        run: bun --bun ./node_modules/.bin/vite build

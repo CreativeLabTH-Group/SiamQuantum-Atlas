@@ -14,6 +14,8 @@ const DatasetsPage = () => import('@/pages/DatasetsPage.vue')
 const DatasetDetailPage = () => import('@/pages/DatasetDetailPage.vue')
 const BenchmarksPage = () => import('@/pages/BenchmarksPage.vue')
 const BenchmarkDetailPage = () => import('@/pages/BenchmarkDetailPage.vue')
+const CompetitionsPage = () => import('@/pages/CompetitionsPage.vue')
+const CompetitionDetailPage = () => import('@/pages/CompetitionDetailPage.vue')
 const ResearcherProfilePage = () => import('@/pages/ResearcherProfilePage.vue')
 const NotebooksPage = () => import('@/pages/NotebooksPage.vue')
 const NotebookDetailPage = () => import('@/pages/NotebookDetailPage.vue')
@@ -42,6 +44,8 @@ export const router = createRouter({
     { path: '/datasets/:slug', name: 'dataset-detail', component: DatasetDetailPage },
     { path: '/benchmarks', name: 'benchmarks', component: BenchmarksPage },
     { path: '/benchmarks/:slug', name: 'benchmark-detail', component: BenchmarkDetailPage },
+    { path: '/competitions', name: 'competitions', component: CompetitionsPage },
+    { path: '/competitions/:slug', name: 'competition-detail', component: CompetitionDetailPage },
     { path: '/researchers/:id', name: 'researcher-profile', component: ResearcherProfilePage },
     { path: '/notebooks', name: 'notebooks', component: NotebooksPage },
     { path: '/notebooks/:slug', name: 'notebook-detail', component: NotebookDetailPage },

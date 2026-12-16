@@ -52,6 +52,16 @@ type BenchmarkRow = {
   dataset_version_file?: string | null
   dataset_version_sha256?: string | null
   submission_count?: number
+  participant_count?: number
+  joined?: number | boolean
+}
+
+type CompetitionParticipantRow = {
+  id: number
+  benchmark_id: number
+  user_id: string
+  team_id: number | null
+  joined_at: string
 }
 
 type BenchmarkSubmissionRow = {
@@ -174,6 +184,8 @@ function benchmarkPayload(row: BenchmarkRow) {
         }
       : null,
     submission_count: Number(row.submission_count ?? 0),
+    participant_count: Number(row.participant_count ?? 0),
+    joined: Boolean(row.joined),
     created_at: row.created_at,
     updated_at: row.updated_at,
   }
@@ -218,13 +230,18 @@ async function findBenchmark(
   user: LocalUser | null,
   ownerId?: string
 ): Promise<BenchmarkLookup> {
+  const userId = user?.id ?? null
   const rows = ownerId
     ? await sql<BenchmarkRow[]>`
         SELECT b.*, d.slug AS dataset_slug, d.title AS dataset_title,
                d.latest_version AS dataset_latest_version,
                v.version_tag AS dataset_version_tag, v.file_name AS dataset_version_file,
                v.sha256 AS dataset_version_sha256,
-               (SELECT COUNT(*) FROM benchmark_submissions s WHERE s.benchmark_id = b.id) AS submission_count
+               (SELECT COUNT(*) FROM benchmark_submissions s WHERE s.benchmark_id = b.id) AS submission_count,
+               (SELECT COUNT(*) FROM competition_participants cp WHERE cp.benchmark_id = b.id) AS participant_count,
+               CASE WHEN ${userId} IS NOT NULL AND EXISTS (
+                 SELECT 1 FROM competition_participants cp WHERE cp.benchmark_id = b.id AND cp.user_id = ${userId}
+               ) THEN 1 ELSE 0 END AS joined
         FROM benchmarks b
         LEFT JOIN datasets d ON d.id = b.dataset_id
         LEFT JOIN dataset_versions v ON v.id = b.dataset_version_id
@@ -236,7 +253,11 @@ async function findBenchmark(
                d.latest_version AS dataset_latest_version,
                v.version_tag AS dataset_version_tag, v.file_name AS dataset_version_file,
                v.sha256 AS dataset_version_sha256,
-               (SELECT COUNT(*) FROM benchmark_submissions s WHERE s.benchmark_id = b.id) AS submission_count
+               (SELECT COUNT(*) FROM benchmark_submissions s WHERE s.benchmark_id = b.id) AS submission_count,
+               (SELECT COUNT(*) FROM competition_participants cp WHERE cp.benchmark_id = b.id) AS participant_count,
+               CASE WHEN ${userId} IS NOT NULL AND EXISTS (
+                 SELECT 1 FROM competition_participants cp WHERE cp.benchmark_id = b.id AND cp.user_id = ${userId}
+               ) THEN 1 ELSE 0 END AS joined
         FROM benchmarks b
         LEFT JOIN datasets d ON d.id = b.dataset_id
         LEFT JOIN dataset_versions v ON v.id = b.dataset_version_id
@@ -324,12 +345,21 @@ benchmarkRoutes.get('/benchmarks', async (c) => {
     `SELECT COUNT(*) AS total FROM benchmarks b ${where}`,
     params
   )
+  const userJoinExpr = user
+    ? (() => {
+        params.push(user.id)
+        return `CASE WHEN EXISTS (SELECT 1 FROM competition_participants cp WHERE cp.benchmark_id = b.id AND cp.user_id = $${params.length}) THEN 1 ELSE 0 END AS joined`
+      })()
+    : '0 AS joined'
+
   const rows = await sql.unsafe<BenchmarkRow[]>(
     `SELECT b.*, d.slug AS dataset_slug, d.title AS dataset_title,
             d.latest_version AS dataset_latest_version,
             v.version_tag AS dataset_version_tag, v.file_name AS dataset_version_file,
             v.sha256 AS dataset_version_sha256,
-            (SELECT COUNT(*) FROM benchmark_submissions s WHERE s.benchmark_id = b.id) AS submission_count
+            (SELECT COUNT(*) FROM benchmark_submissions s WHERE s.benchmark_id = b.id) AS submission_count,
+            (SELECT COUNT(*) FROM competition_participants cp WHERE cp.benchmark_id = b.id) AS participant_count,
+            ${userJoinExpr}
      FROM benchmarks b
      LEFT JOIN datasets d ON d.id = b.dataset_id
      LEFT JOIN dataset_versions v ON v.id = b.dataset_version_id
@@ -364,6 +394,133 @@ benchmarkRoutes.get('/benchmarks/:slug', async (c) => {
     )
   }
   return ok(c, { benchmark: benchmarkPayload(lookup.benchmark) })
+})
+
+benchmarkRoutes.get('/benchmarks/:slug/participation', async (c) => {
+  const sql = getSql(c)
+  const user = await currentUser(c)
+  const ownerId = c.req.query('owner')?.trim() || undefined
+  const lookup = await findBenchmark(sql, c.req.param('slug'), user, ownerId)
+  if (lookup.status === 'not_found') {
+    return fail(c, 404, 'benchmark_not_found', 'Benchmark not found.')
+  }
+  if (lookup.status === 'ambiguous') {
+    return fail(
+      c,
+      409,
+      'benchmark_slug_ambiguous',
+      'Multiple benchmarks share this slug; specify ?owner=<owner_id>.'
+    )
+  }
+
+  const benchmark = lookup.benchmark
+  let participant: CompetitionParticipantRow | null = null
+  if (user) {
+    const [row] = await sql<CompetitionParticipantRow[]>`
+      SELECT id, benchmark_id, user_id, team_id, joined_at
+      FROM competition_participants
+      WHERE benchmark_id = ${benchmark.id} AND user_id = ${user.id}
+      LIMIT 1
+    `
+    participant = row ?? null
+  }
+
+  return ok(c, {
+    joined: Boolean(participant),
+    participant_count: Number(benchmark.participant_count ?? 0),
+    participant,
+  })
+})
+
+const joinCompetitionSchema = z.object({
+  team_id: z.number().int().positive().optional().nullable(),
+})
+
+benchmarkRoutes.post('/benchmarks/:slug/join', async (c) => {
+  const sql = getSql(c)
+  const user = await requireUser(c)
+  if (user instanceof Response) return user
+
+  const ownerId = c.req.query('owner')?.trim() || undefined
+  const lookup = await findBenchmark(sql, c.req.param('slug'), user, ownerId)
+  if (lookup.status === 'not_found') {
+    return fail(c, 404, 'benchmark_not_found', 'Benchmark not found.')
+  }
+  if (lookup.status === 'ambiguous') {
+    return fail(
+      c,
+      409,
+      'benchmark_slug_ambiguous',
+      'Multiple benchmarks share this slug; specify ?owner=<owner_id>.'
+    )
+  }
+
+  const benchmark = lookup.benchmark
+  const rawBody = await c.req.json().catch(() => ({}))
+  const parsed = joinCompetitionSchema.safeParse(rawBody ?? {})
+  if (!parsed.success) {
+    return fail(c, 422, 'competition_join_invalid', 'Invalid competition join payload.', parsed.error.flatten())
+  }
+
+  const [existing] = await sql<CompetitionParticipantRow[]>`
+    SELECT id, benchmark_id, user_id, team_id, joined_at
+    FROM competition_participants
+    WHERE benchmark_id = ${benchmark.id} AND user_id = ${user.id}
+    LIMIT 1
+  `
+  if (existing) {
+    return ok(c, {
+      joined: true,
+      already_joined: true,
+      participant: existing,
+      participant_count: Number(benchmark.participant_count ?? 1),
+    })
+  }
+
+  if (benchmark.status !== 'active') {
+    return fail(c, 409, 'benchmark_closed', 'This competition is not open for joining.')
+  }
+  if (benchmark.ends_at && Date.parse(benchmark.ends_at) < Date.now()) {
+    return fail(c, 409, 'benchmark_ended', 'This competition has ended.')
+  }
+
+  let teamId: number | null = null
+  if (parsed.data.team_id) {
+    const [member] = await sql<{ id: number }[]>`
+      SELECT id FROM team_members
+      WHERE team_id = ${parsed.data.team_id} AND user_id = ${user.id} AND status = 'accepted'
+      LIMIT 1
+    `
+    if (!member) {
+      return fail(c, 403, 'team_forbidden', 'You must be an accepted member of this team to join with it.')
+    }
+    teamId = parsed.data.team_id
+  }
+
+  const joinedAt = nowIso()
+  const [participant] = await sql<CompetitionParticipantRow[]>`
+    INSERT INTO competition_participants (benchmark_id, user_id, team_id, joined_at)
+    VALUES (${benchmark.id}, ${user.id}, ${teamId}, ${joinedAt})
+    ON CONFLICT (benchmark_id, user_id) DO UPDATE SET user_id = excluded.user_id
+    RETURNING id, benchmark_id, user_id, team_id, joined_at
+  `
+  const [countRow] = await sql<{ count: number }[]>`
+    SELECT COUNT(*) AS count FROM competition_participants WHERE benchmark_id = ${benchmark.id}
+  `
+
+  return c.json(
+    {
+      ok: true,
+      data: {
+        joined: true,
+        already_joined: false,
+        participant,
+        participant_count: Number(countRow?.count ?? 1),
+      },
+      error: null,
+    },
+    201
+  )
 })
 
 benchmarkRoutes.post('/benchmarks', async (c) => {
@@ -500,10 +657,11 @@ benchmarkRoutes.post('/benchmarks/:slug/submissions', async (c) => {
   }
 
   const now = nowIso()
-  if (benchmark.starts_at && benchmark.starts_at > now) {
+  const nowMs = Date.now()
+  if (benchmark.starts_at && Date.parse(benchmark.starts_at) > nowMs) {
     return fail(c, 409, 'benchmark_not_started', 'This benchmark has not started yet.')
   }
-  if (benchmark.ends_at && benchmark.ends_at < now) {
+  if (benchmark.ends_at && Date.parse(benchmark.ends_at) < nowMs) {
     return fail(c, 409, 'benchmark_ended', 'This benchmark has ended.')
   }
 
@@ -552,7 +710,8 @@ benchmarkRoutes.post('/benchmarks/:slug/submissions', async (c) => {
         `Team submission limit (${benchmark.submission_limit_per_team}) reached for this competition.`
       )
     }
-  } else if (benchmark.submission_limit_per_user) {
+  }
+  if (benchmark.submission_limit_per_user) {
     const [userCount] = await sql<{ count: number }[]>`
       SELECT COUNT(*) AS count FROM benchmark_submissions
       WHERE benchmark_id = ${benchmark.id} AND user_id = ${user.id} AND status <> 'disqualified'

@@ -147,6 +147,7 @@ describe('SiamQuantum Hono API', () => {
       '0003_slug_owner_uniqueness.sql',
       '0004_competition_rules.sql',
       '0005_kaggle_expansion.sql',
+      '0006_competition_participants.sql',
     ])
 
     const tables = database
@@ -1492,5 +1493,201 @@ measure q[1] -> c[1];`
     const bobNotifs = ((await (await app.request('/api/notifications', { headers: { Cookie: bob.cookie } })).json()) as any).data.items
     expect(bobNotifs.some((n: any) => n.kind === 'team_invite')).toBe(true)
     expect(bobNotifs.some((n: any) => n.kind === 'medal_awarded')).toBe(true)
+  })
+
+  it('enforces #26 competition join/deadlines/limits, #21 edit own post + audit log, #9 Option B moderation, and /api/stats/platform', async () => {
+    const admin = await registerUser('comp-admin')
+    database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
+    const alice = await registerUser('comp-alice')
+    const bob = await registerUser('comp-bob')
+
+    // #9 Option B: dataset defaults to approved, admin hide/reject excludes from public endpoints and logs audit
+    const dsCreateRes = await app.request('/api/datasets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ title: 'Moderation Target Set', domain: 'quantum-ml' }),
+    })
+    expect(dsCreateRes.status).toBe(201)
+    const dsBody = (await dsCreateRes.json()) as any
+    expect(dsBody.data.dataset.moderation_status).toBe('approved')
+    const dsId = dsBody.data.dataset.id
+    const dsSlug = dsBody.data.dataset.slug
+
+    const dsHideRes = await app.request(`/api/admin/datasets/${dsId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ moderation_status: 'hidden' }),
+    })
+    expect(dsHideRes.status).toBe(200)
+
+    const guestHiddenList = ((await (await app.request('/api/datasets')).json()) as any).data.items
+    expect(guestHiddenList.some((d: any) => d.id === dsId)).toBe(false)
+    expect((await app.request(`/api/datasets/${dsSlug}`)).status).toBe(404)
+
+    const dsRejectRes = await app.request(`/api/admin/datasets/${dsId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ moderation_status: 'rejected' }),
+    })
+    expect(dsRejectRes.status).toBe(200)
+    expect((await app.request(`/api/datasets/${dsSlug}`)).status).toBe(404)
+
+    const dsAudit = database
+      .query("SELECT action, target_type, target_id FROM admin_audit_log WHERE target_type = 'dataset' AND target_id = ?")
+      .all(String(dsId)) as Array<{ action: string }>
+    expect(dsAudit.length).toBeGreaterThanOrEqual(2)
+    expect(dsAudit[0]?.action).toBe('dataset_moderated')
+
+    // Re-approve dataset for stats & benchmark linking
+    await app.request(`/api/admin/datasets/${dsId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ moderation_status: 'approved' }),
+    })
+
+    // #21: author edits own post (edited_at set), non-author gets 403, admin hide logs to admin_audit_log
+    const threadRes = await app.request('/api/discussions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ target_type: 'dataset', target_id: dsId, title: 'Initial Title', body: 'Initial Body' }),
+    })
+    expect(threadRes.status).toBe(201)
+    const threadId = ((await threadRes.json()) as any).data.thread.id
+
+    const nonAuthorEdit = await app.request(`/api/discussions/${threadId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+      body: JSON.stringify({ title: 'Hijack', body: 'Nope' }),
+    })
+    expect(nonAuthorEdit.status).toBe(403)
+
+    const authorEdit = await app.request(`/api/discussions/${threadId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ title: 'Edited Title', body: 'Edited Body' }),
+    })
+    expect(authorEdit.status).toBe(200)
+    const editedThread = ((await authorEdit.json()) as any).data.thread
+    expect(editedThread.title).toBe('Edited Title')
+    expect(editedThread.edited_at).toBeTruthy()
+
+    const adminHideThread = await app.request(`/api/admin/discussions/${threadId}/moderate`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ status: 'hidden' }),
+    })
+    expect(adminHideThread.status).toBe(200)
+    const discAudit = database
+      .query("SELECT action FROM admin_audit_log WHERE target_type = 'discussion' AND target_id = ?")
+      .get(String(threadId)) as { action: string } | null
+    expect(discAudit?.action).toBe('discussion_moderated')
+
+    // Create an active discussion, notebook, and course so /api/stats/platform reflects live counts
+    await app.request('/api/discussions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ target_type: 'dataset', target_id: dsId, title: 'Active Thread', body: 'Visible' }),
+    })
+
+    // #26 Competition join, idempotency, deadline & submission limits
+    const futureEnd = new Date(Date.now() + 86_400_000).toISOString()
+    const compRes = await app.request('/api/benchmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'QASM Challenge 2026',
+        slug: 'qasm-challenge-2026',
+        task_type: 'qasm',
+        metric_name: 'gate_count',
+        ends_at: futureEnd,
+        rules_text: 'Keep 2-qubit gate count minimal.',
+        submission_limit_per_user: 1,
+        submission_limit_per_team: 1,
+      }),
+    })
+    expect(compRes.status).toBe(201)
+
+    const guestJoin = await app.request('/api/benchmarks/qasm-challenge-2026/join', { method: 'POST' })
+    expect(guestJoin.status).toBe(401)
+
+    const aliceJoin1 = await app.request('/api/benchmarks/qasm-challenge-2026/join', {
+      method: 'POST',
+      headers: { Cookie: alice.cookie },
+    })
+    expect(aliceJoin1.status).toBe(201)
+    const join1Body = (await aliceJoin1.json()) as any
+    expect(join1Body.data.joined).toBe(true)
+    expect(join1Body.data.participant_count).toBe(1)
+
+    // Idempotent second join
+    const aliceJoin2 = await app.request('/api/benchmarks/qasm-challenge-2026/join', {
+      method: 'POST',
+      headers: { Cookie: alice.cookie },
+    })
+    expect(aliceJoin2.status).toBe(200)
+    const join2Body = (await aliceJoin2.json()) as any
+    expect(join2Body.data.joined).toBe(true)
+    expect(join2Body.data.already_joined).toBe(true)
+    expect(join2Body.data.participant_count).toBe(1)
+
+    const detailAlice = ((await (await app.request('/api/benchmarks/qasm-challenge-2026', {
+      headers: { Cookie: alice.cookie },
+    })).json()) as any).data.benchmark
+    expect(detailAlice.joined).toBe(true)
+    expect(detailAlice.participant_count).toBe(1)
+
+    const detailGuest = ((await (await app.request('/api/benchmarks/qasm-challenge-2026')).json()) as any).data.benchmark
+    expect(detailGuest.joined).toBe(false)
+    expect(detailGuest.participant_count).toBe(1)
+
+    const qasmBody = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\nh q[0];\ncx q[0],q[1];\n'
+    const firstSub = await app.request('/api/benchmarks/qasm-challenge-2026/submissions', {
+      method: 'POST',
+      headers: { Cookie: alice.cookie },
+      body: artifactForm({ title: 'First Attempt' }, 'circ.qasm', qasmBody, 'text/plain'),
+    })
+    expect(firstSub.status).toBe(201)
+
+    // User submission limit exceeded (limit = 1)
+    const secondSub = await app.request('/api/benchmarks/qasm-challenge-2026/submissions', {
+      method: 'POST',
+      headers: { Cookie: alice.cookie },
+      body: artifactForm({ title: 'Second Attempt' }, 'circ.qasm', qasmBody, 'text/plain'),
+    })
+    expect(secondSub.status).toBe(409)
+    expect(((await secondSub.json()) as any).error.code).toBe('benchmark_submission_limit_exceeded')
+
+    // Expired competition deadline
+    const pastEnd = new Date(Date.now() - 86_400_000).toISOString()
+    const expiredRes = await app.request('/api/benchmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Expired Challenge',
+        slug: 'expired-challenge',
+        task_type: 'qasm',
+        metric_name: 'gate_count',
+        ends_at: pastEnd,
+      }),
+    })
+    expect(expiredRes.status).toBe(201)
+
+    const expiredSub = await app.request('/api/benchmarks/expired-challenge/submissions', {
+      method: 'POST',
+      headers: { Cookie: bob.cookie },
+      body: artifactForm({ title: 'Late Attempt' }, 'circ.qasm', qasmBody, 'text/plain'),
+    })
+    expect(expiredSub.status).toBe(409)
+    expect(((await expiredSub.json()) as any).error.code).toBe('benchmark_ended')
+
+    // Home live stats endpoint
+    const statsRes = await app.request('/api/stats/platform')
+    expect(statsRes.status).toBe(200)
+    const statsBody = (await statsRes.json()) as any
+    expect(statsBody.ok).toBe(true)
+    expect(Number.isInteger(statsBody.data.datasets)).toBe(true)
+    expect(statsBody.data.datasets).toBeGreaterThanOrEqual(1)
+    expect(statsBody.data.competitions).toBeGreaterThanOrEqual(2)
+    expect(statsBody.data.discussions).toBeGreaterThanOrEqual(1)
   })
 })

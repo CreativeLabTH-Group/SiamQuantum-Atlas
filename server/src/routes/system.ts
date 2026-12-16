@@ -12,6 +12,31 @@ systemRoutes.get('/healthz', async (c) => {
   return ok(c, { status: 'ok', runtime: 'bun', service: 'hono' })
 })
 
+systemRoutes.get('/stats/platform', async (c) => {
+  const sql = getSql(c)
+  const [row] = await sql<{
+    datasets: number
+    notebooks: number
+    competitions: number
+    courses: number
+    discussions: number
+  }[]>`
+    SELECT
+      (SELECT CAST(COUNT(*) AS INTEGER) FROM datasets WHERE visibility = 'public' AND moderation_status = 'approved') AS datasets,
+      (SELECT CAST(COUNT(*) AS INTEGER) FROM notebooks WHERE visibility = 'public' AND moderation_status = 'approved') AS notebooks,
+      (SELECT CAST(COUNT(*) AS INTEGER) FROM benchmarks WHERE status <> 'draft') AS competitions,
+      (SELECT CAST(COUNT(*) AS INTEGER) FROM courses WHERE status = 'published') AS courses,
+      (SELECT CAST(COUNT(*) AS INTEGER) FROM discussions WHERE status = 'active') AS discussions
+  `
+  return ok(c, {
+    datasets: Number(row?.datasets ?? 0),
+    notebooks: Number(row?.notebooks ?? 0),
+    competitions: Number(row?.competitions ?? 0),
+    courses: Number(row?.courses ?? 0),
+    discussions: Number(row?.discussions ?? 0),
+  })
+})
+
 systemRoutes.get('/pipeline/live', async (c) => {
   const sql = getSql(c)
   const limit = Math.min(20, Math.max(3, Number.parseInt(c.req.query('limit') ?? '8', 10) || 8))

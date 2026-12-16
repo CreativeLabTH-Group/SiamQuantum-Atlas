@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Users, UserPlus, Plus, Check, X, LogIn, Shield } from 'lucide-vue-next'
+import { UserPlus, Plus, Check, X, LogIn, Shield } from 'lucide-vue-next'
 import {
   useAuthUserQuery,
   useMyTeamsQuery,
@@ -12,7 +12,11 @@ import {
 } from '@/api/queries'
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
+import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import PageShell from '@/components/ui/PageShell.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { t } from '@/composables/useLocale'
 
@@ -118,200 +122,199 @@ function formatDate(iso: string): string {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-[1440px] space-y-6 pb-20 md:pb-8">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 class="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-          {{ t('Teams') }}
-        </h1>
-        <p class="mt-1 text-xs text-slate-400">
-          {{ t('Collaborate on benchmark submissions, manage memberships, and respond to team invitations') }}
-        </p>
-      </div>
-      <div v-if="isSignedIn" class="flex items-center gap-2">
+  <PageShell>
+    <PageHeader
+      :title="t('Teams')"
+      :description="t('Collaborate on benchmark submissions, manage memberships, and respond to team invitations')"
+    >
+      <template v-if="isSignedIn" #actions>
         <Badge variant="primary" dot>{{ acceptedTeams.length }} {{ t('teams') }}</Badge>
         <Badge v-if="pendingInvites.length > 0" variant="warning" dot>
           {{ pendingInvites.length }} {{ t('pending') }}
         </Badge>
+      </template>
+    </PageHeader>
+
+    <div class="space-y-6">
+      <div v-if="isAuthPending" class="space-y-4">
+        <Skeleton variant="card" />
+        <Skeleton variant="card" />
       </div>
-    </div>
 
-    <div v-if="isAuthPending" class="space-y-4">
-      <Skeleton variant="card" />
-      <Skeleton variant="card" />
-    </div>
-
-    <Card v-else-if="!authUser" :title="t('Sign in to manage teams')">
-      <Alert variant="info" :title="t('Authentication required')">
-        {{ t('Sign in to create teams, invite collaborators by user ID, and respond to pending team invitations.') }}
-      </Alert>
-      <div>
-        <RouterLink
-          to="/login?redirect=/teams"
-          class="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400"
-        >
-          <LogIn class="h-4 w-4" />
-          {{ t('Sign in') }}
-        </RouterLink>
-      </div>
-    </Card>
-
-    <template v-else>
-      <Card :title="t('Create a Team')" :subtitle="t('Start a new team and invite collaborators by their user ID')">
-        <template #icon>
-          <Users class="h-5 w-5 text-cyan-300" />
-        </template>
-
-        <form class="flex flex-col gap-3 sm:flex-row sm:items-center" @submit.prevent="handleCreateTeam">
-          <input
-            v-model="teamName"
-            type="text"
-            maxlength="120"
-            :placeholder="t('Enter team name (2–120 characters)...')"
-            class="h-10 flex-1 rounded-xl border border-white/10 bg-[#082c3d] px-3.5 text-xs text-white placeholder-white/50 transition focus:border-cyan-400/60 focus:outline-none"
-          />
-          <button
-            type="submit"
-            :disabled="createTeamMutation.isPending.value"
-            class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-cyan-500 px-4 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-60"
+      <Card v-else-if="!authUser" :title="t('Sign in to manage teams')">
+        <Alert variant="info" :title="t('Authentication required')">
+          {{ t('Sign in to create teams, invite collaborators by user ID, and respond to pending team invitations.') }}
+        </Alert>
+        <div>
+          <RouterLink
+            to="/login?redirect=/teams"
+            class="inline-flex h-9 items-center gap-2 rounded-sm bg-accent px-4 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
           >
-            <Plus class="h-4 w-4" />
-            {{ createTeamMutation.isPending.value ? t('Creating...') : t('Create Team') }}
-          </button>
-        </form>
-
-        <Alert v-if="createError" variant="danger" :title="t('Unable to create team')">
-          {{ createError }}
-        </Alert>
-        <Alert v-if="createSuccess" variant="success" :title="t('Team created')">
-          {{ createSuccess }}
-        </Alert>
+            <LogIn class="h-4 w-4" />
+            {{ t('Sign in') }}
+          </RouterLink>
+        </div>
       </Card>
 
-      <Alert v-if="isTeamsError" variant="danger" :title="t('Failed to load teams')">
-        <span>{{ teamsError instanceof Error ? teamsError.message : t('Unknown error') }}</span>
-        <button type="button" class="ml-3 underline" @click="() => refetchTeams()">{{ t('Retry') }}</button>
-      </Alert>
-
-      <div v-if="isTeamsPending" class="space-y-4">
-        <Skeleton variant="card" />
-        <Skeleton variant="card" />
-      </div>
-
       <template v-else>
-        <Card
-          :title="t('Pending Invites')"
-          :subtitle="`${pendingInvites.length} ${t('awaiting your response')}`"
-        >
-          <Alert v-if="respondError" variant="danger" :title="t('Invite response failed')">
-            {{ respondError }}
-          </Alert>
-
-          <div v-if="pendingInvites.length === 0" class="py-3 text-xs text-slate-400">
-            {{ t('No pending team invitations.') }}
-          </div>
-
-          <div v-else class="space-y-3">
-            <div
-              v-for="invite in pendingInvites"
-              :key="invite.id"
-              class="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#082c3d]/70 p-4 sm:flex-row sm:items-center sm:justify-between"
+        <Card :title="t('Create a Team')" :subtitle="t('Start a new team and invite collaborators by their user ID')">
+          <form class="flex flex-col gap-3 sm:flex-row sm:items-center" @submit.prevent="handleCreateTeam">
+            <input
+              v-model="teamName"
+              type="text"
+              maxlength="120"
+              :placeholder="t('Enter team name (2–120 characters)...')"
+              class="h-10 flex-1 rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted transition-colors focus:border-accent focus:outline-none"
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              :disabled="createTeamMutation.isPending.value"
             >
-              <div class="space-y-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="text-sm font-semibold text-white">{{ invite.name }}</span>
-                  <Badge variant="warning" dot>{{ t('Invited') }}</Badge>
-                </div>
-                <div class="text-[11px] text-slate-400">
-                  /{{ invite.slug }} · {{ t('Invited') }} {{ formatDate(invite.created_at) }}
-                </div>
-              </div>
+              <Plus class="h-4 w-4" />
+              {{ createTeamMutation.isPending.value ? t('Creating...') : t('Create Team') }}
+            </Button>
+          </form>
 
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  :disabled="respondingTeamId === invite.id"
-                  class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
-                  @click="handleRespond(invite.id, 'accept')"
-                >
-                  <Check class="h-3.5 w-3.5" />
-                  {{ t('Accept') }}
-                </button>
-                <button
-                  type="button"
-                  :disabled="respondingTeamId === invite.id"
-                  class="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
-                  @click="handleRespond(invite.id, 'decline')"
-                >
-                  <X class="h-3.5 w-3.5" />
-                  {{ t('Decline') }}
-                </button>
-              </div>
-            </div>
-          </div>
+          <Alert v-if="createError" variant="danger" :title="t('Unable to create team')">
+            {{ createError }}
+          </Alert>
+          <Alert v-if="createSuccess" variant="success" :title="t('Team created')">
+            {{ createSuccess }}
+          </Alert>
         </Card>
 
-        <Card
-          :title="t('My Teams')"
-          :subtitle="`${acceptedTeams.length} ${t('active memberships')}`"
-        >
-          <div v-if="acceptedTeams.length === 0" class="py-4 text-xs text-slate-400">
-            {{ t('You are not a member of any team yet. Create one above to get started.') }}
+        <Alert v-if="isTeamsError" variant="danger" :title="t('Failed to load teams')">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <span>{{ teamsError instanceof Error ? teamsError.message : t('Unknown error') }}</span>
+            <Button variant="secondary" size="sm" @click="() => refetchTeams()">{{ t('Retry') }}</Button>
           </div>
+        </Alert>
 
-          <div v-else class="space-y-4">
-            <div
-              v-for="team in acceptedTeams"
-              :key="team.id"
-              class="space-y-3 rounded-2xl border border-white/10 bg-[#082c3d]/70 p-4"
-            >
-              <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div v-if="isTeamsPending" class="space-y-4">
+          <Skeleton variant="card" />
+          <Skeleton variant="card" />
+        </div>
+
+        <template v-else>
+          <Card
+            :title="t('Pending Invites')"
+            :subtitle="`${pendingInvites.length} ${t('awaiting your response')}`"
+          >
+            <Alert v-if="respondError" variant="danger" :title="t('Invite response failed')">
+              {{ respondError }}
+            </Alert>
+
+            <EmptyState
+              v-if="pendingInvites.length === 0"
+              :title="t('No pending team invitations.')"
+            />
+
+            <div v-else class="space-y-3">
+              <div
+                v-for="invite in pendingInvites"
+                :key="invite.id"
+                class="flex flex-col gap-3 rounded-md border border-subtle bg-page p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
                 <div class="space-y-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-sm font-semibold text-white">{{ team.name }}</span>
-                    <Badge :variant="isTeamOwner(team) ? 'primary' : 'neutral'" dot>
-                      <Shield v-if="isTeamOwner(team)" class="h-3 w-3" />
-                      {{ team.role }}
-                    </Badge>
+                    <span class="text-sm font-semibold text-primary">{{ invite.name }}</span>
+                    <Badge variant="warning" dot>{{ t('Invited') }}</Badge>
                   </div>
-                  <div class="text-[11px] text-slate-400">
-                    /{{ team.slug }} · ID #{{ team.id }} · {{ t('Created') }} {{ formatDate(team.created_at) }}
+                  <div class="text-xs text-muted">
+                    <span class="font-mono">/{{ invite.slug }}</span> · {{ t('Invited') }} {{ formatDate(invite.created_at) }}
                   </div>
                 </div>
-              </div>
 
-              <div v-if="isTeamOwner(team)" class="border-t border-white/10 pt-3 space-y-2.5">
-                <form
-                  class="flex flex-col gap-2 sm:flex-row sm:items-center"
-                  @submit.prevent="handleInvite(team.id)"
-                >
-                  <input
-                    v-model="inviteUserIds[team.id]"
-                    type="text"
-                    :placeholder="t('Invite member by user ID...')"
-                    class="h-9 flex-1 rounded-xl border border-white/10 bg-[#062230] px-3 text-xs text-white placeholder-white/45 transition focus:border-cyan-400/60 focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    :disabled="invitingTeamId === team.id"
-                    class="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:cursor-not-allowed disabled:opacity-60"
+                <div class="flex items-center gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    :disabled="respondingTeamId === invite.id"
+                    @click="handleRespond(invite.id, 'accept')"
                   >
-                    <UserPlus class="h-3.5 w-3.5" />
-                    {{ invitingTeamId === team.id ? t('Inviting...') : t('Invite') }}
-                  </button>
-                </form>
-
-                <Alert
-                  v-if="inviteFeedback[team.id]"
-                  :variant="inviteFeedback[team.id]?.variant"
-                >
-                  {{ inviteFeedback[team.id]?.message }}
-                </Alert>
+                    <Check class="h-3.5 w-3.5" />
+                    {{ t('Accept') }}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    :disabled="respondingTeamId === invite.id"
+                    @click="handleRespond(invite.id, 'decline')"
+                  >
+                    <X class="h-3.5 w-3.5" />
+                    {{ t('Decline') }}
+                  </Button>
+                </div>
               </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+
+          <Card
+            :title="t('My Teams')"
+            :subtitle="`${acceptedTeams.length} ${t('active memberships')}`"
+          >
+            <EmptyState
+              v-if="acceptedTeams.length === 0"
+              :title="t('No teams yet')"
+              :description="t('You are not a member of any team yet. Create one above to get started.')"
+            />
+
+            <div v-else class="space-y-4">
+              <div
+                v-for="team in acceptedTeams"
+                :key="team.id"
+                class="space-y-3 rounded-md border border-subtle bg-page p-4"
+              >
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm font-semibold text-primary">{{ team.name }}</span>
+                      <Badge :variant="isTeamOwner(team) ? 'primary' : 'neutral'" dot>
+                        <Shield v-if="isTeamOwner(team)" class="h-3 w-3" />
+                        {{ team.role }}
+                      </Badge>
+                    </div>
+                    <div class="text-xs text-muted">
+                      <span class="font-mono">/{{ team.slug }}</span> · ID <span class="font-mono">#{{ team.id }}</span> · {{ t('Created') }} {{ formatDate(team.created_at) }}
+                    </div>
+                  </div>
+                </div>
+
+                <div v-if="isTeamOwner(team)" class="border-t border-subtle pt-3 space-y-2.5">
+                  <form
+                    class="flex flex-col gap-2 sm:flex-row sm:items-center"
+                    @submit.prevent="handleInvite(team.id)"
+                  >
+                    <input
+                      v-model="inviteUserIds[team.id]"
+                      type="text"
+                      :placeholder="t('Invite member by user ID...')"
+                      class="h-9 flex-1 rounded-sm border border-subtle bg-surface px-3 text-sm text-primary placeholder:text-muted transition-colors focus:border-accent focus:outline-none"
+                    />
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      size="sm"
+                      :disabled="invitingTeamId === team.id"
+                    >
+                      <UserPlus class="h-3.5 w-3.5" />
+                      {{ invitingTeamId === team.id ? t('Inviting...') : t('Invite') }}
+                    </Button>
+                  </form>
+
+                  <Alert
+                    v-if="inviteFeedback[team.id]"
+                    :variant="inviteFeedback[team.id]?.variant"
+                  >
+                    {{ inviteFeedback[team.id]?.message }}
+                  </Alert>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </template>
       </template>
-    </template>
-  </div>
+    </div>
+  </PageShell>
 </template>

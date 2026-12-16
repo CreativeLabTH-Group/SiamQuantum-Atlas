@@ -2,11 +2,14 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useApprovedSubmissionsQuery, useSourcesQuery, type AdminSubmission, type SourceItem } from '@/api/queries'
-import Skeleton from '@/components/ui/Skeleton.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import Button from '@/components/ui/Button.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import FilterFab from '@/components/ui/FilterFab.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import PageShell from '@/components/ui/PageShell.vue'
 import SegmentedToggle from '@/components/ui/SegmentedToggle.vue'
+import Skeleton from '@/components/ui/Skeleton.vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { t } from '@/composables/useLocale'
 
@@ -181,34 +184,12 @@ function formatCount(value?: number): string {
 </script>
 
 <template>
-  <div class="space-y-6 select-none w-full max-w-[1920px] mx-auto">
-    <!-- Header Controls: sticky while scrolling the corpus -->
-    <div class="relative z-30 -mx-0 md:sticky md:-top-5 -mt-5 bg-[#080f1b]/92 px-4 pb-0 pt-5 backdrop-blur-xl md:-top-7 md:-mx-[calc(1.75rem+5px)] md:-mt-7 md:px-[calc(1.75rem+5px)] md:pb-7 md:pt-7 lg:-ml-[calc(3rem+5px)] lg:pl-[calc(3rem+5px)]">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div class="flex items-start gap-2.5">
-        <h1 class="min-w-0 text-2xl sm:text-[36px] font-black text-white tracking-tight leading-tight m-0 uppercase">{{ t('Quantum Corpus Database') }}</h1>
-
-        <!-- Info (i) Tooltip Button -->
-        <AppTooltip
-          :content="t('Raw Archive & NLP Records — Raw archive and NLP ingested records from academic journals, news, and official press releases')"
-          side="bottom"
-        >
-          <button
-            type="button"
-            class="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-white/50 hover:text-cyan-300 hover:bg-white/10 transition cursor-pointer"
-            :aria-label="t('More information about the corpus')"
-          >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 16v-4" />
-              <path d="M12 8h.01" />
-            </svg>
-          </button>
-        </AppTooltip>
-
-      </div>
-
-      <div class="flex w-full flex-nowrap items-center gap-2.5 md:w-auto">
+  <PageShell>
+    <PageHeader
+      :title="t('Quantum Corpus Database')"
+      :description="t('Raw Archive & NLP Records — Raw archive and NLP ingested records from academic journals, news, and official press releases')"
+    >
+      <template #actions>
         <SegmentedToggle
           class="hidden md:flex [&>button]:flex-1 md:w-auto md:[&>button]:flex-none"
           :model-value="viewMode"
@@ -216,44 +197,42 @@ function formatCount(value?: number): string {
           :aria-label="t('View mode')"
           @update:model-value="setViewMode"
         />
-        <router-link
-          to="/submit-data"
-          class="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#ff4c2b] px-3 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-white no-underline transition hover:bg-[#e84324] md:flex-none"
-        >
-          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
-          {{ t('Research Input') }}
+        <router-link to="/submit-data" class="no-underline">
+          <Button variant="primary" size="sm">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>{{ t('Research Input') }}</span>
+          </Button>
         </router-link>
-        <a
-          href="/api/export/xlsx"
-          target="_blank"
-          class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#ff4c2b] text-white transition hover:bg-[#e84324] cursor-pointer"
-          :aria-label="t('Download XLSX')"
-          :title="t('Download XLSX')"
-        >
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v12" />
-            <path d="m7 10 5 5 5-5" />
-            <path d="M5 21h14" />
-          </svg>
-        </a>
-      </div>
-      </div>
-    </div>
+        <AppTooltip :content="t('Download XLSX')" side="bottom">
+          <a
+            href="/api/export/xlsx"
+            target="_blank"
+            class="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-sm border border-subtle bg-surface text-primary no-underline transition-colors hover:bg-surface-hover"
+            :aria-label="t('Download XLSX')"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12" />
+              <path d="m7 10 5 5 5-5" />
+              <path d="M5 21h14" />
+            </svg>
+          </a>
+        </AppTooltip>
+      </template>
+    </PageHeader>
 
-    <!-- Table Card Container (Royal Sapphire CI: Zero Shadow, Zero Stroke) -->
-    <div class="w-full text-white overflow-hidden space-y-4">
-      <!-- Filters Bar inside Card -->
+    <div class="space-y-4">
+      <!-- Filters Bar -->
       <div
-        class="flex flex-col gap-3 bg-transparent w-full sm:flex-row sm:items-center sm:justify-end"
+        class="flex flex-col gap-3 w-full sm:flex-row sm:items-center sm:justify-end"
         :class="filtersOpen ? '' : 'hidden lg:flex'"
       >
         <div class="relative order-1 w-full max-w-[420px] sm:order-1">
           <svg
-            class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/60"
+            class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -269,14 +248,14 @@ function formatCount(value?: number): string {
             v-model="searchQuery"
             type="text"
             :placeholder="t('Search by keywords, title, author, URL...')"
-            class="h-10 w-full rounded-xl bg-[#0a3a4f] pl-10 pr-4 text-xs text-white placeholder-white/50 transition hover:bg-[#0e4a63] focus:bg-[#0e4a63] focus:outline-none"
+            class="h-10 w-full rounded-sm border border-subtle bg-surface pl-10 pr-4 text-sm text-primary placeholder-muted transition-colors hover:bg-surface-hover focus:border-accent focus:outline-none"
           />
         </div>
 
         <div class="order-2 grid w-full grid-cols-2 gap-2 sm:contents">
           <div class="order-2 min-w-0 w-full sm:w-auto">
             <Select v-model="selectedPlatform">
-              <SelectTrigger class="w-full sm:w-[178px] bg-[#0a3a4f] hover:bg-[#0e4a63]">
+              <SelectTrigger class="w-full sm:w-[178px] bg-surface border-subtle hover:bg-surface-hover">
                 <SelectValue :placeholder="t('All Platforms')" />
               </SelectTrigger>
               <SelectContent>
@@ -292,7 +271,7 @@ function formatCount(value?: number): string {
 
           <div class="order-3 min-w-0 w-full sm:w-auto">
             <Select v-model="selectedYear">
-              <SelectTrigger class="w-full sm:w-[130px] bg-[#0a3a4f] hover:bg-[#0e4a63]">
+              <SelectTrigger class="w-full sm:w-[130px] bg-surface border-subtle hover:bg-surface-hover">
                 <SelectValue :placeholder="t('All Years')" />
               </SelectTrigger>
               <SelectContent>
@@ -307,9 +286,9 @@ function formatCount(value?: number): string {
       </div>
 
       <!-- Table Viewport -->
-      <div class="rounded-[20px] bg-transparent overflow-hidden w-full">
-        <div v-if="viewMode === 'table' && !isMobileViewport" class="overflow-x-auto w-full rounded-b-[20px] bg-[#0a3a4f]">
-          <table class="w-full table-fixed border-separate border-spacing-0 text-left text-xs">
+      <div class="w-full">
+        <div v-if="viewMode === 'table' && !isMobileViewport" class="overflow-x-auto w-full rounded-md border border-subtle bg-surface">
+          <table class="w-full table-fixed border-collapse text-left text-xs">
             <colgroup>
               <col style="width: 96px">
               <col>
@@ -317,28 +296,28 @@ function formatCount(value?: number): string {
               <col style="width: 70px">
               <col style="width: 112px">
             </colgroup>
-            <thead class="text-white uppercase font-mono tracking-wider text-[11px]">
+            <thead class="border-b border-subtle bg-page/60 text-muted uppercase text-[11px] font-medium">
               <tr>
-                <th class="border-y border-white/20 bg-[#0a3a4f] p-3.5 pl-6 first:border-l first:rounded-l-[20px] last:border-r last:rounded-r-[20px]">{{ t('ID') }}</th>
-                <th class="border-y border-white/20 bg-[#0a3a4f] p-3.5 first:border-l first:rounded-l-[20px] last:border-r last:rounded-r-[20px]">{{ t('Title / Subject') }}</th>
-                <th class="border-y border-white/20 bg-[#0a3a4f] p-3.5 first:border-l first:rounded-l-[20px] last:border-r last:rounded-r-[20px]">{{ t('Platform') }}</th>
-                <th class="border-y border-white/20 bg-[#0a3a4f] p-3.5 first:border-l first:rounded-l-[20px] last:border-r last:rounded-r-[20px]">{{ t('Year') }}</th>
-                <th class="border-y border-white/20 bg-[#0a3a4f] p-3.5 text-right pr-6 first:border-l first:rounded-l-[20px] last:border-r last:rounded-r-[20px]">{{ t('Provenance') }}</th>
+                <th class="p-3.5 pl-5">{{ t('ID') }}</th>
+                <th class="p-3.5">{{ t('Title / Subject') }}</th>
+                <th class="p-3.5">{{ t('Platform') }}</th>
+                <th class="p-3.5">{{ t('Year') }}</th>
+                <th class="p-3.5 text-right pr-5">{{ t('Provenance') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-white/[0.06]">
+            <tbody class="divide-y divide-subtle">
               <tr v-if="isPending">
-                <td colspan="5" class="p-8 text-center text-white/60">
+                <td colspan="5" class="p-8 text-center text-muted">
                   <div class="space-y-3 max-w-md mx-auto">
                     <Skeleton v-for="i in 5" :key="i" variant="text" />
                   </div>
                 </td>
               </tr>
               <tr v-else-if="isError">
-                <td colspan="5" class="p-8 text-center text-xs text-rose-200">
-                  <p class="font-bold m-0">{{ t('Unable to load source data') }}</p>
-                  <p class="mt-1 text-white/50">{{ sourcesError?.message }}</p>
-                  <button type="button" class="mt-3 rounded-lg bg-[#ff4c2b] px-3 py-1.5 text-[10px] font-bold text-white hover:bg-[#e84324]" @click="refetch()">{{ t('Retry') }}</button>
+                <td colspan="5" class="p-8 text-center text-xs text-danger">
+                  <p class="font-semibold m-0">{{ t('Unable to load source data') }}</p>
+                  <p class="mt-1 text-muted">{{ sourcesError?.message }}</p>
+                  <Button size="sm" variant="danger" class="mt-3" @click="refetch()">{{ t('Retry') }}</Button>
                 </td>
               </tr>
               <tr v-else-if="!paginatedSources.length">
@@ -349,31 +328,35 @@ function formatCount(value?: number): string {
               <tr
                 v-for="item in paginatedSources"
                 :key="item.id"
-                class="bg-[#0a3a4f] transition group"
+                class="transition-colors hover:bg-surface-hover group"
               >
-                <td class="p-3.5 pl-6 font-mono text-cyan-300/70 text-[11px] whitespace-nowrap">#{{ item.display_id ?? item.id }}</td>
+                <td class="p-3.5 pl-5 font-mono text-accent text-xs whitespace-nowrap">#{{ item.display_id ?? item.id }}</td>
                 <td class="p-3.5">
-                  <div class="line-clamp-2 break-words font-medium text-white group-hover:text-cyan-300 transition text-[13px] leading-snug">
+                  <div class="line-clamp-2 break-words font-medium text-primary group-hover:text-accent transition-colors text-[13px] leading-snug">
                     {{ item.title || item.url }}
                   </div>
-                  <div v-if="item.raw_text" class="text-[11.5px] text-sky-200/60 line-clamp-1 mt-0.5">
+                  <div v-if="item.raw_text" class="text-xs text-secondary line-clamp-1 mt-0.5">
                     {{ item.raw_text }}
                   </div>
                 </td>
                 <td class="p-3.5 whitespace-nowrap">
                   <span
-                    class="inline-flex w-24 items-center justify-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold text-white"
-                    :class="item.platform.toLowerCase() === 'youtube' ? 'bg-red-600' : 'bg-black/55'"
+                    class="inline-flex w-24 items-center justify-center whitespace-nowrap px-2.5 py-0.5 rounded-sm text-[11px] font-medium"
+                    :class="
+                      item.platform.toLowerCase() === 'youtube'
+                        ? 'bg-danger/15 text-danger border border-danger/30'
+                        : 'bg-page text-secondary border border-subtle'
+                    "
                   >
                     {{ platformName(item.platform) }}
                   </span>
                 </td>
-                <td class="p-3.5 font-mono text-white/80 whitespace-nowrap">{{ item.published_year }}</td>
-                <td class="p-3.5 text-right pr-6 whitespace-nowrap">
+                <td class="p-3.5 text-secondary tabular-nums whitespace-nowrap">{{ item.published_year }}</td>
+                <td class="p-3.5 text-right pr-5 whitespace-nowrap">
                   <a
                     :href="item.url"
                     target="_blank"
-                    class="text-cyan-300 hover:text-white hover:underline font-mono text-[11px] font-semibold transition"
+                    class="text-accent hover:underline text-xs font-medium no-underline"
                   >
                     {{ t('Source') }} ↗
                   </a>
@@ -389,20 +372,20 @@ function formatCount(value?: number): string {
             <div
               v-for="i in 8"
               :key="i"
-              class="rounded-none border border-white/[0.04] bg-black/30 overflow-hidden lg:rounded-[20px]"
+              class="rounded-md border border-subtle bg-surface overflow-hidden"
             >
-              <div class="aspect-video animate-pulse bg-white/[0.04]" />
+              <div class="aspect-video animate-pulse bg-surface-hover" />
               <div class="p-4 space-y-2">
-                <div class="h-3 w-3/4 animate-pulse rounded bg-white/[0.06]" />
-                <div class="h-3 w-1/2 animate-pulse rounded bg-white/[0.04]" />
+                <div class="h-3 w-3/4 animate-pulse rounded bg-surface-hover" />
+                <div class="h-3 w-1/2 animate-pulse rounded bg-surface-hover" />
               </div>
             </div>
           </div>
 
-          <div v-else-if="isError" class="rounded-2xl border border-rose-300/20 bg-rose-500/10 p-6 text-center text-xs text-rose-200">
-            <p class="font-bold m-0">{{ t('Unable to load source data') }}</p>
-            <p class="mt-1 text-white/50">{{ sourcesError?.message }}</p>
-            <button type="button" class="mt-3 rounded-lg bg-[#ff4c2b] px-3 py-1.5 text-[10px] font-bold text-white hover:bg-[#e84324]" @click="refetch()">{{ t('Retry') }}</button>
+          <div v-else-if="isError" class="rounded-md border border-danger/30 bg-danger/10 p-6 text-center text-xs text-danger">
+            <p class="font-semibold m-0">{{ t('Unable to load source data') }}</p>
+            <p class="mt-1 text-secondary">{{ sourcesError?.message }}</p>
+            <Button size="sm" variant="danger" class="mt-3" @click="refetch()">{{ t('Retry') }}</Button>
           </div>
 
           <div v-else-if="!paginatedSources.length" class="py-6">
@@ -416,38 +399,41 @@ function formatCount(value?: number): string {
               :href="item.url"
               target="_blank"
               rel="noopener noreferrer"
-              class="group flex flex-col overflow-hidden rounded-none bg-[#0a3a4f] no-underline transition duration-300 hover:-translate-y-0.5 hover:bg-[#0e4a63] lg:rounded-[20px]"
+              class="group flex flex-col overflow-hidden rounded-md border border-subtle bg-surface no-underline transition-colors hover:bg-surface-hover"
             >
-              <div class="relative aspect-video overflow-hidden">
+              <div class="relative aspect-video overflow-hidden bg-page">
                 <img
                   v-if="item.thumb"
                   :src="item.thumb ?? ''"
                   :alt="item.title || t('Source thumbnail')"
                   loading="lazy"
                   decoding="async"
-                  class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  class="h-full w-full object-cover"
                   @error="markThumbFailed(item.id)"
                 />
-                <div v-else class="h-full w-full bg-black" />
-                <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/5 to-transparent" />
+                <div v-else class="h-full w-full bg-page" />
                 <span
-                  class="absolute left-3 top-3 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur"
-                  :class="item.platform.toLowerCase() === 'youtube' ? 'bg-red-600' : 'bg-black/60'"
+                  class="absolute left-2.5 top-2.5 rounded-sm px-2 py-0.5 text-[11px] font-medium"
+                  :class="
+                    item.platform.toLowerCase() === 'youtube'
+                      ? 'bg-danger text-white'
+                      : 'bg-surface/95 border border-subtle text-primary'
+                  "
                 >
                   {{ platformName(item.platform) }}
                 </span>
-                <span class="absolute right-3 top-3 rounded-full border border-white/10 bg-black/60 px-2 py-0.5 font-mono text-[10px] text-white backdrop-blur">
+                <span class="absolute right-2.5 top-2.5 rounded-sm border border-subtle bg-surface/95 px-2 py-0.5 text-[11px] tabular-nums text-primary">
                   {{ item.published_year }}
                 </span>
               </div>
 
               <div class="flex flex-1 flex-col gap-2 p-4">
-                <h3 class="m-0 line-clamp-2 text-sm font-bold leading-snug text-white transition group-hover:text-cyan-300">
+                <h3 class="m-0 line-clamp-2 text-sm font-semibold leading-snug text-primary transition-colors group-hover:text-accent">
                   {{ item.title || item.url }}
                 </h3>
-                <p class="m-0 truncate font-mono text-[11px] text-sky-100/75">
+                <p class="m-0 truncate text-xs text-secondary">
                   {{ item.channel_title || hostOf(item.url) }}
-                  <span v-if="item.view_count" class="inline-flex items-center gap-1">
+                  <span v-if="item.view_count" class="inline-flex items-center gap-1 tabular-nums">
                     · {{ formatCount(item.view_count) }}
                     <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="views">
                       <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
@@ -455,9 +441,9 @@ function formatCount(value?: number): string {
                     </svg>
                   </span>
                 </p>
-                <div class="mt-auto flex items-center justify-between pt-3">
-                  <span class="font-mono text-[11px] text-white/60">#{{ item.display_id ?? item.id }}</span>
-                  <span class="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-white transition group-hover:text-sky-100">
+                <div class="mt-auto flex items-center justify-between pt-3 border-t border-subtle">
+                  <span class="font-mono text-xs text-muted">#{{ item.display_id ?? item.id }}</span>
+                  <span class="inline-flex items-center gap-1 text-xs font-medium text-accent">
                     {{ t('Source') }} <span aria-hidden="true">↗</span>
                   </span>
                 </div>
@@ -467,33 +453,34 @@ function formatCount(value?: number): string {
         </div>
 
         <!-- Pagination Footer -->
-        <div class="py-4 bg-transparent flex flex-col items-center gap-3 text-xs font-mono text-white/80 sm:flex-row sm:justify-between">
-          <div class="w-full text-center sm:w-auto sm:text-left">
+        <div class="py-4 flex flex-col items-center gap-3 text-xs text-secondary sm:flex-row sm:justify-between">
+          <div class="w-full text-center sm:w-auto sm:text-left tabular-nums">
             {{ t('Showing') }} {{ shownStart }}–{{ shownEnd }} {{ t('of') }} {{ filteredSources.length }} {{ t('records') }}
           </div>
 
           <div class="flex w-full flex-nowrap items-center gap-2 sm:w-auto">
-            <button
+            <Button
+              size="sm"
+              class="flex-1 sm:flex-none sm:w-[112px]"
               :disabled="currentPage === 1"
               @click="currentPage--"
-              class="inline-flex min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-xl bg-[#0a3a4f] px-2 py-1.5 text-[11px] text-white transition hover:bg-[#0e4a63] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer sm:w-[112px] sm:flex-none sm:px-3.5 sm:text-xs"
             >
               ← {{ t('Previous') }}
-            </button>
-            <span class="shrink-0 whitespace-nowrap text-[11px] text-white/90 sm:text-xs">{{ t('Page') }} {{ currentPage }} / {{ totalPages }}</span>
-            <button
+            </Button>
+            <span class="shrink-0 whitespace-nowrap text-xs text-primary tabular-nums">{{ t('Page') }} {{ currentPage }} / {{ totalPages }}</span>
+            <Button
+              size="sm"
+              class="flex-1 sm:flex-none sm:w-[112px]"
               :disabled="currentPage >= totalPages"
               @click="currentPage++"
-              class="inline-flex min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-xl bg-[#0a3a4f] px-2 py-1.5 text-[11px] text-white transition hover:bg-[#0e4a63] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer sm:w-[112px] sm:flex-none sm:px-3.5 sm:text-xs"
             >
               {{ t('Next') }} →
-            </button>
+            </Button>
           </div>
         </div>
       </div>
     </div>
 
     <FilterFab @toggle="toggleFilters" />
-
-  </div>
+  </PageShell>
 </template>

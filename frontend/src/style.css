@@ -4,57 +4,58 @@
 
 :root {
   color-scheme: dark;
-}
 
-h1 {
-  line-height: 1.2;
-  text-transform: uppercase;
+  /* Backgrounds */
+  --bg-page: #0b111b;
+  --bg-surface: #111927;
+  --bg-surface-hover: #172234;
+
+  /* Border */
+  --border-subtle: #1f2b3d;
+
+  /* Text */
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  /* Accent & semantic */
+  --accent: #329dd2;
+  --accent-hover: #2888b8;
+  --accent-tint: rgba(50, 157, 210, 0.14);
+  --danger: #ef4444;
+  --success: #10b981;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  /* Shadow (menus & popovers only) */
+  --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 
 body {
-  background-color: #080f1b;
-  color: #F1F5F9;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Custom scrollbars */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(148, 163, 184, 0.25);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.4);
-}
-
-.hero-aurora {
-  background-color: #080f1b;
-  background-image: url('/hero-aurora-2400.webp');
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-}
-
-@media (max-width: 767px) {
-  .hero-aurora {
-    background-image: url('/hero-aurora-1200.webp');
-  }
-}
-
-.hero-aurora::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(104deg, rgba(8, 15, 27, 0.5) 0%, rgba(8, 15, 27, 0.18) 40%, rgba(8, 15, 27, 0) 64%),
-    linear-gradient(180deg, rgba(8, 15, 27, 0.12) 0%, rgba(8, 15, 27, 0) 38%, rgba(8, 15, 27, 0.2) 100%);
+  background: rgba(148, 163, 184, 0.45);
 }
 
 /* Hide scrollbars utility */

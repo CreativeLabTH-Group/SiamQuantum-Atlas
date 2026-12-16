@@ -777,6 +777,8 @@ export interface Benchmark {
   } | null
   owner: DatasetOwner
   submission_count: number
+  joined?: boolean
+  participant_count?: number
   created_at: string
   updated_at: string
 }
@@ -889,6 +891,77 @@ export function useBenchmarkLeaderboardQuery(slug: Ref<string>, owner?: Ref<stri
         throw new Error(json?.error?.message || 'Failed to load leaderboard')
       }
       return json.data as { items: LeaderboardEntry[]; total: number }
+    },
+  })
+}
+
+export interface CreateBenchmarkPayload {
+  title: string
+  slug?: string
+  description?: string | null
+  task_type: 'classification' | 'regression' | 'qasm'
+  metric_name: 'accuracy' | 'f1' | 'rmse' | 'fidelity' | 'gate_count'
+  metric_direction?: 'asc' | 'desc'
+  dataset_id?: number | null
+  dataset_version_id?: number | null
+  scorer_config?: Record<string, unknown>
+  status?: 'active' | 'closed' | 'draft'
+  starts_at?: string | null
+  ends_at?: string | null
+  rules_text?: string | null
+  submission_limit_per_user?: number | null
+  submission_limit_per_team?: number | null
+}
+
+export function useCreateBenchmarkMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: CreateBenchmarkPayload) => {
+      const res = await fetch('/api/benchmarks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        const err = new Error(json?.error?.message || 'Failed to create competition') as Error & {
+          code?: string
+          status?: number
+        }
+        err.code = json?.error?.code
+        err.status = res.status
+        throw err
+      }
+      return json.data.benchmark as Benchmark
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['benchmarks'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'benchmarks'] })
+      queryClient.invalidateQueries({ queryKey: ['stats', 'platform'] })
+    },
+  })
+}
+
+export function useJoinBenchmarkMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { slug: string; owner?: string }) => {
+      const search = new URLSearchParams()
+      if (payload.owner) search.set('owner', payload.owner)
+      const qs = search.toString()
+      const res = await fetch(
+        `/api/benchmarks/${encodeURIComponent(payload.slug)}/join${qs ? `?${qs}` : ''}`,
+        { method: 'POST' }
+      )
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error?.message || 'Failed to join competition')
+      }
+      return json.data as { joined: boolean; participant_count: number }
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['benchmarks'] })
+      queryClient.invalidateQueries({ queryKey: ['benchmarks', 'detail', variables.slug] })
     },
   })
 }
@@ -1538,6 +1611,28 @@ export function useMarkNotificationReadMutation() {
   })
 }
 
+
+export interface PlatformStats {
+  datasets: number
+  notebooks: number
+  competitions: number
+  courses: number
+  discussions: number
+}
+
+export function usePlatformStatsQuery() {
+  return useQuery({
+    queryKey: ['stats', 'platform'],
+    queryFn: async () => {
+      const res = await fetch('/api/stats/platform')
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error?.message || 'Failed to load platform statistics')
+      }
+      return json.data as PlatformStats
+    },
+  })
+}
 
 export function useAdminBenchmarkSubmissionsQuery(enabled: Ref<boolean>) {
   return useQuery({

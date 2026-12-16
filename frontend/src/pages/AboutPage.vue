@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import Card from '@/components/ui/Card.vue'
 import CountTo from '@/components/ui/CountTo.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import PageShell from '@/components/ui/PageShell.vue'
 import QuantumCat from '@/components/visual/QuantumCat.vue'
 import { useStatsSummaryQuery } from '@/api/queries'
 import { lang } from '@/composables/useLocale'
@@ -90,108 +93,106 @@ const copy = computed(() =>
 </script>
 
 <template>
-  <div class="w-full pb-10">
-    <section class="relative flex text-white">
-      <div class="hero-aurora relative flex w-full flex-col justify-between gap-12 overflow-hidden rounded-[26px] px-6 pb-10 pt-6 min-h-[calc(100dvh-116px)] sm:px-10 sm:pb-12 sm:pt-8 sm:min-h-[560px] md:min-h-[calc(100dvh-56px)] lg:pb-16 lg:pt-10">
-        <div class="relative z-10 hidden w-full pb-6 pt-0 md:pb-8 md:pt-0 lg:block">
-          <div class="grid gap-6 lg:grid-cols-4 lg:gap-6">
-            <div class="lg:col-start-3">
-              <h2 class="text-2xl font-black tracking-tight sm:text-3xl">{{ copy.principlesTitle }}</h2>
-              <p class="mt-6 text-sm leading-7 text-white/48">{{ copy.principlesLead }}</p>
+  <PageShell>
+    <div class="w-full space-y-8 pb-10">
+      <PageHeader :title="copy.title" :description="copy.principlesLead">
+        <template #actions>
+          <router-link
+            to="/dashboard"
+            class="inline-flex h-9 items-center justify-center rounded-sm bg-accent px-4 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
+          >
+            {{ copy.secondary }}
+          </router-link>
+        </template>
+      </PageHeader>
+
+      <Card padding="none" custom-class="relative overflow-hidden">
+        <div class="relative flex min-h-[320px] flex-col justify-between gap-8 p-6 sm:p-8">
+          <div class="relative z-10 grid gap-6 lg:grid-cols-2">
+            <div>
+              <h2 class="text-lg font-semibold text-primary m-0">{{ copy.principlesTitle }}</h2>
+              <p class="mt-2 text-sm leading-6 text-secondary m-0">{{ copy.principlesLead }}</p>
             </div>
-            <div class="space-y-4 lg:col-start-4">
+            <div class="space-y-3">
               <div v-for="principle in copy.principles" :key="principle.title">
-                <h3 class="text-base font-black">{{ principle.title }}</h3>
-                <p class="mt-1 text-sm leading-6 text-white/48">{{ principle.description }}</p>
+                <h3 class="text-sm font-semibold text-primary m-0">{{ principle.title }}</h3>
+                <p class="mt-1 text-xs leading-5 text-secondary m-0">{{ principle.description }}</p>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="relative z-10 max-w-[1500px] text-left">
-          <h1
-            class="!text-[28px] sm:!text-[32px] md:!text-[clamp(2rem,2.73vw,3.255rem)] font-black"
-            :class="isThai ? 'leading-[1.45] tracking-normal space-y-1' : 'leading-[0.96] tracking-[-0.04em]'"
-          >
-            <span v-for="(line, index) in copy.titleLines" :key="index" class="block">{{ line }}</span>
-          </h1>
-        </div>
+          <div class="relative z-10 max-w-xl">
+            <p class="text-xl font-semibold text-primary m-0">
+              <span v-for="(line, index) in copy.titleLines" :key="index" class="block">{{ line }}</span>
+            </p>
+          </div>
 
-        <div class="pointer-events-none absolute bottom-3 right-0 z-0 h-[280px] w-[280px] sm:bottom-4 sm:right-4 sm:h-[320px] sm:w-[320px] lg:bottom-6 lg:right-8 lg:h-[340px] lg:w-[340px] xl:h-[400px] xl:w-[400px]">
-          <div class="absolute inset-0" style="background: radial-gradient(58% 52% at 50% 64%, rgba(8, 15, 27, 0.45) 0%, rgba(8, 15, 27, 0.16) 52%, rgba(8, 15, 27, 0) 78%);"></div>
-          <div class="absolute inset-0">
+          <div class="pointer-events-none absolute bottom-0 right-4 z-0 h-[200px] w-[200px] opacity-85 sm:h-[240px] sm:w-[240px]">
             <QuantumCat height="100%" />
           </div>
         </div>
-      </div>
-    </section>
+      </Card>
 
-    <section class="relative pb-10 pt-6">
-      <div class="relative grid w-full grid-cols-2 gap-3 sm:gap-4 md:grid-rows-2 md:min-h-[calc(100dvh-56px)]">
-        <article class="rounded-[22px] p-5 text-white flex flex-col items-center justify-center gap-2 text-center min-h-[124px]">
-          <strong class="whitespace-nowrap !text-[29px] sm:!text-[clamp(2.8rem,6vw,7.2rem)] font-black font-mono text-white leading-none"><CountTo v-if="stats" :value="stats.total_sources" :duration="1000" /><span v-else>—</span></strong>
-          <span class="!text-[9px] sm:!text-[clamp(1.2rem,2.6vw,3rem)] font-mono uppercase tracking-[0.12em] text-white leading-tight">{{ copy.stats.sources }}</span>
-        </article>
-        <article class="rounded-[22px] p-5 text-white flex flex-col items-center justify-center gap-2 text-center min-h-[124px]">
-          <strong class="whitespace-nowrap !text-[29px] sm:!text-[clamp(2.8rem,6vw,7.2rem)] font-black font-mono text-white leading-none"><CountTo v-if="stats" :value="stats.total_triplets" format :duration="1200" /><span v-else>—</span></strong>
-          <span class="!text-[9px] sm:!text-[clamp(1.2rem,2.6vw,3rem)] font-mono uppercase tracking-[0.12em] text-white leading-tight">{{ copy.stats.triplets }}</span>
-        </article>
-        <article class="rounded-[22px] p-5 text-white flex flex-col items-center justify-center gap-2 text-center min-h-[124px]">
-          <strong class="whitespace-nowrap !text-[29px] sm:!text-[clamp(2.8rem,6vw,7.2rem)] font-black font-mono text-white leading-none"><CountTo v-if="stats" :value="stats.geo_count" :duration="900" /><span v-else>—</span></strong>
-          <span class="!text-[9px] sm:!text-[clamp(1.2rem,2.6vw,3rem)] font-mono uppercase tracking-[0.12em] text-white leading-tight">{{ copy.stats.sites }}</span>
-        </article>
-        <article class="rounded-[22px] p-5 text-white flex flex-col items-center justify-center gap-2 text-center min-h-[124px]">
-          <strong class="whitespace-nowrap !text-[22px] sm:!text-[clamp(2.4rem,4.8vw,5.6rem)] font-black font-mono text-white leading-none">{{ yearRange }}</strong>
-          <span class="!text-[9px] sm:!text-[clamp(1.2rem,2.6vw,3rem)] font-mono uppercase tracking-[0.12em] text-white leading-tight">{{ copy.stats.span }}</span>
-        </article>
-      </div>
-    </section>
+      <section class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Card padding="compact" custom-class="items-center justify-center text-center min-h-[112px]">
+          <strong class="text-3xl font-semibold text-primary tabular-nums leading-none">
+            <CountTo v-if="stats" :value="stats.total_sources" :duration="1000" />
+            <span v-else>—</span>
+          </strong>
+          <span class="text-xs font-medium text-secondary">{{ copy.stats.sources }}</span>
+        </Card>
+        <Card padding="compact" custom-class="items-center justify-center text-center min-h-[112px]">
+          <strong class="text-3xl font-semibold text-primary tabular-nums leading-none">
+            <CountTo v-if="stats" :value="stats.total_triplets" format :duration="1200" />
+            <span v-else>—</span>
+          </strong>
+          <span class="text-xs font-medium text-secondary">{{ copy.stats.triplets }}</span>
+        </Card>
+        <Card padding="compact" custom-class="items-center justify-center text-center min-h-[112px]">
+          <strong class="text-3xl font-semibold text-primary tabular-nums leading-none">
+            <CountTo v-if="stats" :value="stats.geo_count" :duration="900" />
+            <span v-else>—</span>
+          </strong>
+          <span class="text-xs font-medium text-secondary">{{ copy.stats.sites }}</span>
+        </Card>
+        <Card padding="compact" custom-class="items-center justify-center text-center min-h-[112px]">
+          <strong class="text-2xl font-semibold text-primary tabular-nums leading-none">{{ yearRange }}</strong>
+          <span class="text-xs font-medium text-secondary">{{ copy.stats.span }}</span>
+        </Card>
+      </section>
 
-    <section class="mt-6 grid gap-6 rounded-[26px] bg-white/[0.03] p-5 md:p-6 lg:hidden">
-      <div>
-        <h2 class="text-2xl font-black tracking-tight sm:text-3xl">{{ copy.principlesTitle }}</h2>
-        <p class="mt-3 max-w-md text-sm leading-7 text-white/48">{{ copy.principlesLead }}</p>
-      </div>
-      <div>
-        <div v-for="principle in copy.principles" :key="principle.title" class="py-4">
-          <h3 class="text-base font-black">{{ principle.title }}</h3>
-          <p class="mt-1 text-sm leading-6 text-white/48">{{ principle.description }}</p>
+      <Card :title="copy.methodTitle">
+        <template #header-right>
+          <router-link to="/database" class="text-xs font-medium text-accent no-underline transition-colors hover:text-accent-hover">
+            {{ isThai ? 'เปิดคลังข้อมูล' : 'Browse source library' }} ↗
+          </router-link>
+        </template>
+        <div class="grid gap-4 md:grid-cols-3">
+          <div v-for="step in copy.steps" :key="step.title" class="rounded-md border border-subtle bg-page p-4">
+            <h3 class="text-sm font-semibold text-primary m-0">{{ step.title }}</h3>
+            <p class="mt-1.5 text-xs leading-5 text-secondary m-0">{{ step.description }}</p>
+          </div>
         </div>
-      </div>
-    </section>
+      </Card>
 
-    <section class="rounded-[26px] bg-[#080f1b] py-5">
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 class="text-2xl font-black tracking-tight sm:text-3xl">{{ copy.methodTitle }}</h2>
+      <Card>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 class="text-lg font-semibold text-primary m-0">{{ copy.ctaTitle }}</h2>
+            <p class="mt-1 text-sm text-secondary m-0">{{ copy.ctaLead }}</p>
+          </div>
+          <router-link
+            to="/dashboard"
+            class="inline-flex h-9 flex-none items-center justify-center rounded-sm bg-accent px-4 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
+          >
+            {{ copy.secondary }}
+          </router-link>
         </div>
-        <router-link to="/database" class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-sky-200/70 transition hover:text-white">
-          {{ isThai ? 'เปิดคลังข้อมูล' : 'Browse source library' }} ↗
-        </router-link>
-      </div>
-      <div class="mt-6 grid gap-3 md:grid-cols-3">
-        <div v-for="step in copy.steps" :key="step.title" class="rounded-2xl bg-white/[0.035] p-5">
-          <h3 class="text-lg font-black">{{ step.title }}</h3>
-          <p class="mt-1.5 text-sm leading-6 text-white/48">{{ step.description }}</p>
-        </div>
-      </div>
-    </section>
+      </Card>
 
-    <section class="relative overflow-hidden rounded-[26px] bg-[#0a3a4f] p-5 md:p-6">
-      <div class="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full bg-sky-300/15 blur-3xl" />
-      <div class="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 class="max-w-2xl text-2xl font-black tracking-tight sm:text-3xl">{{ copy.ctaTitle }}</h2>
-          <p class="mt-2 text-sm text-white/55">{{ copy.ctaLead }}</p>
-        </div>
-        <router-link to="/dashboard" class="inline-flex flex-none items-center justify-center rounded-xl bg-[#ff4c2b] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#e84324]">
-          {{ copy.secondary }}
-        </router-link>
-      </div>
-    </section>
-
-    <p class="mt-6 px-2 text-center font-mono text-[9px] uppercase tracking-[0.14em] text-white/25">
-      Boundaries: Natural Earth · GeoThai / OCHA COD-AB (CC BY 3.0 IGO) · Cat model: Vuena (CC0)
-    </p>
-  </div>
+      <p class="px-2 text-center text-xs text-muted m-0">
+        Boundaries: Natural Earth · GeoThai / OCHA COD-AB (CC BY 3.0 IGO) · Cat model: Vuena (CC0)
+      </p>
+    </div>
+  </PageShell>
 </template>

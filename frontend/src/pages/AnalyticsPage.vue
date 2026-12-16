@@ -3,9 +3,16 @@ import { computed, ref } from 'vue'
 import { useIntersectionObserver } from '@vueuse/core'
 import { useCorpusCoverageQuery, useStatsSummaryQuery, type AnalyticsFilters } from '@/api/queries'
 import DonutBreakdown from '@/components/analytics/DonutBreakdown.vue'
-import AppTooltip from '@/components/ui/AppTooltip.vue'
+import Alert from '@/components/ui/Alert.vue'
+import Badge from '@/components/ui/Badge.vue'
+import Button from '@/components/ui/Button.vue'
+import Card from '@/components/ui/Card.vue'
 import CountTo from '@/components/ui/CountTo.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import FilterFab from '@/components/ui/FilterFab.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import PageShell from '@/components/ui/PageShell.vue'
+import Skeleton from '@/components/ui/Skeleton.vue'
 import {
   Select as UiSelect,
   SelectContent as UiSelectContent,
@@ -198,223 +205,196 @@ function retryAnalytics() {
 </script>
 
 <template>
-  <div class="w-full select-none pb-6 space-y-5" :aria-busy="analyticsLoading">
-    <!-- Header -->
-    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-      <div class="flex w-full items-center justify-between gap-2.5 lg:w-auto lg:justify-start">
-        <h1 class="min-w-0 text-2xl sm:text-[36px] font-black text-white tracking-tight leading-tight m-0 uppercase">
-          {{ t('Trends & Analytics') }}
-        </h1>
-        <AppTooltip :content="t('Quantitative Analytics & Trend Modeling')" side="bottom">
-          <button
-            type="button"
-            class="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/50 hover:text-white hover:bg-white/10 transition cursor-pointer flex-shrink-0"
-            :aria-label="t('More information')"
-          >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 16v-4" />
-              <path d="M12 8h.01" />
-            </svg>
-          </button>
-        </AppTooltip>
-      </div>
-
-      <div
-        class="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:items-center"
-        :class="filtersOpen ? '' : 'hidden'"
+  <PageShell>
+    <div class="w-full select-none pb-6 space-y-6" :aria-busy="analyticsLoading">
+      <PageHeader
+        :title="t('Trends & Analytics')"
+        :description="t('Quantitative Analytics & Trend Modeling')"
       >
-        <UiSelect v-model="selectedPlatform">
-          <UiSelectTrigger class="w-full bg-[#0a3a4f] hover:bg-[#0e4a63] lg:w-[178px]">
-            <UiSelectValue />
-          </UiSelectTrigger>
-          <UiSelectContent>
-            <UiSelectItem v-for="option in platformFilterOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </UiSelectItem>
-          </UiSelectContent>
-        </UiSelect>
-
-        <UiSelect v-model="selectedYear">
-          <UiSelectTrigger class="w-full bg-[#0a3a4f] hover:bg-[#0e4a63] lg:w-[130px]">
-            <UiSelectValue />
-          </UiSelectTrigger>
-          <UiSelectContent>
-            <UiSelectItem v-for="option in yearFilterOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </UiSelectItem>
-          </UiSelectContent>
-        </UiSelect>
-
-        <div class="col-span-2 lg:col-span-1">
-          <UiSelect v-model="selectedDomain">
-            <UiSelectTrigger class="w-full bg-[#0a3a4f] hover:bg-[#0e4a63] lg:w-[178px]">
-              <UiSelectValue />
-            </UiSelectTrigger>
-            <UiSelectContent>
-              <UiSelectItem v-for="option in domainFilterOptions" :key="option.value" :value="option.value">
-                {{ option.label }}
-              </UiSelectItem>
-            </UiSelectContent>
-          </UiSelect>
-        </div>
-      </div>
-    </div>
-
-    <div
-      v-if="analyticsError"
-      class="flex flex-col gap-3 rounded-2xl border border-rose-300/20 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <span>{{ t('Unable to load analytics data') }}</span>
-      <button type="button" class="w-fit rounded-lg bg-[#ff4c2b] px-3 py-1.5 text-[10px] font-bold text-white hover:bg-[#e84324]" @click="retryAnalytics">
-        {{ t('Retry') }}
-      </button>
-    </div>
-
-    <!-- KPI cards + domain coverage -->
-    <div class="grid grid-cols-1 xl:grid-cols-[1.05fr_0.95fr] gap-4 items-stretch">
-      <div class="grid grid-cols-2 gap-3 sm:gap-4">
-      <article class="rounded-[26px] p-4 sm:p-5 text-white flex flex-col items-center justify-center gap-2 text-center min-h-[116px]" style="background: #0a3a4f;">
-        <strong class="text-4xl sm:text-5xl font-black font-mono text-white leading-none"><CountTo :value="totalDocuments" :duration="1100" /></strong>
-        <span class="text-[10px] font-mono uppercase tracking-[0.12em] text-sky-200/80">{{ t('Corpus Sources') }}</span>
-      </article>
-      <article class="rounded-[26px] p-4 sm:p-5 text-white flex flex-col items-center justify-center gap-2 text-center min-h-[116px]" style="background: #0a3a4f;">
-        <strong class="text-4xl sm:text-5xl font-black font-mono text-white leading-none"><CountTo :value="stats?.total_triplets ?? 0" format :duration="1200" /></strong>
-        <span class="text-[10px] font-mono uppercase tracking-[0.12em] text-sky-200/80">{{ t('SRO Triplets') }}</span>
-      </article>
-      <article class="rounded-[26px] p-4 sm:p-5 text-white flex flex-col items-center justify-center gap-2 text-center min-h-[116px]" style="background: #0a3a4f;">
-        <strong class="text-4xl sm:text-5xl font-black font-mono text-white leading-none"><CountTo :value="coveredYears" :duration="900" /></strong>
-        <span class="text-[10px] font-mono uppercase tracking-[0.12em] text-sky-200/80">{{ t('Years Covered') }}</span>
-      </article>
-      <article class="rounded-[26px] p-4 sm:p-5 text-white flex flex-col items-center justify-center gap-2 text-center min-h-[116px]" style="background: #0a3a4f;">
-        <strong class="text-4xl sm:text-5xl font-black font-mono text-white leading-none">{{ peakYear.year }}</strong>
-        <span class="text-[10px] font-mono uppercase tracking-[0.12em] text-sky-200/80">{{ t('Peak Year') }}</span>
-      </article>
-      </div>
-
-      <!-- Domain coverage -->
-      <section
-        ref="domainSection"
-        class="rounded-[30px] p-5 sm:p-6 text-white space-y-5 xl:h-full"
-        style="background: #0a3a4f;"
-      >
-        <header class="flex items-start justify-between gap-3">
-          <div>
-            <h2 class="text-lg sm:text-xl font-bold tracking-tight m-0">{{ t('Quantum Domain Coverage') }}</h2>
-            <p class="text-[11px] text-sky-200/80 m-0 mt-1">{{ t('Document distribution across quantum domains in the current corpus.') }}</p>
-          </div>
-        </header>
-
-        <div v-if="analyticsLoading" class="space-y-3" aria-hidden="true">
-          <div v-for="i in 7" :key="i" class="space-y-1.5">
-            <div class="flex items-center justify-between gap-3">
-              <span class="h-4 w-32 rounded bg-white/10 animate-pulse" />
-              <span class="h-4 w-6 rounded bg-white/10 animate-pulse" />
-            </div>
-            <div class="h-2 rounded-full bg-white/10" />
-          </div>
-        </div>
-        <div v-else class="space-y-3">
-          <div v-for="(domain, index) in domains" :key="domain.domain" class="space-y-1.5">
-            <div class="flex items-center justify-between gap-3 text-xs">
-              <span class="font-semibold text-white/90 truncate">{{ domainName(domain.domain) }}</span>
-              <span class="font-mono text-sky-200/80 flex-shrink-0"><CountTo :value="domain.count" :duration="900" /></span>
-            </div>
-            <div class="h-2 rounded-full bg-black/30 overflow-hidden">
-              <div
-                class="h-full rounded-full transition-all duration-700"
-                :class="{ 'domain-grow': domainInView }"
-                :style="{ width: domainWidth(domain.count), background: domainColor(index) }"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
-
-    </div>
-
-    <!-- Annual volume + platform split -->
-    <div class="grid grid-cols-1 xl:grid-cols-[1.6fr_0.9fr] gap-4">
-      <!-- Annual volume -->
-      <section
-        ref="annualSection"
-        class="rounded-[30px] p-5 sm:p-6 text-white space-y-5"
-        style="background: #0a3a4f;"
-      >
-        <header class="flex items-start justify-between gap-3">
-          <div>
-            <h2 class="text-lg sm:text-xl font-bold tracking-tight m-0">{{ t('Annual Corpus Volume') }}</h2>
-            <p class="text-[11px] text-sky-200/80 m-0 mt-1">{{ t('By platform, 2016–2026') }}</p>
-          </div>
-          <span class="px-2.5 py-1 rounded-full bg-black/55 border border-white/10 text-[10px] font-mono font-bold text-white whitespace-nowrap">
-            {{ t('Yearly') }}
-          </span>
-        </header>
-
-        <div class="space-y-2 sm:hidden">
+        <template #actions>
           <div
-            v-for="row in yearRows"
-            :key="`mobile-${row.year}`"
-            class="grid grid-cols-[42px_minmax(0,1fr)_32px] items-center gap-2 transition-opacity" :class="selectedYear !== 'all' && row.year !== selectedYear ? 'opacity-30' : ''"
+            class="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:items-center"
+            :class="filtersOpen ? '' : 'hidden lg:flex'"
           >
-            <span class="font-mono text-[9px] text-sky-200/70">{{ row.year }}</span>
-            <div class="flex h-2.5 overflow-hidden rounded-full bg-white/10">
-              <div
-                v-for="segment in row.segments"
-                :key="segment.key"
-                :style="{ width: segmentWidth(segment.count, row.total), background: segment.color }"
-                :title="`${platformName(segment.key)}: ${segment.count}`"
-              />
+            <UiSelect v-model="selectedPlatform">
+              <UiSelectTrigger class="w-full lg:w-[178px]">
+                <UiSelectValue />
+              </UiSelectTrigger>
+              <UiSelectContent>
+                <UiSelectItem v-for="option in platformFilterOptions" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </UiSelectItem>
+              </UiSelectContent>
+            </UiSelect>
+
+            <UiSelect v-model="selectedYear">
+              <UiSelectTrigger class="w-full lg:w-[130px]">
+                <UiSelectValue />
+              </UiSelectTrigger>
+              <UiSelectContent>
+                <UiSelectItem v-for="option in yearFilterOptions" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </UiSelectItem>
+              </UiSelectContent>
+            </UiSelect>
+
+            <div class="col-span-2 lg:col-span-1">
+              <UiSelect v-model="selectedDomain">
+                <UiSelectTrigger class="w-full lg:w-[178px]">
+                  <UiSelectValue />
+                </UiSelectTrigger>
+                <UiSelectContent>
+                  <UiSelectItem v-for="option in domainFilterOptions" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </UiSelectItem>
+                </UiSelectContent>
+              </UiSelect>
             </div>
-            <span class="text-right font-mono text-[9px] text-sky-200/80">{{ row.total }}</span>
           </div>
+        </template>
+      </PageHeader>
+
+      <Alert v-if="analyticsError" variant="danger" :title="t('Unable to load analytics data')">
+        <div class="mt-2">
+          <Button variant="primary" size="sm" @click="retryAnalytics">
+            {{ t('Retry') }}
+          </Button>
+        </div>
+      </Alert>
+
+      <!-- KPI cards + domain coverage -->
+      <div class="grid grid-cols-1 xl:grid-cols-[1.05fr_0.95fr] gap-4 items-stretch">
+        <div class="grid grid-cols-2 gap-3 sm:gap-4">
+          <Card padding="compact" custom-class="items-center justify-center text-center min-h-[116px]">
+            <strong class="text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">
+              <CountTo :value="totalDocuments" :duration="1100" />
+            </strong>
+            <span class="text-xs font-medium text-secondary">{{ t('Corpus Sources') }}</span>
+          </Card>
+          <Card padding="compact" custom-class="items-center justify-center text-center min-h-[116px]">
+            <strong class="text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">
+              <CountTo :value="stats?.total_triplets ?? 0" format :duration="1200" />
+            </strong>
+            <span class="text-xs font-medium text-secondary">{{ t('SRO Triplets') }}</span>
+          </Card>
+          <Card padding="compact" custom-class="items-center justify-center text-center min-h-[116px]">
+            <strong class="text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">
+              <CountTo :value="coveredYears" :duration="900" />
+            </strong>
+            <span class="text-xs font-medium text-secondary">{{ t('Years Covered') }}</span>
+          </Card>
+          <Card padding="compact" custom-class="items-center justify-center text-center min-h-[116px]">
+            <strong class="text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">{{ peakYear.year }}</strong>
+            <span class="text-xs font-medium text-secondary">{{ t('Peak Year') }}</span>
+          </Card>
         </div>
 
-        <div class="hidden items-end gap-2 pt-2 sm:flex sm:h-[220px]">
-          <div v-for="row in yearRows" :key="row.year" class="flex-1 min-w-0 h-full flex flex-col items-center gap-2 transition-opacity" :class="selectedYear !== 'all' && row.year !== selectedYear ? 'opacity-30' : ''">
-            <div class="w-full flex-1 flex items-end">
-              <div
-                class="w-full rounded-t-md overflow-hidden flex flex-col-reverse bg-white/10"
-                :class="{ 'bar-grow': annualInView }"
-                :style="{ height: barHeight(row.total) }"
-              >
-                <div
-                  v-for="segment in row.segments"
-                  :key="segment.key"
-                  :style="{ height: segmentHeight(segment.count, row.total), background: segment.color }"
-                  :title="`${platformName(segment.key)}: ${segment.count}`"
-                />
+        <!-- Domain coverage -->
+        <div ref="domainSection" class="h-full">
+          <Card
+            :title="t('Quantum Domain Coverage')"
+            :subtitle="t('Document distribution across quantum domains in the current corpus.')"
+            custom-class="h-full"
+          >
+            <div v-if="analyticsLoading" class="space-y-3" aria-hidden="true">
+              <Skeleton v-for="i in 7" :key="i" height="h-5" />
+            </div>
+            <EmptyState v-else-if="domains.length === 0" :title="t('No domain data available')" />
+            <div v-else class="space-y-3">
+              <div v-for="(domain, index) in domains" :key="domain.domain" class="space-y-1.5">
+                <div class="flex items-center justify-between gap-3 text-xs">
+                  <span class="font-medium text-primary truncate">{{ domainName(domain.domain) }}</span>
+                  <span class="text-secondary tabular-nums flex-shrink-0"><CountTo :value="domain.count" :duration="900" /></span>
+                </div>
+                <div class="h-2 rounded-full bg-page border border-subtle overflow-hidden">
+                  <div
+                    class="h-full rounded-full transition-all duration-700"
+                    :class="{ 'domain-grow': domainInView }"
+                    :style="{ width: domainWidth(domain.count), background: domainColor(index) }"
+                  />
+                </div>
               </div>
             </div>
-            <span class="text-[10px] font-mono text-sky-200/70">{{ row.year }}</span>
-          </div>
+          </Card>
+        </div>
+      </div>
+
+      <!-- Annual volume + platform split -->
+      <div class="grid grid-cols-1 xl:grid-cols-[1.6fr_0.9fr] gap-4">
+        <!-- Annual volume -->
+        <div ref="annualSection">
+          <Card :title="t('Annual Corpus Volume')" :subtitle="t('By platform, 2016–2026')">
+            <template #header-right>
+              <Badge variant="neutral">{{ t('Yearly') }}</Badge>
+            </template>
+
+            <div class="space-y-2 sm:hidden">
+              <div
+                v-for="row in yearRows"
+                :key="`mobile-${row.year}`"
+                class="grid grid-cols-[42px_minmax(0,1fr)_32px] items-center gap-2 transition-opacity"
+                :class="selectedYear !== 'all' && row.year !== selectedYear ? 'opacity-30' : ''"
+              >
+                <span class="text-xs text-muted tabular-nums">{{ row.year }}</span>
+                <div class="flex h-2.5 overflow-hidden rounded-full bg-surface-hover">
+                  <div
+                    v-for="segment in row.segments"
+                    :key="segment.key"
+                    :style="{ width: segmentWidth(segment.count, row.total), background: segment.color }"
+                    :title="`${platformName(segment.key)}: ${segment.count}`"
+                  />
+                </div>
+                <span class="text-right text-xs text-secondary tabular-nums">{{ row.total }}</span>
+              </div>
+            </div>
+
+            <div class="hidden items-end gap-2 pt-2 sm:flex sm:h-[220px]">
+              <div
+                v-for="row in yearRows"
+                :key="row.year"
+                class="flex-1 min-w-0 h-full flex flex-col items-center gap-2 transition-opacity"
+                :class="selectedYear !== 'all' && row.year !== selectedYear ? 'opacity-30' : ''"
+              >
+                <div class="w-full flex-1 flex items-end">
+                  <div
+                    class="w-full rounded-t-sm overflow-hidden flex flex-col-reverse bg-surface-hover"
+                    :class="{ 'bar-grow': annualInView }"
+                    :style="{ height: barHeight(row.total) }"
+                  >
+                    <div
+                      v-for="segment in row.segments"
+                      :key="segment.key"
+                      :style="{ height: segmentHeight(segment.count, row.total), background: segment.color }"
+                      :title="`${platformName(segment.key)}: ${segment.count}`"
+                    />
+                  </div>
+                </div>
+                <span class="text-xs text-muted tabular-nums">{{ row.year }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span v-for="key in platformKeys" :key="key" class="inline-flex items-center gap-1.5 text-xs text-secondary">
+                <span class="w-2 h-2 rounded-full" :style="{ background: platformColors[key] }" />
+                {{ platformName(key) }}
+              </span>
+            </div>
+          </Card>
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span v-for="key in platformKeys" :key="key" class="inline-flex items-center gap-1.5 text-[10px] font-mono text-sky-200/80">
-            <span class="w-2 h-2 rounded-full" :style="{ background: platformColors[key] }" />
-            {{ platformName(key) }}
-          </span>
-        </div>
-      </section>
+        <!-- Platform split -->
+        <Card
+          :title="t('Platforms & Corpus Signals')"
+          :subtitle="t('Corpus volume segmented by channel of origin')"
+          custom-class="h-full"
+        >
+          <DonutBreakdown class="flex-1" :items="platformItems" :total="platformTotal" :unit="t('sources')" />
+        </Card>
+      </div>
 
-      <!-- Platform split -->
-      <section
-        class="rounded-[30px] p-5 sm:p-6 text-white space-y-4 flex flex-col"
-        style="background: #0a3a4f;"
-      >
-        <header>
-          <h2 class="text-lg sm:text-xl font-bold tracking-tight m-0">{{ t('Platforms & Corpus Signals') }}</h2>
-          <p class="text-[11px] text-sky-200/80 m-0 mt-1">{{ t('Corpus volume segmented by channel of origin') }}</p>
-        </header>
-        <DonutBreakdown class="flex-1" :items="platformItems" :total="platformTotal" :unit="t('sources')" />
-      </section>
+      <FilterFab @toggle="toggleFilters" />
     </div>
-
-    <FilterFab @toggle="toggleFilters" />
-
-  </div>
+  </PageShell>
 </template>
 
 <style scoped>

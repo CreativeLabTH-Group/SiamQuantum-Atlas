@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   Database,
   Download,
@@ -19,15 +19,20 @@ import {
 } from '@/api/queries'
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
+import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import PageShell from '@/components/ui/PageShell.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { t } from '@/composables/useLocale'
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
+const route = useRoute()
 const router = useRouter()
-const { data: currentUser } = useAuthUserQuery()
+const { data: currentUser, isPending: isAuthPending } = useAuthUserQuery()
+const showSignInPrompt = ref(false)
 
 const searchQuery = ref('')
 const selectedDomain = ref('all')
@@ -98,6 +103,22 @@ function openCreateModal() {
   formError.value = ''
   isCreateOpen.value = true
 }
+
+function handleCreateQueryParam() {
+  if (route.query.create !== '1' || isAuthPending.value) return
+  if (currentUser.value) {
+    showSignInPrompt.value = false
+    openCreateModal()
+  } else {
+    showSignInPrompt.value = true
+  }
+  const nextQuery = { ...route.query }
+  delete nextQuery.create
+  router.replace({ query: nextQuery })
+}
+
+onMounted(handleCreateQueryParam)
+watch([() => route.query.create, currentUser, isAuthPending], handleCreateQueryParam)
 
 function closeCreateModal() {
   if (createMutation.isPending.value) return
@@ -170,190 +191,192 @@ function formatCompact(num: number): string {
 </script>
 
 <template>
-  <div class="w-full max-w-[1920px] mx-auto space-y-6 select-none">
-    <!-- Sticky Header -->
-    <div class="relative z-30 md:sticky md:-top-7 -mt-5 bg-[#080f1b]/92 px-4 pb-2 pt-5 backdrop-blur-xl md:-mx-[calc(1.75rem+5px)] md:-mt-7 md:px-[calc(1.75rem+5px)] md:pb-6 md:pt-7 lg:-ml-[calc(3rem+5px)] lg:pl-[calc(3rem+5px)]">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 class="text-2xl sm:text-[36px] font-black text-white tracking-tight leading-tight m-0 uppercase">
-            {{ t('Datasets Catalog') }}
-          </h1>
-          <p class="text-xs sm:text-sm text-slate-400 mt-1 m-0">
-            {{ t('Versioned quantum research datasets with SHA-256 checksums and schema inspection') }}
-          </p>
-        </div>
-
-        <div class="flex items-center gap-2.5">
-          <button
-            v-if="currentUser"
-            type="button"
-            @click="openCreateModal"
-            class="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#ff4c2b] px-4 font-mono text-xs font-bold uppercase tracking-[0.08em] text-white transition hover:bg-[#e84324] cursor-pointer"
-          >
-            <Plus class="h-4 w-4" />
-            {{ t('New Dataset') }}
-          </button>
-          <router-link
-            v-else
-            to="/login?redirect=/datasets"
-            class="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white/10 px-4 font-mono text-xs font-bold uppercase tracking-[0.08em] text-white no-underline transition hover:bg-white/15"
-          >
+  <PageShell>
+    <PageHeader
+      :title="t('Datasets Catalog')"
+      :description="t('Versioned quantum research datasets with SHA-256 checksums and schema inspection')"
+    >
+      <template #actions>
+        <Button
+          v-if="currentUser"
+          variant="primary"
+          size="sm"
+          @click="openCreateModal"
+        >
+          <Plus class="h-4 w-4" />
+          {{ t('New Dataset') }}
+        </Button>
+        <router-link
+          v-else
+          to="/login?redirect=/datasets"
+          class="no-underline"
+        >
+          <Button variant="secondary" size="sm">
             {{ t('Sign in to publish') }}
+          </Button>
+        </router-link>
+      </template>
+    </PageHeader>
+
+    <div class="space-y-6">
+      <!-- Sign-in prompt for ?create=1 -->
+      <Alert v-if="showSignInPrompt && !currentUser" variant="warning" :title="t('Sign in required to create a dataset')">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span>{{ t('Please sign in to publish a new dataset.') }}</span>
+          <router-link
+            :to="{ path: '/login', query: { redirect: '/datasets?create=1' } }"
+            class="no-underline"
+          >
+            <Button variant="primary" size="sm">{{ t('Sign in') }}</Button>
           </router-link>
         </div>
-      </div>
-    </div>
+      </Alert>
 
-    <!-- Filters Bar -->
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div class="relative w-full max-w-[420px]">
-        <Search class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/60" />
-        <input
-          v-model="searchQuery"
-          type="text"
-          :placeholder="t('Search datasets by title or description...')"
-          class="h-10 w-full rounded-xl bg-[#0a3a4f] pl-10 pr-4 text-xs text-white placeholder-white/50 transition hover:bg-[#0e4a63] focus:bg-[#0e4a63] focus:outline-none"
-        />
-      </div>
+      <!-- Filters Bar -->
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="relative w-full max-w-[420px]">
+          <Search class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input
+            v-model="searchQuery"
+            type="text"
+            :placeholder="t('Search datasets by title or description...')"
+            class="h-10 w-full rounded-sm border border-subtle bg-surface pl-10 pr-4 text-sm text-primary placeholder-muted transition-colors hover:bg-surface-hover focus:border-accent focus:outline-none"
+          />
+        </div>
 
-      <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5">
-        <Select v-model="selectedDomain">
-          <SelectTrigger class="w-full sm:w-[190px] bg-[#0a3a4f] hover:bg-[#0e4a63]">
-            <SelectValue :placeholder="t('All Domains')" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="opt in domainOptions" :key="opt.value" :value="opt.value">
-              {{ t(opt.label) }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
+        <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5">
+          <Select v-model="selectedDomain">
+            <SelectTrigger class="w-full sm:w-[190px] bg-surface border-subtle hover:bg-surface-hover">
+              <SelectValue :placeholder="t('All Domains')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="opt in domainOptions" :key="opt.value" :value="opt.value">
+                {{ t(opt.label) }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
 
-        <Select v-model="selectedLicense">
-          <SelectTrigger class="w-full sm:w-[160px] bg-[#0a3a4f] hover:bg-[#0e4a63]">
-            <SelectValue :placeholder="t('All Licenses')" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="opt in licenseOptions" :key="opt.value" :value="opt.value">
-              {{ t(opt.label) }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-    </div>
-
-    <!-- Error State -->
-    <Alert v-if="isError" variant="danger" :title="t('Failed to load datasets')">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
-        <button
-          type="button"
-          @click="() => refetch()"
-          class="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white hover:bg-white/25 transition cursor-pointer"
-        >
-          {{ t('Retry') }}
-        </button>
-      </div>
-    </Alert>
-
-    <!-- Loading Skeleton -->
-    <div v-if="isPending && datasets.length === 0" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-      <div v-for="n in 6" :key="n" class="rounded-[26px] bg-[#0a3a4f] p-5 space-y-3">
-        <Skeleton height="20px" width="70%" />
-        <Skeleton height="14px" width="90%" />
-        <Skeleton height="14px" width="55%" />
-        <div class="flex gap-2 pt-2">
-          <Skeleton height="22px" width="72px" rounded />
-          <Skeleton height="22px" width="72px" rounded />
+          <Select v-model="selectedLicense">
+            <SelectTrigger class="w-full sm:w-[160px] bg-surface border-subtle hover:bg-surface-hover">
+              <SelectValue :placeholder="t('All Licenses')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="opt in licenseOptions" :key="opt.value" :value="opt.value">
+                {{ t(opt.label) }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
-    </div>
 
-    <!-- Empty State -->
-    <EmptyState v-else-if="!isPending && datasets.length === 0" :title="t('No datasets found')" />
+      <!-- Error State -->
+      <Alert v-if="isError" variant="danger" :title="t('Failed to load datasets')">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
+          <Button size="sm" @click="() => refetch()">
+            {{ t('Retry') }}
+          </Button>
+        </div>
+      </Alert>
 
-    <!-- Dataset Cards Grid -->
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-      <router-link
-        v-for="ds in datasets"
-        :key="`${ds.owner.id}-${ds.id}`"
-        :to="{ path: `/datasets/${ds.slug}`, query: { owner: ds.owner.id } }"
-        class="group rounded-[26px] bg-[#0a3a4f] p-5 text-white no-underline transition hover:bg-[#0e4a63] flex flex-col justify-between gap-4 border border-white/[0.06]"
-      >
-        <div class="space-y-3">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <Badge v-if="ds.featured" variant="warning" dot>
-              <Sparkles class="h-3 w-3" />
-              {{ t('Featured') }}
-            </Badge>
-            <Badge :variant="ds.latest_version ? 'success' : 'neutral'" dot>
-              {{ ds.latest_version ?? t('No versions') }}
-            </Badge>
-            <Badge :variant="ds.visibility === 'private' ? 'danger' : 'primary'" dot>
-              <Lock v-if="ds.visibility === 'private'" class="h-3 w-3" />
-              {{ ds.visibility }}
-            </Badge>
+      <!-- Loading Skeleton -->
+      <div v-if="isPending && datasets.length === 0" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div v-for="n in 6" :key="n" class="rounded-md border border-subtle bg-surface p-5 space-y-3">
+          <Skeleton height="20px" width="70%" />
+          <Skeleton height="14px" width="90%" />
+          <Skeleton height="14px" width="55%" />
+          <div class="flex gap-2 pt-2">
+            <Skeleton height="22px" width="72px" rounded />
+            <Skeleton height="22px" width="72px" rounded />
           </div>
+        </div>
+      </div>
 
-          <div>
-            <h2 class="text-lg font-bold tracking-tight text-white group-hover:text-cyan-300 transition m-0 line-clamp-1">
-              {{ ds.title }}
-            </h2>
-            <p class="mt-1 text-xs font-mono text-cyan-200/70 m-0 truncate">
-              /{{ ds.slug }}
+      <!-- Empty State -->
+      <EmptyState v-else-if="!isPending && datasets.length === 0" :title="t('No datasets found')" />
+
+      <!-- Dataset Cards Grid -->
+      <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <router-link
+          v-for="ds in datasets"
+          :key="`${ds.owner.id}-${ds.id}`"
+          :to="{ path: `/datasets/${ds.slug}`, query: { owner: ds.owner.id } }"
+          class="group rounded-md border border-subtle bg-surface p-5 text-primary no-underline transition-colors hover:bg-surface-hover flex flex-col justify-between gap-4"
+        >
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <Badge v-if="ds.featured" variant="warning" dot>
+                <Sparkles class="h-3 w-3" />
+                {{ t('Featured') }}
+              </Badge>
+              <Badge :variant="ds.latest_version ? 'success' : 'neutral'" dot>
+                {{ ds.latest_version ?? t('No versions') }}
+              </Badge>
+              <Badge :variant="ds.visibility === 'private' ? 'danger' : 'primary'" dot>
+                <Lock v-if="ds.visibility === 'private'" class="h-3 w-3" />
+                {{ ds.visibility }}
+              </Badge>
+            </div>
+
+            <div>
+              <h2 class="text-base font-semibold tracking-tight text-primary group-hover:text-accent transition-colors m-0 line-clamp-1">
+                {{ ds.title }}
+              </h2>
+              <p class="mt-1 text-xs font-mono text-muted m-0 truncate">
+                /{{ ds.slug }}
+              </p>
+            </div>
+
+            <p class="text-xs text-secondary leading-relaxed line-clamp-2 m-0 min-h-[2.25rem]">
+              {{ ds.summary || ds.description || t('No summary provided.') }}
             </p>
           </div>
 
-          <p class="text-xs text-slate-300/90 leading-relaxed line-clamp-2 m-0 min-h-[2.25rem]">
-            {{ ds.summary || ds.description || t('No summary provided.') }}
-          </p>
-        </div>
+          <div class="space-y-3 pt-3 border-t border-subtle">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <Badge variant="neutral">{{ ds.domain }}</Badge>
+              <Badge variant="wire">{{ ds.license }}</Badge>
+            </div>
 
-        <div class="space-y-3 pt-2 border-t border-white/[0.08]">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <Badge variant="neutral">{{ ds.domain }}</Badge>
-            <Badge variant="wire">{{ ds.license }}</Badge>
-          </div>
-
-          <div class="flex items-center justify-between text-[11px] text-slate-300/80 font-mono">
-            <span class="flex items-center gap-1.5 truncate max-w-[60%]">
-              <UserIcon class="h-3.5 w-3.5 flex-shrink-0 text-cyan-300/80" />
-              <span class="truncate">{{ ds.owner.display_name || ds.owner.organization || 'Researcher' }}</span>
-            </span>
-
-            <span class="flex items-center gap-3 flex-shrink-0">
-              <span class="inline-flex items-center gap-1" :title="`${ds.download_count} downloads`">
-                <Download class="h-3.5 w-3.5 text-cyan-300/80" />
-                {{ formatCompact(ds.download_count) }}
+            <div class="flex items-center justify-between text-xs text-secondary">
+              <span class="flex items-center gap-1.5 truncate max-w-[60%]">
+                <UserIcon class="h-3.5 w-3.5 flex-shrink-0 text-muted" />
+                <span class="truncate">{{ ds.owner.display_name || ds.owner.organization || 'Researcher' }}</span>
               </span>
-              <span class="text-slate-400">{{ formatDate(ds.updated_at) }}</span>
-            </span>
-          </div>
-        </div>
-      </router-link>
-    </div>
 
-    <!-- Pagination -->
-    <div v-if="totalPages > 1" class="flex items-center justify-between pt-2 text-xs font-mono text-slate-300">
-      <span>
-        {{ t('Page') }} {{ currentPage }} / {{ totalPages }} ({{ totalItems }} {{ t('datasets') }})
-      </span>
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          :disabled="currentPage <= 1"
-          @click="currentPage--"
-          class="rounded-full bg-[#0a3a4f] px-3.5 py-1.5 text-white transition hover:bg-[#0e4a63] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-        >
-          {{ t('Prev') }}
-        </button>
-        <button
-          type="button"
-          :disabled="currentPage >= totalPages"
-          @click="currentPage++"
-          class="rounded-full bg-[#0a3a4f] px-3.5 py-1.5 text-white transition hover:bg-[#0e4a63] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-        >
-          {{ t('Next') }}
-        </button>
+              <span class="flex items-center gap-3 flex-shrink-0 tabular-nums">
+                <span class="inline-flex items-center gap-1" :title="`${ds.download_count} downloads`">
+                  <Download class="h-3.5 w-3.5 text-muted" />
+                  {{ formatCompact(ds.download_count) }}
+                </span>
+                <span class="text-muted">{{ formatDate(ds.updated_at) }}</span>
+              </span>
+            </div>
+          </div>
+        </router-link>
+      </div>
+
+      <!-- Pagination -->
+      <div v-if="totalPages > 1" class="flex items-center justify-between pt-2 text-xs text-secondary tabular-nums">
+        <span>
+          {{ t('Page') }} {{ currentPage }} / {{ totalPages }} ({{ totalItems }} {{ t('datasets') }})
+        </span>
+        <div class="flex items-center gap-2">
+          <Button
+            size="sm"
+            :disabled="currentPage <= 1"
+            @click="currentPage--"
+          >
+            {{ t('Prev') }}
+          </Button>
+          <Button
+            size="sm"
+            :disabled="currentPage >= totalPages"
+            @click="currentPage++"
+          >
+            {{ t('Next') }}
+          </Button>
+        </div>
       </div>
     </div>
 
@@ -361,26 +384,26 @@ function formatCompact(num: number): string {
     <Teleport to="body">
       <div
         v-if="isCreateOpen"
-        class="fixed inset-0 z-[1500] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+        class="fixed inset-0 z-[1500] bg-black/75 flex items-center justify-center p-4"
         role="dialog"
         aria-modal="true"
         :aria-label="t('New Dataset')"
         @click.self="closeCreateModal"
       >
-        <div class="relative w-full max-w-xl rounded-[28px] border border-white/[0.12] bg-[#080f1b] p-6 text-white shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div class="relative w-full max-w-xl rounded-lg border border-subtle bg-surface p-6 text-primary max-h-[90vh] overflow-y-auto">
           <div class="flex items-center justify-between gap-3 mb-5">
             <div class="flex items-center gap-2.5">
-              <Database class="h-5 w-5 text-cyan-300" />
-              <h2 class="text-lg font-bold tracking-tight m-0">{{ t('Create Dataset') }}</h2>
+              <Database class="h-5 w-5 text-accent" />
+              <h2 class="text-lg font-semibold tracking-tight m-0">{{ t('Create Dataset') }}</h2>
             </div>
-            <button
-              type="button"
-              @click="closeCreateModal"
-              class="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/70 hover:bg-white/20 hover:text-white transition cursor-pointer"
+            <Button
+              variant="ghost"
+              size="sm"
               aria-label="Close"
+              @click="closeCreateModal"
             >
               <X class="h-4 w-4" />
-            </button>
+            </Button>
           </div>
 
           <Alert v-if="formError" variant="danger" class="mb-4">
@@ -389,7 +412,7 @@ function formatCompact(num: number): string {
 
           <form @submit.prevent="handleCreateSubmit" class="space-y-4">
             <div>
-              <label class="block text-xs font-mono uppercase tracking-wider text-slate-300 mb-1.5">
+              <label class="block text-xs font-medium text-secondary mb-1.5">
                 {{ t('Title') }} *
               </label>
               <input
@@ -398,12 +421,12 @@ function formatCompact(num: number): string {
                 required
                 maxlength="200"
                 :placeholder="t('e.g. Thailand Quantum News Corpus')"
-                class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3.5 text-sm text-white placeholder-white/40 focus:bg-[#0e4a63] focus:outline-none"
+                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder-muted focus:border-accent focus:outline-none"
               />
             </div>
 
             <div>
-              <label class="block text-xs font-mono uppercase tracking-wider text-slate-300 mb-1.5">
+              <label class="block text-xs font-medium text-secondary mb-1.5">
                 {{ t('Slug (optional)') }}
               </label>
               <input
@@ -411,18 +434,18 @@ function formatCompact(num: number): string {
                 type="text"
                 maxlength="80"
                 placeholder="thailand-quantum-news-corpus"
-                class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3.5 text-sm font-mono text-white placeholder-white/40 focus:bg-[#0e4a63] focus:outline-none"
+                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm font-mono text-primary placeholder-muted focus:border-accent focus:outline-none"
               />
-              <p v-if="slugValidationError" class="mt-1 text-xs text-rose-400">
+              <p v-if="slugValidationError" class="mt-1 text-xs text-danger">
                 {{ slugValidationError }}
               </p>
-              <p v-else class="mt-1 text-[11px] text-slate-400">
+              <p v-else class="mt-1 text-[11px] text-muted">
                 {{ t('Lowercase kebab-case only. Auto-generated from title if omitted.') }}
               </p>
             </div>
 
             <div>
-              <label class="block text-xs font-mono uppercase tracking-wider text-slate-300 mb-1.5">
+              <label class="block text-xs font-medium text-secondary mb-1.5">
                 {{ t('Summary') }}
               </label>
               <input
@@ -430,12 +453,12 @@ function formatCompact(num: number): string {
                 type="text"
                 maxlength="2000"
                 :placeholder="t('Short one-line description of the dataset')"
-                class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3.5 text-sm text-white placeholder-white/40 focus:bg-[#0e4a63] focus:outline-none"
+                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder-muted focus:border-accent focus:outline-none"
               />
             </div>
 
             <div>
-              <label class="block text-xs font-mono uppercase tracking-wider text-slate-300 mb-1.5">
+              <label class="block text-xs font-medium text-secondary mb-1.5">
                 {{ t('Description') }}
               </label>
               <textarea
@@ -443,18 +466,18 @@ function formatCompact(num: number): string {
                 rows="3"
                 maxlength="20000"
                 :placeholder="t('Methodology, provenance, and citation notes...')"
-                class="w-full rounded-xl bg-[#0a3a4f] p-3.5 text-sm text-white placeholder-white/40 focus:bg-[#0e4a63] focus:outline-none"
+                class="w-full rounded-sm border border-subtle bg-page p-3.5 text-sm text-primary placeholder-muted focus:border-accent focus:outline-none"
               />
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label class="block text-xs font-mono uppercase tracking-wider text-slate-300 mb-1.5">
+                <label class="block text-xs font-medium text-secondary mb-1.5">
                   {{ t('Domain') }}
                 </label>
                 <select
                   v-model="formDomain"
-                  class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3 text-xs text-white focus:bg-[#0e4a63] focus:outline-none"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-xs text-primary focus:border-accent focus:outline-none"
                 >
                   <option v-for="opt in domainOptions.filter((o) => o.value !== 'all')" :key="opt.value" :value="opt.value">
                     {{ opt.label }}
@@ -463,12 +486,12 @@ function formatCompact(num: number): string {
               </div>
 
               <div>
-                <label class="block text-xs font-mono uppercase tracking-wider text-slate-300 mb-1.5">
+                <label class="block text-xs font-medium text-secondary mb-1.5">
                   {{ t('License') }}
                 </label>
                 <select
                   v-model="formLicense"
-                  class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3 text-xs text-white focus:bg-[#0e4a63] focus:outline-none"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-xs text-primary focus:border-accent focus:outline-none"
                 >
                   <option v-for="opt in licenseOptions.filter((o) => o.value !== 'all')" :key="opt.value" :value="opt.value">
                     {{ opt.label }}
@@ -477,12 +500,12 @@ function formatCompact(num: number): string {
               </div>
 
               <div>
-                <label class="block text-xs font-mono uppercase tracking-wider text-slate-300 mb-1.5">
+                <label class="block text-xs font-medium text-secondary mb-1.5">
                   {{ t('Visibility') }}
                 </label>
                 <select
                   v-model="formVisibility"
-                  class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3 text-xs text-white focus:bg-[#0e4a63] focus:outline-none"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-xs text-primary focus:border-accent focus:outline-none"
                 >
                   <option value="public">public</option>
                   <option value="private">private</option>
@@ -491,24 +514,23 @@ function formatCompact(num: number): string {
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
+              <Button
+                variant="ghost"
                 @click="closeCreateModal"
-                class="h-10 rounded-full bg-white/10 px-4 text-xs font-semibold text-white hover:bg-white/15 transition cursor-pointer"
               >
                 {{ t('Cancel') }}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
+                variant="primary"
                 :disabled="createMutation.isPending.value || Boolean(slugValidationError)"
-                class="h-10 rounded-full bg-[#ff4c2b] px-5 font-mono text-xs font-bold uppercase tracking-[0.08em] text-white transition hover:bg-[#e84324] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
               >
                 {{ createMutation.isPending.value ? t('Creating...') : t('Create Dataset') }}
-              </button>
+              </Button>
             </div>
           </form>
         </div>
       </div>
     </Teleport>
-  </div>
+  </PageShell>
 </template>

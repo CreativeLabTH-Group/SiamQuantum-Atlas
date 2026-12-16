@@ -8,6 +8,8 @@ import {
   useLocalLogoutMutation,
   useLocalRegisterMutation,
 } from '@/api/queries'
+import Alert from '@/components/ui/Alert.vue'
+import Button from '@/components/ui/Button.vue'
 import { t } from '@/composables/useLocale'
 
 const props = withDefaults(defineProps<{ variant?: 'default' | 'profile' | 'cta'; autoOpen?: boolean; hideTrigger?: boolean }>(), {
@@ -200,12 +202,12 @@ async function handleLogout() {
 <template>
   <div class="flex items-center gap-2" :class="hideTrigger ? 'hidden' : ''">
     <template v-if="user">
-      <span class="hidden max-w-[160px] truncate text-[10px] font-mono text-white/55 sm:inline">
-        {{ t('Welcome ') }}<span class="font-bold text-white">{{ displayName }}</span>
+      <span class="hidden max-w-[160px] truncate text-xs text-secondary sm:inline">
+        {{ t('Welcome ') }}<span class="font-semibold text-primary">{{ displayName }}</span>
       </span>
       <button
         type="button"
-        class="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white/55 transition hover:border-rose-300/30 hover:bg-rose-500/15 hover:text-rose-200"
+        class="flex h-8 w-8 items-center justify-center rounded-sm border border-subtle bg-surface text-secondary transition-colors hover:border-danger/40 hover:bg-danger/15 hover:text-danger cursor-pointer"
         :aria-label="t('Sign Out')"
         :title="t('Sign Out')"
         @click="handleLogout"
@@ -218,48 +220,48 @@ async function handleLogout() {
       </button>
     </template>
     <template v-else>
-      <button
+      <Button
         v-if="variant === 'profile'"
         type="button"
-        class="min-h-[42px] rounded-xl bg-[#ff4c2b] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#e84324]"
+        variant="primary"
         @click="openAuth"
       >
         {{ t('Login') }}
-      </button>
-      <button
+      </Button>
+      <Button
         v-else-if="variant === 'cta'"
         type="button"
-        class="px-5 py-2.5 rounded-2xl bg-[#ff4c2b] hover:bg-[#e84324] text-white font-mono text-xs font-bold transition whitespace-nowrap"
+        variant="primary"
         @click="openAuth"
       >
         {{ t('Sign In') }}
-      </button>
-      <button
+      </Button>
+      <Button
         v-else
         type="button"
-        class="min-h-[38px] rounded-full bg-[#ff4c2b] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#e84324]"
+        variant="primary"
         @click="openAuth"
       >
         {{ t('Sign In') }}
-      </button>
+      </Button>
     </template>
 
     <Teleport to="body">
       <div
         v-if="showLoginModal"
-        class="fixed inset-0 z-[3000] flex items-center justify-center bg-[#080f1b]/85 backdrop-blur-xl"
+        class="fixed inset-0 z-[3000] flex items-center justify-center bg-black/75 p-4"
         @click.self="closeModal"
       >
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="login-modal-title"
-          class="relative grid h-[100dvh] max-h-none w-full max-w-none overflow-hidden bg-white text-slate-900 lg:grid-cols-[1.02fr_0.98fr]"
+          class="relative grid max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-lg border border-subtle bg-surface text-primary shadow-popover lg:grid-cols-[0.95fr_1.05fr]"
         >
           <button
             type="button"
             :aria-label="t('Close')"
-            class="absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900"
+            class="absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-sm border border-subtle bg-page text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
             @click="closeModal"
           >
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -267,15 +269,7 @@ async function handleLogout() {
             </svg>
           </button>
 
-          <div class="hero-aurora relative hidden h-full min-h-0 flex-col justify-between overflow-hidden p-8 text-white lg:flex xl:p-10">
-            <div class="pointer-events-none absolute inset-0">
-              <div class="absolute -left-40 top-10 h-[420px] w-[900px] -rotate-12 rounded-[50%] border border-white/[0.06]" />
-              <div class="absolute -left-28 top-24 h-[380px] w-[780px] -rotate-12 rounded-[50%] border border-white/[0.04]" />
-              <div class="absolute -right-32 bottom-0 h-[420px] w-[760px] rotate-12 rounded-[50%] border border-white/[0.05]" />
-              <div class="absolute inset-0 bg-[radial-gradient(circle_at_18%_12%,rgba(50,157,210,.22),transparent_42%)]" />
-              <div class="absolute inset-0 bg-[radial-gradient(circle_at_82%_84%,rgba(255,76,43,.13),transparent_38%)]" />
-            </div>
-
+          <div class="relative hidden h-full min-h-0 flex-col justify-between overflow-hidden border-r border-subtle bg-page p-8 text-primary lg:flex xl:p-10">
             <div class="relative z-10">
               <img
                 src="/SQAlogo.png"
@@ -287,75 +281,75 @@ async function handleLogout() {
               />
             </div>
 
-            <div class="relative z-10 mt-auto">
-              <h3 class="max-w-[560px] text-5xl font-black leading-[1.04] tracking-tight xl:text-6xl">
+            <div class="relative z-10 mt-auto space-y-2">
+              <h3 class="max-w-[420px] text-3xl font-semibold leading-tight tracking-tight text-primary xl:text-4xl m-0">
                 <span class="block">{{ t('See every quantum signal.') }}</span>
-                <span class="block">{{ t('Decide with confidence.') }}</span>
+                <span class="block text-accent">{{ t('Decide with confidence.') }}</span>
               </h3>
             </div>
           </div>
 
-          <div class="flex h-full flex-col overflow-y-auto p-6 sm:p-9 lg:p-10 xl:p-12">
+          <div class="flex h-full flex-col overflow-y-auto bg-surface p-6 sm:p-9 lg:p-10">
             <div class="mx-auto my-auto w-full max-w-[360px]">
               <img
                 src="/SQAlogo.png"
                 alt="SiamQuantum Atlas"
-                class="mb-8 h-10 w-auto object-contain brightness-0 lg:hidden"
+                class="mb-6 h-10 w-auto object-contain lg:hidden"
                 width="1614"
                 height="1030"
                 decoding="async"
               />
 
-              <h2 id="login-modal-title" class="m-0 text-3xl font-black tracking-tight text-[#080f1b] sm:text-4xl">
+              <h2 id="login-modal-title" class="m-0 text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
                 {{ mode === 'register' ? t('Sign up') : t('Sign In') }}
               </h2>
-              <p class="mt-2 text-sm leading-6 text-slate-500">
+              <p class="mt-2 text-sm leading-6 text-secondary">
                 {{ mode === 'register' ? t('Free signup and workspace setup in under 2 minutes.') : t('Sign in to access your corpus and AI quality workspace.') }}
               </p>
 
-              <div v-if="loginError" class="mt-5 rounded-xl bg-rose-50 px-4 py-3 text-xs leading-5 text-rose-600">
+              <Alert v-if="loginError" variant="danger" class="mt-5">
                 {{ loginError }}
-              </div>
+              </Alert>
 
               <div v-if="googleClientId" class="mt-6">
-                <div ref="googleButton" class="flex w-full justify-center overflow-hidden rounded-full" />
-                <div class="mt-5 flex items-center gap-3 text-[10px] font-mono uppercase tracking-[0.18em] text-slate-400">
-                  <span class="h-px flex-1 bg-slate-200" />
+                <div ref="googleButton" class="flex w-full justify-center overflow-hidden rounded-md" />
+                <div class="mt-5 flex items-center gap-3 text-[11px] font-medium uppercase tracking-wider text-muted">
+                  <span class="h-px flex-1 bg-subtle" />
                   {{ t('or continue with email') }}
-                  <span class="h-px flex-1 bg-slate-200" />
+                  <span class="h-px flex-1 bg-subtle" />
                 </div>
               </div>
 
-              <form @submit.prevent="handleLogin" class="mt-8 space-y-5">
+              <form @submit.prevent="handleLogin" class="mt-6 space-y-4">
                 <template v-if="mode === 'register'">
                   <div>
-                    <label for="login-fullname" class="mb-2 block text-xs font-bold text-slate-700">{{ t('Full name') }}</label>
+                    <label for="login-fullname" class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Full name') }}</label>
                     <input
                       id="login-fullname"
                       v-model="fullName"
                       type="text"
                       name="name"
                       autocomplete="name"
-                      class="h-12 w-full rounded-xl bg-slate-100 px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:ring-2 focus:ring-[#ff4c2b]/30"
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                       :placeholder="t('e.g. Kamol Theeraphat')"
                     />
                   </div>
                   <div>
-                    <label for="login-username" class="mb-2 block text-xs font-bold text-slate-700">{{ t('Username') }}</label>
+                    <label for="login-username" class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Username') }}</label>
                     <input
                       id="login-username"
                       v-model="username"
                       type="text"
                       name="username"
                       autocomplete="username"
-                      class="h-12 w-full rounded-xl bg-slate-100 px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:ring-2 focus:ring-[#ff4c2b]/30"
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                       :placeholder="t('e.g. phim_thira')"
                     />
                   </div>
                 </template>
 
                 <div>
-                  <label for="login-email" class="mb-2 block text-xs font-bold text-slate-700">{{ t('Email') }}</label>
+                  <label for="login-email" class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Email') }}</label>
                   <input
                     id="login-email"
                     v-model="loginEmail"
@@ -363,12 +357,12 @@ async function handleLogout() {
                     name="email"
                     autocomplete="email"
                     required
-                    class="h-12 w-full rounded-xl bg-slate-100 px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:ring-2 focus:ring-[#ff4c2b]/30"
+                    class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                     placeholder="you@company.com"
                   />
                 </div>
                 <div>
-                  <label for="login-password" class="mb-2 block text-xs font-bold text-slate-700">{{ t('Password') }}</label>
+                  <label for="login-password" class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Password') }}</label>
                   <div class="relative">
                     <input
                       id="login-password"
@@ -377,12 +371,12 @@ async function handleLogout() {
                       name="password"
                       :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
                       required
-                      class="h-12 w-full rounded-xl bg-slate-100 px-4 pr-11 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:ring-2 focus:ring-[#ff4c2b]/30"
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                       :placeholder="t('At least 8 characters')"
                     />
                     <button
                       type="button"
-                      class="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                      class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                       :aria-label="showPassword ? t('Hide password') : t('Show password')"
                       @click="showPassword = !showPassword"
                     >
@@ -399,7 +393,7 @@ async function handleLogout() {
                   </div>
                 </div>
                 <div>
-                  <label for="login-confirm-password" class="mb-2 block text-xs font-bold text-slate-700">{{ t('Confirm password') }}</label>
+                  <label for="login-confirm-password" class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Confirm password') }}</label>
                   <div class="relative">
                     <input
                       id="login-confirm-password"
@@ -408,12 +402,12 @@ async function handleLogout() {
                       name="confirm-password"
                       autocomplete="new-password"
                       required
-                      class="h-12 w-full rounded-xl bg-slate-100 px-4 pr-11 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:ring-2 focus:ring-[#ff4c2b]/30"
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                       :placeholder="t('Re-enter your password')"
                     />
                     <button
                       type="button"
-                      class="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                      class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                       :aria-label="showConfirmPassword ? t('Hide password') : t('Show password')"
                       @click="showConfirmPassword = !showConfirmPassword"
                     >
@@ -431,49 +425,47 @@ async function handleLogout() {
                 </div>
 
                 <div class="flex items-center justify-between gap-3">
-                  <label class="flex cursor-pointer items-center gap-2 text-xs text-slate-500">
+                  <label class="flex cursor-pointer items-center gap-2 text-xs text-secondary">
                     <input
                       v-model="rememberEmail"
                       type="checkbox"
-                      class="h-4 w-4 rounded border-slate-300 accent-[#ff4c2b] [color-scheme:light]"
+                      class="h-4 w-4 rounded border-subtle accent-accent"
                     />
                     {{ t('Remember me') }}
                   </label>
                   <button
                     v-if="mode === 'login'"
                     type="button"
-                    class="text-xs font-semibold text-[#ff4c2b] transition hover:text-[#e84324]"
+                    class="text-xs font-medium text-accent transition-colors hover:text-accent-hover cursor-pointer"
                     @click="handleForgotPassword"
                   >
                     {{ t('Forgot password?') }}
                   </button>
                 </div>
 
-                <button
+                <Button
                   type="submit"
+                  variant="primary"
+                  class="w-full h-10"
                   :disabled="isLoggingIn"
-                  class="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#080f1b] px-5 text-sm font-bold text-white transition hover:bg-[#101a2c] disabled:cursor-not-allowed disabled:opacity-50 active:scale-[.99]"
                 >
                   <span v-if="isLoggingIn" class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                   <span>{{ isLoggingIn ? t('Signing in...') : mode === 'register' ? t('Sign up free') : t('Sign In') }}</span>
-                  <svg v-if="!isLoggingIn" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M5 12h14" />
-                    <path d="m13 6 6 6-6 6" />
-                  </svg>
-                </button>
+                </Button>
 
-                <div class="pt-2">
-                  <button
+                <div class="pt-1">
+                  <Button
                     type="button"
-                    class="flex h-12 w-full items-center justify-center rounded-full bg-transparent text-sm font-bold text-[#ff4c2b] transition hover:bg-transparent hover:text-[#e84324] active:bg-transparent"
+                    variant="ghost"
+                    class="w-full"
                     @click="switchMode"
                   >
                     {{ mode === 'register' ? t('Already have an account? Sign in') : t('Don’t have an account? Sign up free') }}
-                  </button>
+                  </Button>
                 </div>
               </form>
 
-              <p class="mt-6 text-center text-[10px] text-slate-400">© 2026 SiamQuantum · {{ t('All rights reserved') }}</p>
+              <p class="mt-6 text-center text-[11px] text-muted">© 2026 SiamQuantum · {{ t('All rights reserved') }}</p>
             </div>
           </div>
         </div>

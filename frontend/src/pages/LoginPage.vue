@@ -3,6 +3,7 @@ import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthUserQuery } from '@/api/queries'
 import AuthMenu from '@/components/auth/AuthMenu.vue'
+import PageShell from '@/components/ui/PageShell.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -20,7 +21,9 @@ watch(
 </script>
 
 <template>
-  <div class="flex min-h-full w-full items-center justify-center">
-    <AuthMenu variant="profile" auto-open hide-trigger @close="router.replace('/database')" />
-  </div>
+  <PageShell>
+    <div class="flex min-h-[60vh] w-full items-center justify-center">
+      <AuthMenu variant="profile" auto-open hide-trigger @close="router.replace('/database')" />
+    </div>
+  </PageShell>
 </template>

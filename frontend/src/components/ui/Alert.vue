@@ -12,30 +12,30 @@ withDefaults(
 )
 
 const variants = {
-  info: 'bg-sky-950/40 text-sky-200 shadow-sm',
-  success: 'bg-emerald-950/40 text-emerald-200 shadow-sm',
-  warning: 'bg-amber-950/40 text-amber-200 shadow-sm',
-  danger: 'bg-rose-950/40 text-rose-200 shadow-sm',
+  info: 'bg-surface border-accent/30 text-primary',
+  success: 'bg-surface border-success/30 text-primary',
+  warning: 'bg-surface border-amber-500/30 text-primary',
+  danger: 'bg-surface border-danger/30 text-primary',
 }
 </script>
 
 <template>
   <div
-    class="p-4 text-xs rounded-2xl w-full backdrop-blur-md transition-all shadow-md"
+    class="p-4 text-xs rounded-md border w-full transition-colors"
     :class="variants[variant]"
   >
     <div class="flex items-start justify-between gap-3">
       <div class="space-y-1">
-        <h5 v-if="title" class="font-bold tracking-tight text-white flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full" :class="{
-            'bg-sky-400': variant === 'info',
-            'bg-emerald-400': variant === 'success',
+        <h5 v-if="title" class="font-semibold text-primary flex items-center gap-2 m-0">
+          <span class="w-2 h-2 rounded-full shrink-0" :class="{
+            'bg-accent': variant === 'info',
+            'bg-success': variant === 'success',
             'bg-amber-400': variant === 'warning',
-            'bg-rose-400': variant === 'danger'
+            'bg-danger': variant === 'danger'
           }" />
           {{ title }}
         </h5>
-        <div class="leading-relaxed opacity-90">
+        <div class="leading-relaxed text-secondary">
           <slot />
         </div>
       </div>

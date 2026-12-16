@@ -18,7 +18,7 @@ const props = withDefaults(
     trend: '',
     hint: '',
     info: '',
-    color: '#ffffff',
+    color: '#329dd2',
     spark: () => [10, 18, 25, 30, 45, 70, 95, 120, 170],
     delay: '0ms',
   }
@@ -72,22 +72,21 @@ const pathData = computed(() => {
 
 <template>
   <article
-    class="card-fade group flex h-full flex-col justify-between p-3 sm:p-3.5 rounded-[24px] sm:rounded-[28px] overflow-hidden select-none transition-all duration-300 hover:scale-[1.01]"
-    style="background: #0a3a4f;"
+    class="card-fade group flex h-full flex-col justify-between p-4 rounded-md border border-subtle bg-surface overflow-hidden select-none transition-colors hover:bg-surface-hover"
   >
     <!-- Top Information Section -->
     <div class="relative z-10">
       <!-- Header row: Label + Info Button + Trend Pill -->
       <div class="flex items-center justify-between gap-2">
-        <h3 class="flex items-center gap-1.5 text-[12.5px] font-medium text-white/85 tracking-tight m-0 leading-none">
+        <h3 class="flex items-center gap-1.5 text-xs font-medium text-secondary m-0 leading-none">
           <span>{{ label }}</span>
           <AppTooltip v-if="info" :content="info" side="top">
             <button
               type="button"
-              class="inline-flex h-5 w-5 items-center justify-center rounded-full text-white/50 hover:text-white transition cursor-pointer"
+              class="inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted hover:text-primary transition-colors cursor-pointer"
               :aria-label="t('More information')"
             >
-              <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10" />
                 <path d="M12 16v-4" />
                 <path d="M12 8h.01" />
@@ -99,9 +98,9 @@ const pathData = computed(() => {
         <!-- Trend Pill Badge with arrow -->
         <span
           v-if="trend"
-          class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] tracking-tight bg-black/55 text-white font-semibold font-mono"
+          class="inline-flex items-center gap-0.5 rounded-sm px-2 py-0.5 text-xs bg-accent-tint text-accent font-medium tabular-nums"
         >
-          <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M7 7h10v10" />
             <path d="M7 17 17 7" />
           </svg>
@@ -111,22 +110,22 @@ const pathData = computed(() => {
 
       <!-- Main Value & Hint -->
       <div class="mt-2">
-        <p class="tabular text-[24px] font-bold leading-tight tracking-[-0.03em] text-white sm:text-[26px] font-mono m-0">
+        <p class="tabular-nums text-2xl font-semibold leading-tight tracking-tight text-primary m-0">
           {{ value }}
         </p>
-        <p v-if="hint" class="text-[11px] font-medium text-sky-200/80 m-0 mt-1 font-mono">
+        <p v-if="hint" class="text-xs text-muted m-0 mt-1">
           {{ hint }}
         </p>
       </div>
     </div>
 
     <!-- Full-Width Bottom Smooth Sparkline with Area Gradient -->
-    <div class="relative -mx-3 -mb-3 sm:-mx-3.5 sm:-mb-3.5 mt-2 overflow-hidden rounded-b-[24px]">
+    <div class="relative -mx-4 -mb-4 mt-2 overflow-hidden">
       <svg viewBox="0 0 100 36" fill="none" preserveAspectRatio="none" class="h-7 w-full" aria-hidden="true">
         <defs>
           <linearGradient :id="gradId" x1="0" y1="0" x2="0" y2="1">
-            <stop stop-color="#ffffff" stop-opacity="0.25" />
-            <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+            <stop :stop-color="color" stop-opacity="0.25" />
+            <stop offset="1" :stop-color="color" stop-opacity="0" />
           </linearGradient>
         </defs>
         <g class="sparkline-reveal" :style="{ animationDelay: delay }">

@@ -2,8 +2,8 @@
 import { ref, computed } from 'vue'
 import { useNetworkGraphQuery, type NetworkData, type NetworkNode, type NetworkLink } from '@/api/queries'
 import NetworkGraph from '@/components/NetworkGraph.vue'
-import Badge from '@/components/ui/Badge.vue'
 import Alert from '@/components/ui/Alert.vue'
+import Button from '@/components/ui/Button.vue'
 import { t } from '@/composables/useLocale'
 
 const { data: graphData, isPending, isError, error, refetch } = useNetworkGraphQuery()
@@ -109,27 +109,26 @@ function onNodeClick(node: any) {
 </script>
 
 <template>
-  <div class="h-full w-full relative overflow-hidden bg-black">
+  <div class="h-full w-full relative overflow-hidden bg-page">
     <!-- 1. isPending -->
-    <div v-if="isPending" class="h-full w-full flex flex-col items-center justify-center gap-4 bg-black">
-      <div class="w-10 h-10 rounded-full bg-[#ff4c2b]/20 animate-ping" />
+    <div v-if="isPending" class="h-full w-full flex flex-col items-center justify-center gap-4 bg-page">
+      <div class="w-10 h-10 rounded-full bg-accent/20 animate-ping" />
       <div class="text-center space-y-1">
-        <p class="text-xs font-mono text-slate-300">{{ t('Initializing 2D Force-Directed Simulation...') }}</p>
-        <p class="text-[11px] text-slate-500">{{ t('Computing 2,090+ triplet edges & clustering') }}</p>
+        <p class="text-xs font-medium text-secondary">{{ t('Initializing 2D Force-Directed Simulation...') }}</p>
+        <p class="text-xs text-muted">{{ t('Computing 2,090+ triplet edges & clustering') }}</p>
       </div>
     </div>
 
     <!-- 2. isError -->
-    <div v-else-if="isError" class="h-full w-full flex flex-col items-center justify-center p-8 bg-black">
-      <Alert variant="danger" :title="t('Network Graph Engine Error')">
-        {{ error?.message || t('Failed to initialize force layout.') }}
-      </Alert>
-      <button
-        @click="() => refetch()"
-        class="mt-4 px-4 py-2 rounded-xl bg-[#ff4c2b] text-white font-bold text-xs cursor-pointer hover:bg-[#e84324]"
-      >
-        {{ t('Retry Graph Engine') }}
-      </button>
+    <div v-else-if="isError" class="h-full w-full flex flex-col items-center justify-center p-8 bg-page">
+      <div class="max-w-md w-full space-y-4 text-center">
+        <Alert variant="danger" :title="t('Network Graph Engine Error')">
+          {{ error?.message || t('Failed to initialize force layout.') }}
+        </Alert>
+        <Button variant="primary" @click="() => refetch()">
+          {{ t('Retry Graph Engine') }}
+        </Button>
+      </div>
     </div>
 
     <!-- 3. Active Fullscreen 2D Canvas (Zero Card, Zero Padding, Zero Gap) -->
@@ -143,7 +142,7 @@ function onNodeClick(node: any) {
         @node-click="onNodeClick"
       />
 
-      <!-- Node Inspection Side Sheet (Floating Royal Blue Glass Card, Only on Node Click) -->
+      <!-- Node Inspection Side Sheet -->
       <transition
         enter-active-class="transition duration-300 ease-out"
         enter-from-class="opacity-0 translate-y-8"
@@ -154,38 +153,37 @@ function onNodeClick(node: any) {
       >
         <div
           v-if="selectedNode"
-          class="absolute bottom-[calc(env(safe-area-inset-bottom)+92px)] left-4 right-4 z-20 flex max-h-[60%] flex-col justify-between rounded-[26px] p-5 text-white md:bottom-5 md:left-auto md:right-5 md:max-h-[calc(100%-6rem)] md:w-96"
-          style="background: #0a3a4f; backdrop-filter: blur(14px);"
+          class="absolute bottom-[calc(env(safe-area-inset-bottom)+92px)] left-4 right-4 z-20 flex max-h-[60%] flex-col justify-between rounded-md border border-subtle bg-surface p-5 text-primary shadow-popover md:bottom-5 md:left-auto md:right-5 md:max-h-[calc(100%-6rem)] md:w-96"
         >
           <button
             @click="selectedNode = null"
-            class="absolute right-4 top-4 z-10 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-xs transition cursor-pointer"
+            class="absolute right-4 top-4 z-10 w-7 h-7 rounded-sm border border-subtle bg-surface-hover hover:bg-page text-secondary hover:text-primary flex items-center justify-center text-xs transition-colors cursor-pointer"
           >
             ✕
           </button>
 
           <div class="min-h-0 space-y-3.5 overflow-y-auto pr-1">
             <div>
-              <h3 class="pr-10 text-lg font-bold text-white tracking-tight leading-snug">
+              <h3 class="pr-10 text-base font-semibold text-primary leading-snug m-0">
                 {{ selectedNode.label || selectedNode.id }}
               </h3>
-              <p class="text-[11px] font-mono text-sky-200/70 mt-0.5">{{ t('Entity ID:') }} {{ selectedNode.id }}</p>
+              <p class="text-xs text-muted mt-0.5 m-0">{{ t('Entity ID:') }} {{ selectedNode.id }}</p>
             </div>
 
-            <div class="grid grid-cols-2 gap-2 text-xs font-mono py-2.5 bg-black/30 p-2.5 rounded-xl">
+            <div class="grid grid-cols-2 gap-2 text-xs bg-page border border-subtle p-2.5 rounded-sm">
               <div class="space-y-0.5">
-                <span class="text-[10px] text-white/60 uppercase">{{ t('Centrality') }}</span>
-                <span class="text-sky-300 font-bold text-sm block">{{ selectedNode.val || 1 }}</span>
+                <span class="text-xs text-muted">{{ t('Centrality') }}</span>
+                <span class="text-accent font-semibold text-sm block tabular-nums">{{ selectedNode.val || 1 }}</span>
               </div>
               <div v-if="selectedNode.group" class="space-y-0.5">
-                <span class="text-[10px] text-white/60 uppercase">{{ t('Domain') }}</span>
-                <span class="text-emerald-300 font-bold text-sm block">{{ t(selectedNode.group) }}</span>
+                <span class="text-xs text-muted">{{ t('Domain') }}</span>
+                <span class="text-success font-semibold text-sm block">{{ t(selectedNode.group) }}</span>
               </div>
             </div>
 
             <div class="space-y-1.5">
-              <span class="text-[10px] font-mono text-white/60 uppercase font-semibold">{{ t('Discourse Context') }}</span>
-              <p class="text-xs text-white/85 leading-relaxed bg-black/25 p-2.5 rounded-xl">
+              <span class="text-xs text-secondary font-medium">{{ t('Discourse Context') }}</span>
+              <p class="text-xs text-secondary leading-relaxed bg-page border border-subtle p-2.5 rounded-sm m-0">
                 {{ t('This concept is extracted from subject–relation–object triplets in the current corpus. Select Browse Related Sources to inspect the evidence.') }}
               </p>
             </div>
@@ -194,7 +192,7 @@ function onNodeClick(node: any) {
           <div class="pt-3">
             <router-link
               :to="{ path: '/database', query: { q: selectedNode.label || selectedNode.id } }"
-              class="w-full py-2.5 rounded-xl bg-[#ff4c2b] hover:bg-[#e84324] text-white font-bold text-xs text-center transition flex items-center justify-center gap-1.5 cursor-pointer"
+              class="w-full py-2 px-3 rounded-sm bg-accent hover:bg-accent-hover text-white font-medium text-xs text-center transition-colors flex items-center justify-center gap-1.5 no-underline cursor-pointer"
             >
               {{ t('Browse Related Sources ↗') }}
             </router-link>
@@ -204,15 +202,16 @@ function onNodeClick(node: any) {
 
       <div
         v-if="!selectedNode"
-        class="absolute bottom-[calc(env(safe-area-inset-bottom)+92px)] left-4 right-4 z-20 rounded-full bg-[#0a3a4f] p-1.5 md:bottom-5 md:left-5 md:right-auto"
+        class="absolute bottom-[calc(env(safe-area-inset-bottom)+92px)] left-4 right-4 z-20 rounded-md border border-subtle bg-surface p-1 shadow-popover md:bottom-5 md:left-5 md:right-auto"
       >
-        <button
-          type="button"
-          class="w-full rounded-full px-4 py-2 text-xs font-bold text-white/75 transition hover:bg-white/10 hover:text-white md:w-auto"
+        <Button
+          variant="ghost"
+          size="sm"
+          class="w-full md:w-auto"
           @click="showAllNodes = !showAllNodes"
         >
           {{ showAllNodes ? t('Core network only') : t('Show all nodes') }}
-        </button>
+        </Button>
       </div>
 
     </div>

@@ -13,34 +13,34 @@ withDefaults(
 )
 
 const variants = {
-  neutral: 'bg-black/55 text-white border border-white/10',
-  primary: 'bg-black/55 text-white border border-white/10',
-  success: 'bg-black/55 text-white border border-white/10',
-  warning: 'bg-black/55 text-white border border-white/10',
-  danger: 'bg-black/55 text-white border border-white/10',
-  wire: 'bg-black/55 text-white border border-white/10 hover:bg-black/70',
+  neutral: 'bg-surface text-secondary border border-subtle',
+  primary: 'bg-accent-tint text-accent border border-accent/30',
+  success: 'bg-success/15 text-success border border-success/30',
+  warning: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+  danger: 'bg-danger/15 text-danger border border-danger/30',
+  wire: 'bg-surface text-secondary border border-subtle hover:bg-surface-hover hover:text-primary',
 }
 
 const sizes = {
-  sm: 'text-[10px] px-2 py-0.5 rounded-full',
-  md: 'text-xs px-2.5 py-1 rounded-full',
+  sm: 'text-[11px] px-2 py-0.5 rounded-sm',
+  md: 'text-xs px-2.5 py-1 rounded-sm',
 }
 </script>
 
 <template>
   <span
-    class="inline-flex items-center gap-1.5 font-mono tracking-wider uppercase font-semibold transition"
+    class="inline-flex items-center gap-1.5 font-medium transition-colors"
     :class="[variants[variant], sizes[size]]"
   >
     <span
       v-if="dot"
       class="w-1.5 h-1.5 rounded-full"
       :class="{
-        'bg-slate-400': variant === 'neutral' || variant === 'wire',
-        'bg-sky-400': variant === 'primary',
-        'bg-emerald-400': variant === 'success',
+        'bg-muted': variant === 'neutral' || variant === 'wire',
+        'bg-accent': variant === 'primary',
+        'bg-success': variant === 'success',
         'bg-amber-400': variant === 'warning',
-        'bg-rose-400': variant === 'danger',
+        'bg-danger': variant === 'danger',
       }"
     />
     <slot />

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   BookOpen,
   Code2,
@@ -23,11 +23,14 @@ import {
 } from '@/api/queries'
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
-import Card from '@/components/ui/Card.vue'
+import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import PageShell from '@/components/ui/PageShell.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { t } from '@/composables/useLocale'
 
+const route = useRoute()
 const router = useRouter()
 
 const searchQuery = ref('')
@@ -41,7 +44,8 @@ watch(searchQuery, (val) => {
   }, 250)
 })
 
-const { data: authUser } = useAuthUserQuery()
+const { data: authUser, isPending: isAuthPending } = useAuthUserQuery()
+const showSignInPrompt = ref(false)
 const { data: notebooks, isPending, isError, error, refetch } = useNotebooksQuery(debouncedSearch)
 
 const datasetsParams = ref({ page: 1, limit: 50 })
@@ -105,6 +109,22 @@ function openCreateModal() {
   isCreateOpen.value = true
 }
 
+function handleCreateQueryParam() {
+  if (route.query.create !== '1' || isAuthPending.value) return
+  if (authUser.value) {
+    showSignInPrompt.value = false
+    openCreateModal()
+  } else {
+    showSignInPrompt.value = true
+  }
+  const nextQuery = { ...route.query }
+  delete nextQuery.create
+  router.replace({ query: nextQuery })
+}
+
+onMounted(handleCreateQueryParam)
+watch([() => route.query.create, authUser, isAuthPending], handleCreateQueryParam)
+
 function closeCreateModal() {
   isCreateOpen.value = false
 }
@@ -145,138 +165,153 @@ async function handleCreateSubmit() {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-[1440px] space-y-6 pb-20 md:pb-8">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 class="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-          {{ t('Quantum Notebooks') }}
-        </h1>
-        <p class="mt-1 text-xs text-slate-400">
-          {{ t('Reproducible Python, OpenQASM, and TypeScript notebooks linked to datasets and benchmarks') }}
-        </p>
-      </div>
-      <div class="flex items-center gap-3">
+  <PageShell>
+    <PageHeader
+      :title="t('Quantum Notebooks')"
+      :description="t('Reproducible Python, OpenQASM, and TypeScript notebooks linked to datasets and benchmarks')"
+    >
+      <template #actions>
         <Badge variant="primary">{{ items.length }} {{ t('notebooks') }}</Badge>
-        <button
+        <Button
           v-if="authUser"
-          type="button"
-          class="inline-flex h-9 items-center gap-2 rounded-xl bg-[#ff4c2b] px-4 text-xs font-semibold text-white transition hover:bg-[#ff5e40] cursor-pointer"
+          variant="primary"
           @click="openCreateModal"
         >
-          <Plus class="h-3.5 w-3.5" />
+          <Plus class="h-4 w-4" />
           {{ t('New Notebook') }}
-        </button>
+        </Button>
+        <RouterLink
+          v-else
+          :to="{ path: '/login', query: { redirect: '/notebooks?create=1' } }"
+          class="inline-flex h-9 items-center gap-2 rounded-sm border border-subtle bg-surface px-4 text-sm font-medium text-primary no-underline transition-colors hover:bg-surface-hover"
+        >
+          {{ t('Sign in to publish') }}
+        </RouterLink>
+      </template>
+    </PageHeader>
+
+    <div class="space-y-6">
+      <Alert v-if="showSignInPrompt && !authUser" variant="warning" :title="t('Sign in required to create a notebook')">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span>{{ t('Please sign in to publish a new notebook.') }}</span>
+          <RouterLink
+            :to="{ path: '/login', query: { redirect: '/notebooks?create=1' } }"
+            class="inline-flex h-8 items-center rounded-sm bg-accent px-3 text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover"
+          >
+            {{ t('Sign in') }}
+          </RouterLink>
+        </div>
+      </Alert>
+
+      <!-- Search -->
+      <div class="relative">
+        <Search class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+        <input
+          v-model="searchQuery"
+          type="text"
+          :placeholder="t('Search notebooks by title, summary, or code...')"
+          class="h-10 w-full rounded-sm border border-subtle bg-surface pl-10 pr-4 text-sm text-primary placeholder:text-muted transition hover:bg-surface-hover focus:bg-surface-hover focus:border-accent focus:outline-none"
+        />
       </div>
-    </div>
 
-    <!-- Search -->
-    <div class="relative">
-      <Search class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/60" />
-      <input
-        v-model="searchQuery"
-        type="text"
-        :placeholder="t('Search notebooks by title, summary, or code...')"
-        class="h-10 w-full rounded-xl bg-[#0a3a4f] pl-10 pr-4 text-xs text-white placeholder-white/50 transition hover:bg-[#0e4a63] focus:bg-[#0e4a63] focus:outline-none"
-      />
-    </div>
+      <Alert v-if="isError" variant="danger" :title="t('Failed to load notebooks')">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
+          <Button variant="secondary" size="sm" @click="() => refetch()">{{ t('Retry') }}</Button>
+        </div>
+      </Alert>
 
-    <Alert v-if="isError" variant="danger" :title="t('Failed to load notebooks')">
-      <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
-      <button type="button" class="ml-3 underline" @click="() => refetch()">{{ t('Retry') }}</button>
-    </Alert>
+      <div v-if="isPending" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <Skeleton v-for="n in 6" :key="n" variant="card" />
+      </div>
 
-    <div v-if="isPending" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-      <Skeleton v-for="n in 6" :key="n" variant="card" />
-    </div>
+      <EmptyState v-else-if="items.length === 0" :title="t('No notebooks match your search')" />
 
-    <Card v-else-if="items.length === 0">
-      <EmptyState :title="t('No notebooks match your search')" />
-    </Card>
+      <div v-else class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <RouterLink
+          v-for="nb in items"
+          :key="`${nb.owner_id}-${nb.id}`"
+          :to="notebookLink(nb)"
+          class="group flex flex-col justify-between rounded-md border border-subtle bg-surface p-5 text-primary no-underline transition-colors hover:bg-surface-hover"
+        >
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <Badge :variant="languageVariant(nb.language)">
+                <Code2 class="h-3 w-3" />
+                {{ nb.language }}
+              </Badge>
+              <Badge :variant="nb.visibility === 'public' ? 'success' : 'warning'">
+                <Globe v-if="nb.visibility === 'public'" class="h-3 w-3" />
+                <Lock v-else class="h-3 w-3" />
+                {{ nb.visibility }}
+              </Badge>
+              <Badge :variant="statusVariant(nb.execution_status)">
+                {{ nb.execution_status }}
+              </Badge>
+            </div>
 
-    <div v-else class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-      <RouterLink
-        v-for="nb in items"
-        :key="`${nb.owner_id}-${nb.id}`"
-        :to="notebookLink(nb)"
-        class="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#0a3a4f]/70 p-5 transition hover:border-cyan-400/50 hover:bg-[#0e4a63]/80"
-      >
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <Badge :variant="languageVariant(nb.language)">
-              <Code2 class="h-3 w-3" />
-              {{ nb.language }}
-            </Badge>
-            <Badge :variant="nb.visibility === 'public' ? 'success' : 'warning'">
-              <Globe v-if="nb.visibility === 'public'" class="h-3 w-3" />
-              <Lock v-else class="h-3 w-3" />
-              {{ nb.visibility }}
-            </Badge>
-            <Badge :variant="statusVariant(nb.execution_status)">
-              {{ nb.execution_status }}
-            </Badge>
+            <h2 class="mt-3 text-base font-semibold text-primary group-hover:text-accent transition-colors m-0">
+              {{ nb.title }}
+            </h2>
+            <p class="mt-1 line-clamp-2 text-xs text-secondary m-0">
+              {{ nb.summary || t('No summary provided.') }}
+            </p>
+
+            <div v-if="nb.dataset_id || nb.benchmark_id" class="mt-3 flex flex-wrap gap-2 text-xs">
+              <span
+                v-if="nb.dataset_id"
+                class="inline-flex items-center gap-1 rounded-sm border border-subtle bg-page px-2 py-1 text-secondary"
+              >
+                <Database class="h-3 w-3 text-accent" />
+                {{ datasetMap.get(nb.dataset_id) || `Dataset #${nb.dataset_id}` }}
+              </span>
+              <span
+                v-if="nb.benchmark_id"
+                class="inline-flex items-center gap-1 rounded-sm border border-subtle bg-page px-2 py-1 text-secondary"
+              >
+                <Trophy class="h-3 w-3 text-accent" />
+                {{ benchmarkMap.get(nb.benchmark_id) || `Benchmark #${nb.benchmark_id}` }}
+              </span>
+            </div>
           </div>
 
-          <h2 class="mt-3 text-base font-bold text-white group-hover:text-cyan-200">
-            {{ nb.title }}
-          </h2>
-          <p class="mt-1 line-clamp-2 text-xs text-slate-300">
-            {{ nb.summary || t('No summary provided.') }}
-          </p>
-
-          <div v-if="nb.dataset_id || nb.benchmark_id" class="mt-3 flex flex-wrap gap-2 text-[11px]">
-            <span
-              v-if="nb.dataset_id"
-              class="inline-flex items-center gap-1 rounded-lg bg-[#082c3d]/80 px-2 py-1 text-cyan-200"
-            >
-              <Database class="h-3 w-3 text-cyan-400" />
-              {{ datasetMap.get(nb.dataset_id) || `Dataset #${nb.dataset_id}` }}
+          <div class="mt-4 flex items-center justify-between border-t border-subtle pt-3 text-xs text-secondary">
+            <span class="flex items-center gap-1.5 truncate">
+              <User class="h-3.5 w-3.5 text-accent shrink-0" />
+              <span class="truncate">{{ nb.owner_name }}</span>
             </span>
-            <span
-              v-if="nb.benchmark_id"
-              class="inline-flex items-center gap-1 rounded-lg bg-[#082c3d]/80 px-2 py-1 text-amber-200"
-            >
-              <Trophy class="h-3 w-3 text-amber-400" />
-              {{ benchmarkMap.get(nb.benchmark_id) || `Benchmark #${nb.benchmark_id}` }}
+            <span class="text-muted tabular-nums">
+              {{ new Date(nb.updated_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) }}
             </span>
           </div>
-        </div>
-
-        <div class="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-[11px] text-slate-300">
-          <span class="flex items-center gap-1.5 truncate">
-            <User class="h-3.5 w-3.5 text-cyan-300 shrink-0" />
-            <span class="truncate">{{ nb.owner_name }}</span>
-          </span>
-          <span class="font-mono text-[10px] text-slate-400">
-            {{ new Date(nb.updated_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) }}
-          </span>
-        </div>
-      </RouterLink>
+        </RouterLink>
+      </div>
     </div>
 
     <!-- Create Notebook Modal -->
     <Teleport to="body">
       <div
         v-if="isCreateOpen"
-        class="fixed inset-0 z-[1500] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+        class="fixed inset-0 z-[1500] flex items-center justify-center bg-black/75 p-4"
         role="dialog"
         aria-modal="true"
         :aria-label="t('Create Notebook')"
         @click.self="closeCreateModal"
       >
-        <div class="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[28px] border border-white/[0.12] bg-[#080f1b] p-6 text-white shadow-2xl">
+        <div class="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-subtle bg-surface p-6 text-primary shadow-popover">
           <div class="mb-5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
-              <BookOpen class="h-5 w-5 text-cyan-300" />
-              <h2 class="m-0 text-lg font-bold tracking-tight">{{ t('Create Notebook') }}</h2>
+              <BookOpen class="h-5 w-5 text-accent" />
+              <h2 class="m-0 text-lg font-semibold tracking-tight">{{ t('Create Notebook') }}</h2>
             </div>
-            <button
-              type="button"
-              class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/70 transition hover:bg-white/20 hover:text-white"
+            <Button
+              variant="ghost"
+              size="sm"
               aria-label="Close"
               @click="closeCreateModal"
             >
               <X class="h-4 w-4" />
-            </button>
+            </Button>
           </div>
 
           <Alert v-if="formError" variant="danger" class="mb-4">
@@ -285,7 +320,7 @@ async function handleCreateSubmit() {
 
           <form class="space-y-4" @submit.prevent="handleCreateSubmit">
             <div>
-              <label class="mb-1.5 block font-mono text-xs uppercase tracking-wider text-slate-300">
+              <label class="mb-1.5 block text-xs font-medium text-secondary">
                 {{ t('Title') }} *
               </label>
               <input
@@ -294,12 +329,12 @@ async function handleCreateSubmit() {
                 required
                 maxlength="200"
                 :placeholder="t('e.g. Bell State Fidelity Sweep')"
-                class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3.5 text-sm text-white placeholder-white/40 focus:bg-[#0e4a63] focus:outline-none"
+                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
 
             <div>
-              <label class="mb-1.5 block font-mono text-xs uppercase tracking-wider text-slate-300">
+              <label class="mb-1.5 block text-xs font-medium text-secondary">
                 {{ t('Summary') }}
               </label>
               <input
@@ -307,18 +342,18 @@ async function handleCreateSubmit() {
                 type="text"
                 maxlength="500"
                 :placeholder="t('Brief description of the experiment or analysis')"
-                class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3.5 text-sm text-white placeholder-white/40 focus:bg-[#0e4a63] focus:outline-none"
+                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
               <div>
-                <label class="mb-1.5 block font-mono text-xs uppercase tracking-wider text-slate-300">
+                <label class="mb-1.5 block text-xs font-medium text-secondary">
                   {{ t('Language') }}
                 </label>
                 <select
                   v-model="formLanguage"
-                  class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3 text-sm text-white focus:bg-[#0e4a63] focus:outline-none"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
                 >
                   <option value="python">Python</option>
                   <option value="qasm">OpenQASM</option>
@@ -327,12 +362,12 @@ async function handleCreateSubmit() {
               </div>
 
               <div>
-                <label class="mb-1.5 block font-mono text-xs uppercase tracking-wider text-slate-300">
+                <label class="mb-1.5 block text-xs font-medium text-secondary">
                   {{ t('Visibility') }}
                 </label>
                 <select
                   v-model="formVisibility"
-                  class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3 text-sm text-white focus:bg-[#0e4a63] focus:outline-none"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
                 >
                   <option value="public">{{ t('Public') }}</option>
                   <option value="private">{{ t('Private') }}</option>
@@ -342,12 +377,12 @@ async function handleCreateSubmit() {
 
             <div class="grid gap-4 sm:grid-cols-2">
               <div>
-                <label class="mb-1.5 block font-mono text-xs uppercase tracking-wider text-slate-300">
+                <label class="mb-1.5 block text-xs font-medium text-secondary">
                   {{ t('Attach Dataset (optional)') }}
                 </label>
                 <select
                   v-model="formDatasetId"
-                  class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3 text-sm text-white focus:bg-[#0e4a63] focus:outline-none"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
                 >
                   <option value="">{{ t('None') }}</option>
                   <option
@@ -361,12 +396,12 @@ async function handleCreateSubmit() {
               </div>
 
               <div>
-                <label class="mb-1.5 block font-mono text-xs uppercase tracking-wider text-slate-300">
+                <label class="mb-1.5 block text-xs font-medium text-secondary">
                   {{ t('Attach Benchmark (optional)') }}
                 </label>
                 <select
                   v-model="formBenchmarkId"
-                  class="h-10 w-full rounded-xl bg-[#0a3a4f] px-3 text-sm text-white focus:bg-[#0e4a63] focus:outline-none"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
                 >
                   <option value="">{{ t('None') }}</option>
                   <option
@@ -381,36 +416,32 @@ async function handleCreateSubmit() {
             </div>
 
             <div>
-              <label class="mb-1.5 block font-mono text-xs uppercase tracking-wider text-slate-300">
+              <label class="mb-1.5 block text-xs font-medium text-secondary">
                 {{ t('Code Content') }} *
               </label>
               <textarea
                 v-model="formCodeContent"
                 rows="10"
                 required
-                class="w-full rounded-xl bg-[#0a3a4f] p-3.5 font-mono text-xs text-cyan-100 placeholder-white/40 focus:bg-[#0e4a63] focus:outline-none"
+                class="w-full rounded-sm border border-subtle bg-page p-3.5 font-mono text-xs text-primary placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                class="h-9 rounded-xl bg-white/10 px-4 text-xs font-semibold text-white transition hover:bg-white/20 cursor-pointer"
-                @click="closeCreateModal"
-              >
+              <Button variant="secondary" @click="closeCreateModal">
                 {{ t('Cancel') }}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
+                variant="primary"
                 :disabled="createMutation.isPending.value"
-                class="h-9 rounded-xl bg-[#ff4c2b] px-5 text-xs font-semibold text-white transition hover:bg-[#ff5e40] disabled:opacity-50 cursor-pointer"
               >
                 {{ createMutation.isPending.value ? t('Creating...') : t('Create Notebook') }}
-              </button>
+              </Button>
             </div>
           </form>
         </div>
       </div>
     </Teleport>
-  </div>
+  </PageShell>
 </template>
