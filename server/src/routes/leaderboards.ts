@@ -1,0 +1,370 @@
+import { Hono } from 'hono'
+import type { AppEnv, SqlClient } from '../db/client'
+import { currentUser } from '../lib/auth'
+
+type SessionUser = NonNullable<Awaited<ReturnType<typeof currentUser>>>
+
+export const leaderboardRoutes = new Hono<AppEnv>()
+
+interface BenchmarkMetaRow {
+  id: number
+  slug: string
+  owner_id: string
+  title: string
+  metric_name: string
+  metric_direction: 'asc' | 'desc'
+  status: string
+}
+
+interface LeaderboardEntryRow {
+  submission_id: number
+  title: string
+  score: number
+  metrics_json: string | null
+  sha256: string
+  created_at: string
+  evaluated_at: string | null
+  user_id: string
+  display_name: string
+  organization: string | null
+  avatar_url: string | null
+}
+
+interface ResearcherRankRow {
+  user_id: string
+  display_name: string
+  organization: string | null
+  avatar_url: string | null
+  dataset_count: number
+  total_downloads: number
+  benchmark_count: number
+  first_place_count: number
+  top_3_count: number
+  points: number
+}
+
+function intParam(value: string | undefined, fallback: number, min: number, max: number): number {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(max, Math.max(min, Math.trunc(parsed)))
+}
+
+function parseJsonObject(raw: string | null): Record<string, unknown> | null {
+  if (!raw) return null
+  try {
+    return JSON.parse(raw) as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+function canViewBenchmark(benchmark: BenchmarkMetaRow, user: SessionUser | null): boolean {
+  if (benchmark.status !== 'draft') return true
+  return Boolean(user && (user.role === 'admin' || user.id === benchmark.owner_id))
+}
+
+async function resolveBenchmarkForLeaderboard(
+  sql: SqlClient,
+  slug: string,
+  ownerId: string | undefined,
+  user: SessionUser | null
+): Promise<
+  | { ok: true; benchmark: BenchmarkMetaRow }
+  | { ok: false; status: 404 | 409; code: string; message: string }
+> {
+  const rows = ownerId
+    ? await sql<BenchmarkMetaRow[]>`
+        SELECT id, slug, owner_id, title, metric_name, metric_direction, status
+        FROM benchmarks
+        WHERE slug = ${slug} AND owner_id = ${ownerId}
+        LIMIT 1
+      `
+    : await sql<BenchmarkMetaRow[]>`
+        SELECT id, slug, owner_id, title, metric_name, metric_direction, status
+        FROM benchmarks
+        WHERE slug = ${slug}
+        ORDER BY id ASC
+        LIMIT 2
+      `
+
+  if (!ownerId && rows.length > 1) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'benchmark_slug_ambiguous',
+      message: 'Multiple benchmarks share this slug; pass ?owner=<user_id>.',
+    }
+  }
+
+  const benchmark = rows[0]
+  if (!benchmark || !canViewBenchmark(benchmark, user)) {
+    return {
+      ok: false,
+      status: 404,
+      code: 'benchmark_not_found',
+      message: 'Benchmark not found.',
+    }
+  }
+
+  return { ok: true, benchmark }
+}
+
+leaderboardRoutes.get('/benchmarks/:slug/leaderboard', async (c) => {
+  const sql = getSqlSafe(c)
+  const user = await currentUser(c)
+  const slug = c.req.param('slug').trim()
+  const ownerParam = c.req.query('owner')?.trim() || undefined
+  const page = intParam(c.req.query('page'), 1, 1, 100_000)
+  const limit = intParam(c.req.query('limit'), 50, 1, 100)
+  const offset = (page - 1) * limit
+
+  const resolved = await resolveBenchmarkForLeaderboard(sql, slug, ownerParam, user)
+  if (!resolved.ok) {
+    return c.json(
+      { ok: false, data: null, error: { code: resolved.code, message: resolved.message } },
+      resolved.status
+    )
+  }
+
+  const benchmark = resolved.benchmark
+  const directionSql = benchmark.metric_direction === 'asc' ? 'ASC' : 'DESC'
+
+  const [countRow] = await sql.unsafe<{ total: number }[]>(
+    `SELECT COUNT(DISTINCT user_id) AS total
+     FROM benchmark_submissions
+     WHERE benchmark_id = $1 AND status = 'scored' AND score IS NOT NULL`,
+    [benchmark.id]
+  )
+
+  const rows = await sql.unsafe<LeaderboardEntryRow[]>(
+    `WITH ranked_user_submissions AS (
+       SELECT
+         s.id AS submission_id,
+         s.user_id,
+         s.title,
+         s.score,
+         s.metrics_json,
+         s.sha256,
+         s.created_at,
+         s.evaluated_at,
+         ROW_NUMBER() OVER (
+           PARTITION BY s.user_id
+           ORDER BY s.score ${directionSql}, s.created_at ASC, s.id ASC
+         ) AS user_rn
+       FROM benchmark_submissions s
+       WHERE s.benchmark_id = $1
+         AND s.status = 'scored'
+         AND s.score IS NOT NULL
+     )
+     SELECT
+       r.submission_id,
+       r.title,
+       r.score,
+       r.metrics_json,
+       r.sha256,
+       r.created_at,
+       r.evaluated_at,
+       u.id AS user_id,
+       u.display_name,
+       u.organization,
+       u.avatar_url
+     FROM ranked_user_submissions r
+     INNER JOIN local_users u ON u.id = r.user_id
+     WHERE r.user_rn = 1
+     ORDER BY r.score ${directionSql}, r.created_at ASC, r.submission_id ASC
+     LIMIT $2 OFFSET $3`,
+    [benchmark.id, limit, offset]
+  )
+
+  const items = rows.map((row, index) => ({
+    rank: offset + index + 1,
+    submission_id: row.submission_id,
+    title: row.title,
+    score: row.score,
+    metrics: parseJsonObject(row.metrics_json),
+    sha256: row.sha256,
+    created_at: row.created_at,
+    evaluated_at: row.evaluated_at,
+    user: {
+      id: row.user_id,
+      display_name: row.display_name,
+      organization: row.organization,
+      avatar_url: row.avatar_url,
+    },
+  }))
+
+  return c.json({
+    ok: true,
+    data: {
+      benchmark: {
+        id: benchmark.id,
+        slug: benchmark.slug,
+        title: benchmark.title,
+        metric_name: benchmark.metric_name,
+        metric_direction: benchmark.metric_direction,
+        status: benchmark.status,
+      },
+      items,
+      page,
+      limit,
+      total: Number(countRow?.total ?? 0),
+    },
+    error: null,
+  })
+})
+
+leaderboardRoutes.get('/leaderboards/researchers', async (c) => {
+  const sql = getSqlSafe(c)
+  const page = intParam(c.req.query('page'), 1, 1, 100_000)
+  const limit = intParam(c.req.query('limit'), 50, 1, 100)
+  const offset = (page - 1) * limit
+
+  const [countRow] = await sql.unsafe<{ total: number }[]>(
+    `WITH dataset_stats AS (
+       SELECT owner_id AS user_id, COUNT(*) AS dataset_count
+       FROM datasets
+       WHERE visibility = 'public' AND moderation_status = 'approved'
+       GROUP BY owner_id
+     ),
+     bench_users AS (
+       SELECT DISTINCT s.user_id
+       FROM benchmark_submissions s
+       INNER JOIN benchmarks b ON b.id = s.benchmark_id
+       WHERE b.status <> 'draft' AND s.status = 'scored' AND s.score IS NOT NULL
+     )
+     SELECT COUNT(*) AS total
+     FROM (
+       SELECT user_id FROM dataset_stats
+       UNION
+       SELECT user_id FROM bench_users
+     )`
+  )
+
+  const rows = await sql.unsafe<ResearcherRankRow[]>(
+    `WITH user_best AS (
+       SELECT
+         s.benchmark_id,
+         s.user_id,
+         s.score,
+         s.created_at,
+         s.id AS submission_id,
+         b.metric_direction,
+         ROW_NUMBER() OVER (
+           PARTITION BY s.benchmark_id, s.user_id
+           ORDER BY
+             CASE WHEN b.metric_direction = 'asc' THEN s.score END ASC,
+             CASE WHEN b.metric_direction <> 'asc' THEN s.score END DESC,
+             s.created_at ASC,
+             s.id ASC
+         ) AS user_rn
+       FROM benchmark_submissions s
+       INNER JOIN benchmarks b ON b.id = s.benchmark_id
+       WHERE b.status <> 'draft'
+         AND s.status = 'scored'
+         AND s.score IS NOT NULL
+     ),
+     benchmark_placements AS (
+       SELECT
+         benchmark_id,
+         user_id,
+         ROW_NUMBER() OVER (
+           PARTITION BY benchmark_id
+           ORDER BY
+             CASE WHEN metric_direction = 'asc' THEN score END ASC,
+             CASE WHEN metric_direction <> 'asc' THEN score END DESC,
+             created_at ASC,
+             submission_id ASC
+         ) AS placement
+       FROM user_best
+       WHERE user_rn = 1
+     ),
+     bench_stats AS (
+       SELECT
+         user_id,
+         COUNT(*) AS benchmark_count,
+         SUM(CASE WHEN placement = 1 THEN 1 ELSE 0 END) AS first_place_count,
+         SUM(CASE WHEN placement <= 3 THEN 1 ELSE 0 END) AS top_3_count,
+         SUM(
+           CASE
+             WHEN placement = 1 THEN 100
+             WHEN placement = 2 THEN 60
+             WHEN placement = 3 THEN 35
+             ELSE MAX(5, 25 - (placement - 1) * 2)
+           END
+         ) AS benchmark_points
+       FROM benchmark_placements
+       GROUP BY user_id
+     ),
+     dataset_stats AS (
+       SELECT
+         owner_id AS user_id,
+         COUNT(*) AS dataset_count,
+         COALESCE(SUM(download_count), 0) AS total_downloads
+       FROM datasets
+       WHERE visibility = 'public' AND moderation_status = 'approved'
+       GROUP BY owner_id
+     ),
+     active_users AS (
+       SELECT user_id FROM dataset_stats
+       UNION
+       SELECT user_id FROM bench_stats
+     )
+     SELECT
+       u.id AS user_id,
+       u.display_name,
+       u.organization,
+       u.avatar_url,
+       COALESCE(ds.dataset_count, 0) AS dataset_count,
+       COALESCE(ds.total_downloads, 0) AS total_downloads,
+       COALESCE(bs.benchmark_count, 0) AS benchmark_count,
+       COALESCE(bs.first_place_count, 0) AS first_place_count,
+       COALESCE(bs.top_3_count, 0) AS top_3_count,
+       (COALESCE(bs.benchmark_points, 0) + COALESCE(ds.dataset_count, 0) * 10) AS points
+     FROM active_users a
+     INNER JOIN local_users u ON u.id = a.user_id
+     LEFT JOIN dataset_stats ds ON ds.user_id = u.id
+     LEFT JOIN bench_stats bs ON bs.user_id = u.id
+     ORDER BY
+       points DESC,
+       first_place_count DESC,
+       top_3_count DESC,
+       dataset_count DESC,
+       total_downloads DESC,
+       u.id ASC
+     LIMIT $1 OFFSET $2`,
+    [limit, offset]
+  )
+
+  const items = rows.map((row, index) => ({
+    rank: offset + index + 1,
+    user: {
+      id: row.user_id,
+      display_name: row.display_name,
+      organization: row.organization,
+      avatar_url: row.avatar_url,
+    },
+    dataset_count: Number(row.dataset_count),
+    total_downloads: Number(row.total_downloads),
+    benchmark_count: Number(row.benchmark_count),
+    first_place_count: Number(row.first_place_count),
+    top_3_count: Number(row.top_3_count),
+    points: Number(row.points),
+  }))
+
+  return c.json({
+    ok: true,
+    data: {
+      items,
+      page,
+      limit,
+      total: Number(countRow?.total ?? 0),
+    },
+    error: null,
+  })
+})
+
+import { getSql } from '../db/client'
+
+function getSqlSafe(c: Parameters<typeof getSql>[0]): SqlClient {
+  return getSql(c)
+}

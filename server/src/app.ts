@@ -8,6 +8,9 @@ import { submissionRoutes } from './routes/submissions'
 import { exportRoutes } from './routes/export'
 import { systemRoutes } from './routes/system'
 import { avatarRoutes } from './routes/avatar'
+import { datasetRoutes } from './routes/datasets'
+import { benchmarkRoutes } from './routes/benchmarks'
+import { leaderboardRoutes } from './routes/leaderboards'
 import type { AppEnv } from './db/client'
 
 export const app = new Hono<AppEnv>()
@@ -44,6 +47,9 @@ app.route('/api', publicRoutes)
 app.route('/api', authRoutes)
 app.route('/api', avatarRoutes)
 app.route('/api', submissionRoutes)
+app.route('/api', datasetRoutes)
+app.route('/api', benchmarkRoutes)
+app.route('/api', leaderboardRoutes)
 app.route('/api', exportRoutes)
 app.route('/api', systemRoutes)
 
