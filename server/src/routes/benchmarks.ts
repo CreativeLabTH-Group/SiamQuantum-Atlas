@@ -40,6 +40,9 @@ type BenchmarkRow = {
   status: string
   starts_at: string | null
   ends_at: string | null
+  rules_text: string | null
+  submission_limit_per_user: number | null
+  submission_limit_per_team: number | null
   created_at: string
   updated_at: string
   dataset_slug?: string | null
@@ -55,6 +58,7 @@ type BenchmarkSubmissionRow = {
   id: number
   benchmark_id: number
   user_id: string
+  team_id: number | null
   title: string
   notes: string | null
   artifact_key: string
@@ -103,6 +107,9 @@ const createBenchmarkSchema = z
     status: z.enum(['active', 'closed', 'draft']).default('active'),
     starts_at: z.string().trim().datetime({ offset: true }).optional().nullable(),
     ends_at: z.string().trim().datetime({ offset: true }).optional().nullable(),
+    rules_text: z.string().trim().max(20_000).optional().nullable(),
+    submission_limit_per_user: z.number().int().positive().max(1000).optional().nullable(),
+    submission_limit_per_team: z.number().int().positive().max(1000).optional().nullable(),
   })
   .superRefine((value, ctx) => {
     const classificationMetric = value.metric_name === 'accuracy' || value.metric_name === 'f1'
@@ -146,6 +153,9 @@ function benchmarkPayload(row: BenchmarkRow) {
     status: row.status,
     starts_at: row.starts_at,
     ends_at: row.ends_at,
+    rules_text: row.rules_text ?? null,
+    submission_limit_per_user: row.submission_limit_per_user ?? null,
+    submission_limit_per_team: row.submission_limit_per_team ?? null,
     scorer_config: safeJsonParse<Record<string, unknown>>(row.scorer_config_json, {}),
     dataset: row.dataset_id
       ? {
@@ -174,6 +184,7 @@ function submissionPayload(row: BenchmarkSubmissionRow, user: LocalUser) {
     id: row.id,
     benchmark_id: row.benchmark_id,
     user_id: row.user_id,
+    team_id: row.team_id ?? null,
     title: row.title,
     notes: row.notes,
     sha256: row.sha256,
@@ -432,13 +443,16 @@ benchmarkRoutes.post('/benchmarks', async (c) => {
       INSERT INTO benchmarks
         (slug, owner_id, title, description, task_type, metric_name, metric_direction,
          dataset_id, dataset_version_id, ground_truth_key, scorer_config_json, status,
-         starts_at, ends_at, created_at, updated_at)
+         starts_at, ends_at, rules_text, submission_limit_per_user, submission_limit_per_team,
+         created_at, updated_at)
       VALUES
         (${slug}, ${admin.id}, ${parsed.data.title}, ${parsed.data.description ?? null},
          ${parsed.data.task_type}, ${parsed.data.metric_name}, ${direction},
          ${datasetId}, ${datasetVersionId}, ${null},
          ${JSON.stringify(parsed.data.scorer_config)}, ${parsed.data.status},
-         ${startsAt}, ${endsAt}, ${now}, ${now})
+         ${startsAt}, ${endsAt}, ${parsed.data.rules_text ?? null},
+         ${parsed.data.submission_limit_per_user ?? null},
+         ${parsed.data.submission_limit_per_team ?? null}, ${now}, ${now})
       RETURNING *
     `
   } catch (error) {
@@ -506,6 +520,51 @@ benchmarkRoutes.post('/benchmarks/:slug/submissions', async (c) => {
   const notesValue = typeof body.notes === 'string' ? body.notes.trim() || null : null
   if (notesValue && notesValue.length > 2000) {
     return fail(c, 422, 'benchmark_submission_invalid', 'Submission notes are too long.')
+  }
+
+  let teamId: number | null = null
+  if (typeof body.team_id === 'string' && body.team_id.trim()) {
+    const parsedTeamId = Number(body.team_id.trim())
+    if (!Number.isInteger(parsedTeamId) || parsedTeamId <= 0) {
+      return fail(c, 422, 'benchmark_submission_invalid', 'Invalid team_id.')
+    }
+    const [member] = await sql<{ id: number }[]>`
+      SELECT id FROM team_members
+      WHERE team_id = ${parsedTeamId} AND user_id = ${user.id} AND status = 'accepted'
+      LIMIT 1
+    `
+    if (!member) {
+      return fail(c, 403, 'team_forbidden', 'You must be an accepted member of this team to submit.')
+    }
+    teamId = parsedTeamId
+  }
+
+  if (teamId !== null && benchmark.submission_limit_per_team) {
+    const [teamCount] = await sql<{ count: number }[]>`
+      SELECT COUNT(*) AS count FROM benchmark_submissions
+      WHERE benchmark_id = ${benchmark.id} AND team_id = ${teamId} AND status <> 'disqualified'
+    `
+    if (Number(teamCount?.count ?? 0) >= benchmark.submission_limit_per_team) {
+      return fail(
+        c,
+        409,
+        'benchmark_submission_limit_exceeded',
+        `Team submission limit (${benchmark.submission_limit_per_team}) reached for this competition.`
+      )
+    }
+  } else if (benchmark.submission_limit_per_user) {
+    const [userCount] = await sql<{ count: number }[]>`
+      SELECT COUNT(*) AS count FROM benchmark_submissions
+      WHERE benchmark_id = ${benchmark.id} AND user_id = ${user.id} AND status <> 'disqualified'
+    `
+    if (Number(userCount?.count ?? 0) >= benchmark.submission_limit_per_user) {
+      return fail(
+        c,
+        409,
+        'benchmark_submission_limit_exceeded',
+        `User submission limit (${benchmark.submission_limit_per_user}) reached for this competition.`
+      )
+    }
   }
 
   if (file.size <= 0 || file.size > MAX_SCORING_BYTES) {
@@ -612,10 +671,10 @@ benchmarkRoutes.post('/benchmarks/:slug/submissions', async (c) => {
   try {
     ;[submission] = await sql<BenchmarkSubmissionRow[]>`
       INSERT INTO benchmark_submissions
-        (benchmark_id, user_id, title, notes, artifact_key, sha256, status, score,
+        (benchmark_id, user_id, team_id, title, notes, artifact_key, sha256, status, score,
          metrics_json, error_text, evaluated_at, created_at)
       VALUES
-        (${benchmark.id}, ${user.id}, ${titleValue}, ${notesValue}, ${storageKey}, ${sha256},
+        (${benchmark.id}, ${user.id}, ${teamId}, ${titleValue}, ${notesValue}, ${storageKey}, ${sha256},
          'scored', ${result.score}, ${JSON.stringify(result.metrics)}, NULL, ${now}, ${now})
       RETURNING *
     `
