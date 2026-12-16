@@ -5,6 +5,7 @@ import SubmitPage from '@/pages/SubmitPage.vue'
 import ProfilePage from '@/pages/ProfilePage.vue'
 import AdminPage from '@/pages/AdminPage.vue'
 
+const HomePage = () => import('@/pages/HomePage.vue')
 const AtlasPage = () => import('@/pages/AtlasPage.vue')
 const AboutPage = () => import('@/pages/AboutPage.vue')
 const DesignSystemPage = () => import('@/pages/DesignSystemPage.vue')
@@ -27,8 +28,8 @@ const NotificationsPage = () => import('@/pages/NotificationsPage.vue')
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/database' },
-    { path: '/home', redirect: '/database' },
+    { path: '/', redirect: '/home' },
+    { path: '/home', name: 'home', component: HomePage },
     { path: '/dashboard', name: 'dashboard', component: AnalyticsPage },
     { path: '/about', name: 'about', component: AboutPage },
     { path: '/ci', name: 'ci', component: DesignSystemPage },
@@ -55,7 +56,7 @@ export const router = createRouter({
     { path: '/login', name: 'login', component: LoginPage },
     { path: '/profile', name: 'profile', component: ProfilePage, meta: { requiresAuth: true } },
     { path: '/admin', name: 'admin', component: AdminPage, meta: { requiresAdmin: true } },
-    { path: '/:pathMatch(.*)*', redirect: '/database' },
+    { path: '/:pathMatch(.*)*', redirect: '/home' },
   ],
 })
 

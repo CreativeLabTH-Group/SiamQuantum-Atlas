@@ -2,9 +2,10 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthUserQuery } from '@/api/queries'
+import TopNavbar from '@/components/TopNavbar.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { lang, toggleLang, t } from '@/composables/useLocale'
+import { t } from '@/composables/useLocale'
 import ProfilePage from '@/pages/ProfilePage.vue'
 
 
@@ -51,6 +52,7 @@ onMounted(() => {
   loadProfile()
   window.addEventListener('sq_profile_updated', loadProfile)
   window.addEventListener('keydown', onEscape)
+  document.addEventListener('mousedown', onDocumentClick)
   desktopMediaQuery = window.matchMedia('(min-width: 1024px)')
   desktopMediaQuery.addEventListener('change', syncProfileRoute)
 })
@@ -58,6 +60,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('sq_profile_updated', loadProfile)
   window.removeEventListener('keydown', onEscape)
+  document.removeEventListener('mousedown', onDocumentClick)
   desktopMediaQuery?.removeEventListener('change', syncProfileRoute)
 })
 
@@ -96,95 +99,94 @@ function syncProfileRoute() {
   }
 }
 
+function handleOpenProfile() {
+  if (isDesktopViewport()) {
+    openProfilePopup()
+  } else {
+    void router.push('/profile')
+  }
+}
+
+const isMoreMenuOpen = ref(false)
+const moreButtonRef = ref<HTMLElement | null>(null)
+const moreMenuRef = ref<HTMLElement | null>(null)
+const moreMenuPos = ref({ top: 0, left: 0 })
+
+function toggleMoreMenu() {
+  if (isMoreMenuOpen.value) {
+    isMoreMenuOpen.value = false
+    return
+  }
+  const rect = moreButtonRef.value?.getBoundingClientRect()
+  if (rect) {
+    moreMenuPos.value = {
+      top: Math.max(16, Math.min(rect.top, window.innerHeight - 280)),
+      left: rect.right + 12,
+    }
+  }
+  isMoreMenuOpen.value = true
+}
+
+function closeMoreMenu() {
+  isMoreMenuOpen.value = false
+}
+
+function onDocumentClick(event: MouseEvent) {
+  if (!isMoreMenuOpen.value) return
+  const target = event.target as Node
+  if (moreButtonRef.value?.contains(target) || moreMenuRef.value?.contains(target)) return
+  closeMoreMenu()
+}
+
 function onEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape') closeProfilePopup()
+  if (event.key === 'Escape') {
+    closeProfilePopup()
+    closeMoreMenu()
+  }
 }
 
 watch(() => route.path, (path) => {
   syncProfileRoute()
+  closeMoreMenu()
   if (path !== '/dashboard' && path !== '/profile' && isProfilePopupOpen.value) {
     closeProfilePopup()
   }
 }, { immediate: true })
 
-const navItems = computed(() => {
+const primaryNavItems = [
+  { name: 'Home', path: '/home', icon: 'home' },
+  { name: 'Datasets', path: '/datasets', icon: 'datasets' },
+  { name: 'Models', path: '/models', icon: 'models' },
+  { name: 'Benchmarks', path: '/benchmarks', icon: 'benchmarks' },
+  { name: 'Notebooks', path: '/notebooks', icon: 'notebooks' },
+  { name: 'Courses', path: '/courses', icon: 'courses' },
+  { name: 'Database', path: '/database', icon: 'database' },
+  { name: 'Analytics', path: '/dashboard', icon: 'analytics' },
+  { name: 'Atlas', path: '/atlas', icon: 'atlas' },
+]
+
+const moreNavItems = computed(() => {
   const items = [
-    {
-      name: 'Home',
-      path: '/database',
-      icon: 'database',
-    },
-    {
-      name: 'Datasets',
-      path: '/datasets',
-      icon: 'datasets',
-    },
-    {
-      name: 'Benchmarks',
-      path: '/benchmarks',
-      icon: 'benchmarks',
-    },
-    {
-      name: 'Notebooks',
-      path: '/notebooks',
-      icon: 'notebooks',
-    },
-    {
-      name: 'Models',
-      path: '/models',
-      icon: 'models',
-    },
-    {
-      name: 'Courses',
-      path: '/courses',
-      icon: 'courses',
-    },
-    {
-      name: 'Teams',
-      path: '/teams',
-      icon: 'teams',
-    },
-    {
-      name: 'Rankings',
-      path: '/rankings',
-      icon: 'rankings',
-    },
-    {
-      name: 'Notifications',
-      path: '/notifications',
-      icon: 'notifications',
-    },
-    {
-      name: 'Analytics',
-      path: '/dashboard',
-      icon: 'analytics',
-    },
-    {
-      name: 'Atlas',
-      path: '/atlas',
-      icon: 'atlas',
-    },
-    {
-      name: 'Research Input',
-      path: '/submit-data',
-      icon: 'submit',
-    },
+    { name: 'Research Input', path: '/submit-data', icon: 'submit' },
+    { name: 'Teams', path: '/teams', icon: 'teams' },
+    { name: 'Rankings', path: '/rankings', icon: 'rankings' },
+    { name: 'About', path: '/about', icon: 'about' },
   ]
   if (currentUser.value?.role === 'admin') {
-    items.push({
-      name: 'Admin Panel',
-      path: '/admin',
-      icon: 'admin',
-    })
+    items.push({ name: 'Admin Panel', path: '/admin', icon: 'admin' })
   }
   return items
 })
 
+const isMoreActive = computed(() =>
+  moreNavItems.value.some((item) => route.path === item.path || route.path.startsWith(`${item.path}/`))
+)
+
 const mobileTabs = [
-  { name: 'Home', shortName: 'Home', path: '/database', icon: 'database' },
+  { name: 'Home', shortName: 'Home', path: '/home', icon: 'home' },
+  { name: 'Database', shortName: 'Database', path: '/database', icon: 'database' },
   { name: 'Analytics', shortName: 'Analytics', path: '/dashboard', icon: 'analytics' },
   { name: 'Atlas', shortName: 'Atlas', path: '/atlas', icon: 'atlas' },
-  { name: 'About', shortName: 'About', path: '/about', icon: 'about' },
   { name: 'Profile', shortName: 'Profile', path: '/profile', icon: 'profile' },
 ]
 
@@ -206,27 +208,27 @@ const dockOffsetStyle = computed(() => ({
         :class="expandedView ? 'px-4' : 'px-3'"
       >
         <!-- Top: Brand Logo / Toggle Button (Smooth Accordion Transition) -->
-        <div class="flex flex-col w-full">
+        <div class="flex flex-col flex-1 min-h-0 w-full">
           <!-- Smooth Sliding Brand Logo (Animates max-height & opacity instead of DOM jump) -->
           <div
-            class="flex flex-col items-center overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]"
-            :class="expandedView ? 'max-h-52 opacity-100 mb-3' : 'max-h-0 opacity-0 mb-0 pointer-events-none'"
+            class="flex flex-col items-center shrink-0 overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]"
+            :class="expandedView ? 'max-h-40 opacity-100 mb-3' : 'max-h-0 opacity-0 mb-0 pointer-events-none'"
           >
             <router-link
-              to="/database"
+              to="/home"
               class="sidebar-brand flex flex-col items-center justify-center no-underline group pt-1"
               aria-label="SiamQuantum Atlas"
             >
-              <div style="width:8.5rem;height:8.5rem;flex-shrink:0;display:flex;align-items:center;justify-content:center">
-                <img class="sidebar-logo object-contain group-hover:scale-105 transition duration-300" src="/SQAlogo.png" alt="SiamQuantum Atlas Logo" width="136" height="136" decoding="async">
+              <div style="width:7.25rem;height:7.25rem;flex-shrink:0;display:flex;align-items:center;justify-content:center">
+                <img class="sidebar-logo object-contain group-hover:scale-105 transition duration-300" src="/SQAlogo.png" alt="SiamQuantum Atlas Logo" width="116" height="116" decoding="async">
               </div>
             </router-link>
           </div>
 
           <!-- Navigation Icon Stack (Fixed icon container, zero layout jump) -->
-          <nav class="flex flex-col gap-2 w-full" aria-label="Main navigation">
+          <nav class="flex flex-col gap-1.5 w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden" aria-label="Main navigation">
             <AppTooltip
-              v-for="item in navItems"
+              v-for="item in primaryNavItems"
               :key="item.path"
               :content="t(item.name)"
               side="right"
@@ -234,7 +236,7 @@ const dockOffsetStyle = computed(() => ({
             >
             <router-link
               :to="item.path"
-              class="h-[58px] rounded-[20px] flex items-center transition-colors duration-200 group relative w-full"
+              class="h-[46px] shrink-0 rounded-[16px] flex items-center transition-colors duration-200 group relative w-full"
               :class="[
                 expandedView ? 'px-2.5 justify-start' : 'px-0 justify-center',
                 route.path === item.path ||
@@ -247,10 +249,16 @@ const dockOffsetStyle = computed(() => ({
                   : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
               ]"
             >
-              <!-- Fixed Icon Box (58px) -->
-              <div class="w-[58px] min-w-[58px] h-[58px] flex-shrink-0 flex items-center justify-center transform-gpu">
+              <!-- Fixed Icon Box (46px) -->
+              <div class="w-[46px] min-w-[46px] h-[46px] flex-shrink-0 flex items-center justify-center transform-gpu">
+                <!-- Home Icon -->
+                <svg v-if="item.icon === 'home'" class="w-6 h-6 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 10.5L12 3l9 7.5" />
+                  <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+                </svg>
+
                 <!-- Dashboard Icon -->
-                <svg v-if="item.icon === 'dashboard'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                <svg v-else-if="item.icon === 'dashboard'" class="w-6 h-6 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor">
                   <rect x="3" y="3" width="7" height="7" rx="2" />
                   <rect x="14" y="3" width="7" height="7" rx="2" />
                   <rect x="3" y="14" width="7" height="7" rx="2" />
@@ -337,93 +345,43 @@ const dockOffsetStyle = computed(() => ({
               </span>
             </router-link>
             </AppTooltip>
-          </nav>
-        </div>
 
-        <!-- Bottom: Analyst Avatar -->
-        <div class="pt-3.5 border-t border-white/[0.06] w-full">
-          <!-- About Link -->
-          <AppTooltip :content="t('About')" side="top" :disabled="route.path === '/about' || expandedView">
-            <router-link
-              to="/about"
-              class="mb-3 h-11 rounded-[16px] flex items-center transition-colors duration-200 w-full overflow-hidden"
-              :class="[
-                expandedView ? 'gap-3 px-2.5 justify-start' : 'justify-center',
-                route.path === '/about'
-                  ? 'bg-white text-slate-950'
-                  : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
-              ]"
+            <!-- More Menu Trigger -->
+            <AppTooltip
+              :content="t('More')"
+              side="right"
+              :disabled="expandedView || isMoreMenuOpen"
             >
-              <div class="w-9 h-9 flex-shrink-0 flex items-center justify-center">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 11v5" />
-                  <circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none" />
-                </svg>
-              </div>
-              <span
-                class="text-sm font-medium whitespace-nowrap overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] select-none"
-                :class="expandedView ? 'opacity-100 max-w-[200px] pr-2' : 'opacity-0 max-w-0 pointer-events-none'"
-              >
-                {{ t('About') }}
-              </span>
-            </router-link>
-          </AppTooltip>
-
-          <!-- Language Toggle Row -->
-          <div class="w-full mb-3">
-            <AppTooltip :content="t('Switch language')" side="top">
               <button
+                ref="moreButtonRef"
                 type="button"
-                class="flex h-11 w-full items-center gap-3 rounded-[16px] bg-white/[0.04] px-2.5 text-slate-400 transition hover:bg-white/[0.07] hover:text-white"
-                :class="expandedView ? 'justify-between' : 'justify-center'"
-                :aria-label="t('Switch language')"
-                @click="toggleLang"
+                class="h-[46px] shrink-0 rounded-[16px] flex items-center transition-colors duration-200 group relative w-full cursor-pointer border-0"
+                :class="[
+                  expandedView ? 'px-2.5 justify-start' : 'px-0 justify-center',
+                  isMoreActive || isMoreMenuOpen
+                    ? 'bg-white/15 text-white font-semibold'
+                    : 'bg-transparent text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                ]"
+                :aria-expanded="isMoreMenuOpen"
+                :aria-label="t('More')"
+                @click="toggleMoreMenu"
               >
-                <span v-if="expandedView" class="flex min-w-0 items-center gap-3">
-                  <span class="w-9 h-9 flex-shrink-0 flex items-center justify-center">
-                    <svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <circle cx="12" cy="12" r="9" />
-                      <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
-                    </svg>
-                  </span>
-                  <span class="truncate text-xs font-medium">{{ lang === 'th' ? 'Thailand' : 'English' }}</span>
-                </span>
-                <span class="inline-flex items-center justify-center text-white/75">
-                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M7 7h10l-3-3M17 17H7l3 3" />
+                <div class="w-[46px] min-w-[46px] h-[46px] flex-shrink-0 flex items-center justify-center">
+                  <svg class="w-6 h-6 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                    <circle cx="19" cy="12" r="1.5" fill="currentColor" />
+                    <circle cx="5" cy="12" r="1.5" fill="currentColor" />
                   </svg>
+                </div>
+                <span
+                  class="text-sm font-medium whitespace-nowrap overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] select-none"
+                  :class="expandedView ? 'opacity-100 max-w-[200px] pr-2' : 'opacity-0 max-w-0 pointer-events-none'"
+                >
+                  {{ t('More') }}
                 </span>
               </button>
             </AppTooltip>
-          </div>
-
-          <!-- User Profile Avatar Link -->
-          <AppTooltip :content="currentUser ? t('User Profile & Research Workspace') : t('Sign in to access your profile')" side="top" :disabled="expandedView">
-          <button
-            type="button"
-            @click="openProfilePopup"
-            class="rounded-[20px] px-2.5 py-2 flex items-center transition-all duration-300 overflow-hidden w-full group cursor-pointer bg-transparent border-0"
-            :class="[
-              isProfilePopupOpen ? 'bg-white/15' : 'bg-white/[0.04] hover:bg-white/[0.08]',
-              expandedView ? 'gap-4 px-2.5' : 'justify-center'
-            ]"
-          >
-            <div
-              class="w-11 h-11 rounded-full bg-[#080f1b] flex items-center justify-center text-white text-sm font-bold font-mono flex-shrink-0 group-hover:scale-105 transition overflow-hidden"
-            >
-              <img v-if="profileAvatar" :src="profileAvatar" alt="" class="h-full w-full object-cover">
-              <img v-else src="/default-avatar.svg" alt="" class="h-full w-full object-cover">
-            </div>
-            <div
-              class="min-w-0 flex flex-col items-start text-left whitespace-nowrap overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]"
-              :class="expandedView ? 'opacity-100 max-w-[170px]' : 'opacity-0 max-w-0 pointer-events-none'"
-            >
-              <span class="text-sm font-bold text-white group-hover:text-cyan-300 transition truncate">{{ profileName }}</span>
-              <span class="text-xs font-mono text-slate-400 truncate">{{ profileRole }}</span>
-            </div>
-          </button>
-          </AppTooltip>
+          </nav>
         </div>
       </aside>
 
@@ -453,6 +411,13 @@ const dockOffsetStyle = computed(() => ({
 
       <!-- ── MAIN VIEWPORT (Zero-Scroll on Dashboard Desktop, Natural Scroll on Mobile/Tablet) ───── -->
       <div class="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden">
+        <TopNavbar
+          :is-signed-in="Boolean(currentUser)"
+          :profile-name="profileName"
+          :profile-avatar="profileAvatar"
+          :is-profile-popup-open="isProfilePopupOpen"
+          @open-profile="handleOpenProfile"
+        />
         <main
           class="flex-1 min-h-0 min-w-0 mx-0 overflow-hidden flex flex-col [scrollbar-gutter:stable_both-edges]"
 
@@ -491,7 +456,11 @@ const dockOffsetStyle = computed(() => ({
                 ? 'bg-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_4px_14px_rgba(0,0,0,0.25)]'
                 : 'bg-transparent group-hover:bg-white/[0.05]'"
             >
-              <svg v-if="tab.icon === 'dashboard'" class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+              <svg v-if="tab.icon === 'home'" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 10.5L12 3l9 7.5" />
+                <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+              </svg>
+              <svg v-else-if="tab.icon === 'dashboard'" class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
                 <rect x="3" y="3" width="7" height="7" rx="2" />
                 <rect x="14" y="3" width="7" height="7" rx="2" />
                 <rect x="3" y="14" width="7" height="7" rx="2" />
@@ -523,6 +492,57 @@ const dockOffsetStyle = computed(() => ({
           </router-link>
         </div>
       </nav>
+
+      <!-- ── SIDEBAR "MORE" POPOVER ────────────────────────────────────── -->
+      <Teleport to="body">
+        <div
+          v-if="isMoreMenuOpen"
+          ref="moreMenuRef"
+          class="fixed z-[1200] w-56 rounded-2xl border border-white/[0.12] bg-[#0b1526] p-2 shadow-2xl"
+          :style="{ top: `${moreMenuPos.top}px`, left: `${moreMenuPos.left}px` }"
+          role="menu"
+          aria-label="More destinations"
+        >
+          <router-link
+            v-for="item in moreNavItems"
+            :key="item.path"
+            :to="item.path"
+            role="menuitem"
+            class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition no-underline"
+            :class="
+              route.path === item.path || route.path.startsWith(`${item.path}/`)
+                ? 'bg-white text-slate-950 font-semibold'
+                : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+            "
+            @click="closeMoreMenu"
+          >
+            <svg v-if="item.icon === 'submit'" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <svg v-else-if="item.icon === 'teams'" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            <svg v-else-if="item.icon === 'rankings'" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8" r="6" />
+              <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+            </svg>
+            <svg v-else-if="item.icon === 'about'" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 11v5" />
+              <circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none" />
+            </svg>
+            <svg v-else-if="item.icon === 'admin'" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+              <path d="M9 12l2 2 4-4" />
+            </svg>
+            <span class="truncate">{{ t(item.name) }}</span>
+          </router-link>
+        </div>
+      </Teleport>
 
       <!-- ── DESKTOP PROFILE POPUP ─────────────────────────────────────── -->
       <Teleport to="body">

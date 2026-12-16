@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   Check,
   Copy,
-  Cpu,
   Download,
   Lock,
   User as UserIcon,
@@ -189,9 +188,8 @@ function formatDate(iso: string): string {
             </div>
 
             <div>
-              <h1 class="text-2xl sm:text-4xl font-black text-white tracking-tight m-0 uppercase flex items-center gap-3">
-                <Cpu class="h-7 w-7 text-cyan-400 flex-shrink-0" />
-                <span>{{ model.title }}</span>
+              <h1 class="text-2xl sm:text-4xl font-black text-white tracking-tight m-0 uppercase">
+                {{ model.title }}
               </h1>
               <p class="mt-1 text-xs font-mono text-cyan-300/80 m-0">
                 /{{ model.slug }}
