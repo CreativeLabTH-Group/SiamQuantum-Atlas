@@ -529,3 +529,219 @@ export function useAdminAuditLogQuery(enabled: Ref<boolean>) {
     staleTime: 1000 * 30,
   })
 }
+
+export interface DatasetOwner {
+  id: string
+  display_name: string | null
+  organization: string | null
+  avatar_url: string | null
+}
+
+export interface Dataset {
+  id: number
+  slug: string
+  title: string
+  summary: string | null
+  description: string | null
+  domain: string
+  license: string
+  visibility: 'public' | 'private' | string
+  moderation_status: string
+  featured: boolean
+  latest_version: string | null
+  download_count: number
+  created_at: string
+  updated_at: string
+  owner: DatasetOwner
+}
+
+export interface DatasetSchema {
+  format?: string
+  columns?: string[]
+  [key: string]: unknown
+}
+
+export interface DatasetVersion {
+  id: number
+  version_tag: string
+  changelog: string | null
+  file_name: string
+  content_type: string
+  sha256: string
+  size_bytes: number
+  row_count: number | null
+  schema: DatasetSchema | null
+  created_by: string
+  created_at: string
+  download_url: string
+}
+
+export interface DatasetsListParams {
+  q?: string
+  domain?: string
+  license?: string
+  page?: number
+  limit?: number
+}
+
+export interface DatasetsListResponse {
+  items: Dataset[]
+  page: number
+  limit: number
+  total: number
+}
+
+export interface DatasetDetailResponse {
+  dataset: Dataset
+  versions: DatasetVersion[]
+}
+
+export interface CreateDatasetPayload {
+  title: string
+  slug?: string
+  summary?: string | null
+  description?: string | null
+  domain?: string
+  license?: string
+  visibility?: 'public' | 'private'
+}
+
+export interface PublishDatasetVersionPayload {
+  slug: string
+  owner?: string
+  version_tag: string
+  changelog?: string
+  file: File
+}
+
+export function useDatasetsQuery(params: Ref<DatasetsListParams>) {
+  return useQuery({
+    queryKey: computed(() => [
+      'datasets',
+      'list',
+      params.value.q ?? '',
+      params.value.domain ?? '',
+      params.value.license ?? '',
+      params.value.page ?? 1,
+      params.value.limit ?? 12,
+    ]),
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<DatasetsListResponse> => {
+      const search = new URLSearchParams()
+      if (params.value.q?.trim()) search.set('q', params.value.q.trim())
+      if (params.value.domain && params.value.domain !== 'all') search.set('domain', params.value.domain)
+      if (params.value.license && params.value.license !== 'all') search.set('license', params.value.license)
+      search.set('page', String(params.value.page ?? 1))
+      search.set('limit', String(params.value.limit ?? 12))
+
+      const res = await fetch(`/api/datasets?${search.toString()}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error?.message || 'Failed to load datasets')
+      }
+      return json.data as DatasetsListResponse
+    },
+    staleTime: 1000 * 30,
+  })
+}
+
+export function useDatasetDetailQuery(slug: Ref<string>, owner?: Ref<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => ['datasets', 'detail', slug.value, owner?.value ?? '']),
+    enabled: computed(() => Boolean(slug.value)),
+    queryFn: async (): Promise<DatasetDetailResponse> => {
+      const search = new URLSearchParams()
+      if (owner?.value) search.set('owner', owner.value)
+      const qs = search.toString()
+      const res = await fetch(`/api/datasets/${encodeURIComponent(slug.value)}${qs ? `?${qs}` : ''}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        const err = new Error(json?.error?.message || 'Dataset not found') as Error & {
+          code?: string
+          status?: number
+        }
+        err.code = json?.error?.code
+        err.status = res.status
+        throw err
+      }
+      return json.data as DatasetDetailResponse
+    },
+    staleTime: 1000 * 30,
+  })
+}
+
+export function useCreateDatasetMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: CreateDatasetPayload): Promise<Dataset> => {
+      const body: Record<string, unknown> = {
+        title: payload.title.trim(),
+        domain: payload.domain || 'general',
+        license: payload.license || 'CC-BY-4.0',
+        visibility: payload.visibility || 'public',
+      }
+      if (payload.slug?.trim()) body.slug = payload.slug.trim()
+      if (payload.summary?.trim()) body.summary = payload.summary.trim()
+      if (payload.description?.trim()) body.description = payload.description.trim()
+
+      const res = await fetch('/api/datasets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        const err = new Error(json?.error?.message || 'Failed to create dataset') as Error & {
+          code?: string
+          status?: number
+        }
+        err.code = json?.error?.code
+        err.status = res.status
+        throw err
+      }
+      return json.data.dataset as Dataset
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['datasets'] })
+    },
+  })
+}
+
+export function usePublishDatasetVersionMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: PublishDatasetVersionPayload): Promise<DatasetVersion> => {
+      const formData = new FormData()
+      formData.append('version_tag', payload.version_tag.trim())
+      if (payload.changelog?.trim()) formData.append('changelog', payload.changelog.trim())
+      formData.append('file', payload.file)
+
+      const search = new URLSearchParams()
+      if (payload.owner) search.set('owner', payload.owner)
+      const qs = search.toString()
+
+      const res = await fetch(
+        `/api/datasets/${encodeURIComponent(payload.slug)}/versions${qs ? `?${qs}` : ''}`,
+        {
+          method: 'POST',
+          body: formData,
+        }
+      )
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        const err = new Error(json?.error?.message || 'Failed to publish dataset version') as Error & {
+          code?: string
+          status?: number
+        }
+        err.code = json?.error?.code
+        err.status = res.status
+        throw err
+      }
+      return json.data.version as DatasetVersion
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['datasets'] })
+      queryClient.invalidateQueries({ queryKey: ['datasets', 'detail', variables.slug] })
+    },
+  })
+}

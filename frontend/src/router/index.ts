@@ -9,6 +9,8 @@ const AtlasPage = () => import('@/pages/AtlasPage.vue')
 const AboutPage = () => import('@/pages/AboutPage.vue')
 const DesignSystemPage = () => import('@/pages/DesignSystemPage.vue')
 const LoginPage = () => import('@/pages/LoginPage.vue')
+const DatasetsPage = () => import('@/pages/DatasetsPage.vue')
+const DatasetDetailPage = () => import('@/pages/DatasetDetailPage.vue')
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -23,6 +25,8 @@ export const router = createRouter({
     { path: '/network', redirect: { path: '/atlas', query: { view: 'network' } } },
     { path: '/analytics', redirect: '/dashboard' },
     { path: '/database', name: 'database', component: DatabasePage },
+    { path: '/datasets', name: 'datasets', component: DatasetsPage },
+    { path: '/datasets/:slug', name: 'dataset-detail', component: DatasetDetailPage },
     { path: '/submit-data', name: 'submit-data', component: SubmitPage },
     { path: '/login', name: 'login', component: LoginPage },
     { path: '/profile', name: 'profile', component: ProfilePage, meta: { requiresAuth: true } },

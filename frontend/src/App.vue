@@ -115,6 +115,11 @@ const navItems = computed(() => {
       icon: 'database',
     },
     {
+      name: 'Datasets',
+      path: '/datasets',
+      icon: 'datasets',
+    },
+    {
       name: 'Analytics',
       path: '/dashboard',
       icon: 'analytics',
@@ -197,7 +202,7 @@ const dockOffsetStyle = computed(() => ({
               class="h-[58px] rounded-[20px] flex items-center transition-colors duration-200 group relative w-full"
               :class="[
                 expandedView ? 'px-2.5 justify-start' : 'px-0 justify-center',
-                route.path === item.path
+                route.path === item.path || (item.path === '/datasets' && route.path.startsWith('/datasets'))
                   ? 'bg-white text-slate-950 font-bold shadow-lg shadow-white/10'
                   : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
               ]"
@@ -221,6 +226,12 @@ const dockOffsetStyle = computed(() => ({
                 <!-- Database Icon -->
                 <svg v-else-if="item.icon === 'database'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.66 3.13 3 7 3s7-1.34 7-3v-5"/><path d="M5 11.5v5c0 1.66 3.13 3 7 3s7-1.34 7-3v-5"/>
+                </svg>
+
+                <!-- Datasets Icon -->
+                <svg v-else-if="item.icon === 'datasets'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+                  <path d="M8 13h8M8 16h5" />
                 </svg>
 
                 <!-- Analytics Icon -->
