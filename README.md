@@ -96,3 +96,16 @@ SQLite is the single source of truth for the local/server runtime. The corpus fi
 The same SQLite schema is used for Cloudflare D1 under `server/migrations/d1/`.
 
 Do not commit `.env`, database files, database dumps, or credentials.
+
+## Kaggle-for-Quantum API Contract (#18)
+
+All JSON endpoints return the standard envelope:
+```json
+{ "ok": true, "data": { ... }, "error": null }
+```
+Errors return `{ "ok": false, "data": null, "error": { "code": "...", "message": "...", "details"?: ... } }` with `401` (`auth_required`), `403` (`admin_required` / `*_forbidden`), `404` (`*_not_found`), `409` (`*_slug_taken` / `*_exists` / `benchmark_ended` / `benchmark_submission_limit_exceeded`), `422` (`*_invalid`), or `500` (`dataset_artifact_corrupted`).
+
+- **Datasets**: `GET /api/datasets`, `GET /api/datasets/:slug`, `POST /api/datasets` (auth), `POST /api/datasets/:slug/versions` (owner/admin multipart `file` + `vMAJOR.MINOR.PATCH`), `GET /api/datasets/:slug/versions/:tag/download` (SHA-256 verified stream).
+- **Benchmarks & Leaderboards**: `GET /api/benchmarks`, `GET /api/benchmarks/:slug`, `POST /api/benchmarks` (admin), `POST /api/benchmarks/:slug/submissions` (auth multipart `file` + `title`), `GET /api/benchmarks/:slug/leaderboard`, `GET /api/leaderboards/researchers`.
+- **Profiles & Moderation**: `GET /api/researchers/:id`, `GET/PATCH /api/admin/datasets`, `GET/PATCH /api/admin/benchmarks`, `GET/PATCH /api/admin/benchmark-submissions`.
+- **D1 / R2 vs Local Fallback**: Production uses Cloudflare D1 (`DB`) and R2 (`STORAGE`); local Bun development uses `SQLITE_PATH` and `STORAGE_LOCAL_PATH` (`server/src/lib/storage.ts`).
