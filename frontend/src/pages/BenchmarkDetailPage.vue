@@ -7,8 +7,10 @@ import {
   useBenchmarkDetailQuery,
   useBenchmarkLeaderboardQuery,
   useSubmitBenchmarkMutation,
+  useMyTeamsQuery,
   type BenchmarkSubmission,
 } from '@/api/queries'
+import DiscussionPanel from '@/components/DiscussionPanel.vue'
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Card from '@/components/ui/Card.vue'
@@ -20,6 +22,10 @@ const slug = computed(() => String(route.params.slug ?? ''))
 const owner = computed(() => (typeof route.query.owner === 'string' ? route.query.owner : undefined))
 
 const { data: authUser } = useAuthUserQuery()
+const isSignedIn = computed(() => Boolean(authUser.value))
+const { data: myTeams } = useMyTeamsQuery(isSignedIn)
+const acceptedTeams = computed(() => (myTeams.value ?? []).filter((m) => m.status === 'accepted'))
+const selectedTeamId = ref<number | null>(null)
 const { data: benchmark, isPending, isError, error } = useBenchmarkDetailQuery(slug, owner)
 const { data: leaderboardData, isPending: isLbPending } = useBenchmarkLeaderboardQuery(slug, owner)
 const submitMutation = useSubmitBenchmarkMutation()
@@ -52,6 +58,7 @@ async function handleSubmit() {
       owner: owner.value,
       title: subTitle.value,
       notes: subNotes.value,
+      team_id: selectedTeamId.value,
       file: subFile.value,
     })
     subTitle.value = ''
@@ -212,6 +219,19 @@ const entries = computed(() => leaderboardData.value?.items ?? [])
                 />
               </div>
 
+              <div v-if="acceptedTeams.length > 0">
+                <label class="mb-1 block text-[11px] font-medium text-slate-300">{{ t('Submit As Team (optional)') }}</label>
+                <select
+                  v-model="selectedTeamId"
+                  class="h-9 w-full rounded-xl bg-[#082c3d] px-3 text-xs text-white focus:outline-none"
+                >
+                  <option :value="null">Individual ({{ authUser?.display_name }})</option>
+                  <option v-for="team in acceptedTeams" :key="team.id" :value="team.id">
+                    {{ team.name }}
+                  </option>
+                </select>
+              </div>
+
               <div>
                 <label class="mb-1 block text-[11px] font-medium text-slate-300">{{ t('Notes (optional)') }}</label>
                 <textarea
@@ -234,6 +254,8 @@ const entries = computed(() => leaderboardData.value?.items ?? [])
           </Card>
         </div>
       </div>
+
+      <DiscussionPanel target-type="benchmark" :target-id="benchmark.id" />
     </template>
   </div>
 </template>
