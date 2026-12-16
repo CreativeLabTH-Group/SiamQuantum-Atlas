@@ -313,9 +313,12 @@ function formatDate(iso: string): string {
                 <UserIcon v-else class="h-5 w-5 text-cyan-300" />
               </div>
               <div class="min-w-0">
-                <p class="text-sm font-bold text-white truncate m-0">
+                <RouterLink
+                  :to="`/researchers/${encodeURIComponent(dataset.owner.id)}`"
+                  class="block text-sm font-bold text-cyan-200 hover:underline truncate m-0"
+                >
                   {{ dataset.owner.display_name || 'Researcher' }}
-                </p>
+                </RouterLink>
                 <p class="text-xs font-mono text-slate-400 truncate m-0">
                   {{ dataset.owner.organization || dataset.owner.id }}
                 </p>
