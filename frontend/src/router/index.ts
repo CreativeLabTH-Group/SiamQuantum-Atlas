@@ -11,6 +11,9 @@ const DesignSystemPage = () => import('@/pages/DesignSystemPage.vue')
 const LoginPage = () => import('@/pages/LoginPage.vue')
 const DatasetsPage = () => import('@/pages/DatasetsPage.vue')
 const DatasetDetailPage = () => import('@/pages/DatasetDetailPage.vue')
+const BenchmarksPage = () => import('@/pages/BenchmarksPage.vue')
+const BenchmarkDetailPage = () => import('@/pages/BenchmarkDetailPage.vue')
+const ResearcherProfilePage = () => import('@/pages/ResearcherProfilePage.vue')
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -27,6 +30,9 @@ export const router = createRouter({
     { path: '/database', name: 'database', component: DatabasePage },
     { path: '/datasets', name: 'datasets', component: DatasetsPage },
     { path: '/datasets/:slug', name: 'dataset-detail', component: DatasetDetailPage },
+    { path: '/benchmarks', name: 'benchmarks', component: BenchmarksPage },
+    { path: '/benchmarks/:slug', name: 'benchmark-detail', component: BenchmarkDetailPage },
+    { path: '/researchers/:id', name: 'researcher-profile', component: ResearcherProfilePage },
     { path: '/submit-data', name: 'submit-data', component: SubmitPage },
     { path: '/login', name: 'login', component: LoginPage },
     { path: '/profile', name: 'profile', component: ProfilePage, meta: { requiresAuth: true } },

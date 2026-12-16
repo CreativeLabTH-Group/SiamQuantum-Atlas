@@ -745,3 +745,382 @@ export function usePublishDatasetVersionMutation() {
     },
   })
 }
+
+// ---------- Benchmarks, Competitions & Leaderboards (#6, #26) ----------
+
+export interface Benchmark {
+  id: number
+  slug: string
+  title: string
+  description: string | null
+  task_type: 'classification' | 'regression' | 'qasm'
+  metric_name: 'accuracy' | 'f1' | 'rmse' | 'fidelity' | 'gate_count'
+  metric_direction: 'asc' | 'desc'
+  status: 'active' | 'closed' | 'draft'
+  starts_at: string | null
+  ends_at: string | null
+  rules_text: string | null
+  submission_limit_per_user: number | null
+  submission_limit_per_team: number | null
+  scorer_config: Record<string, unknown>
+  dataset: {
+    id: number
+    slug: string | null
+    title: string | null
+    latest_version: string | null
+  } | null
+  dataset_version: {
+    id: number
+    version_tag: string | null
+    file_name: string | null
+    sha256: string | null
+  } | null
+  owner: DatasetOwner
+  submission_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface BenchmarkSubmission {
+  id: number
+  benchmark_id: number
+  user_id: string
+  team_id: number | null
+  title: string
+  notes: string | null
+  sha256: string
+  status: string
+  score: number | null
+  metrics: Record<string, number>
+  evaluated_at: string | null
+  created_at: string
+}
+
+export interface LeaderboardEntry {
+  rank: number
+  submission_id: number
+  title: string
+  score: number
+  metrics: Record<string, number> | null
+  sha256: string
+  created_at: string
+  evaluated_at: string | null
+  user: {
+    id: string
+    display_name: string
+    organization: string | null
+    avatar_url: string | null
+  }
+  team: {
+    id: number
+    slug: string
+    name: string
+  } | null
+}
+
+export interface BenchmarksListParams {
+  q?: string
+  status?: string
+  task_type?: string
+  metric?: string
+  page?: number
+  limit?: number
+}
+
+export function useBenchmarksQuery(params: Ref<BenchmarksListParams>) {
+  return useQuery({
+    queryKey: computed(() => [
+      'benchmarks',
+      params.value.q ?? '',
+      params.value.status ?? '',
+      params.value.task_type ?? '',
+      params.value.metric ?? '',
+      params.value.page ?? 1,
+      params.value.limit ?? 12,
+    ]),
+    queryFn: async () => {
+      const search = new URLSearchParams()
+      if (params.value.q?.trim()) search.set('q', params.value.q.trim())
+      if (params.value.status && params.value.status !== 'all') search.set('status', params.value.status)
+      if (params.value.task_type && params.value.task_type !== 'all') search.set('task_type', params.value.task_type)
+      if (params.value.metric && params.value.metric !== 'all') search.set('metric', params.value.metric)
+      search.set('page', String(params.value.page ?? 1))
+      search.set('limit', String(params.value.limit ?? 12))
+
+      const res = await fetch(`/api/benchmarks?${search.toString()}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error?.message || 'Failed to load benchmarks')
+      }
+      return json.data as { items: Benchmark[]; page: number; limit: number; total: number }
+    },
+  })
+}
+
+export function useBenchmarkDetailQuery(slug: Ref<string>, owner?: Ref<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => ['benchmarks', 'detail', slug.value, owner?.value ?? '']),
+    enabled: computed(() => Boolean(slug.value)),
+    queryFn: async () => {
+      const search = new URLSearchParams()
+      if (owner?.value) search.set('owner', owner.value)
+      const qs = search.toString()
+      const res = await fetch(`/api/benchmarks/${encodeURIComponent(slug.value)}${qs ? `?${qs}` : ''}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error?.message || 'Failed to load benchmark')
+      }
+      return json.data.benchmark as Benchmark
+    },
+  })
+}
+
+export function useBenchmarkLeaderboardQuery(slug: Ref<string>, owner?: Ref<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => ['benchmarks', 'leaderboard', slug.value, owner?.value ?? '']),
+    enabled: computed(() => Boolean(slug.value)),
+    queryFn: async () => {
+      const search = new URLSearchParams()
+      if (owner?.value) search.set('owner', owner.value)
+      const qs = search.toString()
+      const res = await fetch(`/api/benchmarks/${encodeURIComponent(slug.value)}/leaderboard${qs ? `?${qs}` : ''}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error?.message || 'Failed to load leaderboard')
+      }
+      return json.data as { items: LeaderboardEntry[]; total: number }
+    },
+  })
+}
+
+export function useSubmitBenchmarkMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { slug: string; owner?: string; title: string; notes?: string; file: File }) => {
+      const fd = new FormData()
+      fd.set('title', payload.title.trim())
+      if (payload.notes?.trim()) fd.set('notes', payload.notes.trim())
+      fd.set('file', payload.file)
+
+      const search = new URLSearchParams()
+      if (payload.owner) search.set('owner', payload.owner)
+      const qs = search.toString()
+
+      const res = await fetch(
+        `/api/benchmarks/${encodeURIComponent(payload.slug)}/submissions${qs ? `?${qs}` : ''}`,
+        { method: 'POST', body: fd }
+      )
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error?.message || 'Failed to submit benchmark artifact')
+      }
+      return json.data.submission as BenchmarkSubmission
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['benchmarks'] })
+      queryClient.invalidateQueries({ queryKey: ['benchmarks', 'detail', variables.slug] })
+      queryClient.invalidateQueries({ queryKey: ['benchmarks', 'leaderboard', variables.slug] })
+    },
+  })
+}
+
+export interface ResearcherRankItem {
+  rank: number
+  user: {
+    id: string
+    display_name: string
+    organization: string | null
+    avatar_url: string | null
+  }
+  dataset_count: number
+  total_downloads: number
+  benchmark_count: number
+  first_place_count: number
+  top_3_count: number
+  points: number
+}
+
+export function useResearchersLeaderboardQuery() {
+  return useQuery({
+    queryKey: ['leaderboards', 'researchers'],
+    queryFn: async () => {
+      const res = await fetch('/api/leaderboards/researchers?limit=20')
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error?.message || 'Failed to load researcher rankings')
+      }
+      return json.data.items as ResearcherRankItem[]
+    },
+  })
+}
+
+// ---------- Researcher Public Profile (#7) ----------
+
+export interface ResearcherProfileResponse {
+  researcher: {
+    id: string
+    display_name: string
+    organization: string | null
+    focus: string | null
+    avatar_url: string | null
+    created_at: string
+  }
+  datasets: Array<{
+    id: number
+    slug: string
+    title: string
+    summary: string | null
+    domain: string
+    license: string
+    latest_version: string | null
+    download_count: number
+    created_at: string
+  }>
+  leaderboard_placements: Array<{
+    benchmark_id: number
+    benchmark_slug: string
+    benchmark_title: string
+    metric_name: string
+    metric_direction: string
+    score: number
+    placement: number
+    created_at: string
+  }>
+  corpus_submissions: Array<{
+    id: number
+    title: string
+    category: string
+    source_url: string | null
+    province_code: string | null
+    created_at: string
+  }>
+  medals: Array<{
+    id: number
+    source_type: string
+    source_id: number
+    tier: string
+    title: string
+    awarded_at: string
+  }>
+}
+
+export function useResearcherProfileQuery(id: Ref<string>) {
+  return useQuery({
+    queryKey: computed(() => ['researcher', id.value]),
+    enabled: computed(() => Boolean(id.value)),
+    queryFn: async () => {
+      const res = await fetch(`/api/researchers/${encodeURIComponent(id.value)}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error?.message || 'Failed to load researcher profile')
+      }
+      return json.data as ResearcherProfileResponse
+    },
+  })
+}
+
+// ---------- Admin Moderation for Kaggle Entities (#8) ----------
+
+export function useAdminDatasetsQuery(enabled: Ref<boolean>, statusFilter?: Ref<string>) {
+  return useQuery({
+    queryKey: computed(() => ['admin', 'datasets', statusFilter?.value ?? 'all']),
+    enabled,
+    queryFn: async () => {
+      const qs = statusFilter?.value && statusFilter.value !== 'all' ? `?moderation_status=${statusFilter.value}` : ''
+      const res = await fetch(`/api/admin/datasets${qs}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load admin datasets')
+      return json.data.items as Array<Record<string, any>>
+    },
+  })
+}
+
+export function useAdminModerateDatasetMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { id: number; patch: Record<string, unknown> }) => {
+      const res = await fetch(`/api/admin/datasets/${payload.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload.patch),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to moderate dataset')
+      return json.data.dataset
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'datasets'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'audit'] })
+      queryClient.invalidateQueries({ queryKey: ['datasets'] })
+    },
+  })
+}
+
+export function useAdminBenchmarksQuery(enabled: Ref<boolean>) {
+  return useQuery({
+    queryKey: ['admin', 'benchmarks'],
+    enabled,
+    queryFn: async () => {
+      const res = await fetch('/api/admin/benchmarks')
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load admin benchmarks')
+      return json.data.items as Array<Record<string, any>>
+    },
+  })
+}
+
+export function useAdminUpdateBenchmarkMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { id: number; patch: Record<string, unknown> }) => {
+      const res = await fetch(`/api/admin/benchmarks/${payload.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload.patch),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to update benchmark')
+      return json.data.benchmark
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'benchmarks'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'audit'] })
+      queryClient.invalidateQueries({ queryKey: ['benchmarks'] })
+    },
+  })
+}
+
+export function useAdminBenchmarkSubmissionsQuery(enabled: Ref<boolean>) {
+  return useQuery({
+    queryKey: ['admin', 'benchmark-submissions'],
+    enabled,
+    queryFn: async () => {
+      const res = await fetch('/api/admin/benchmark-submissions')
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load benchmark submissions')
+      return json.data.items as Array<Record<string, any>>
+    },
+  })
+}
+
+export function useAdminModerateSubmissionMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { id: number; status: 'scored' | 'disqualified' | 'rejected'; error_text?: string }) => {
+      const res = await fetch(`/api/admin/benchmark-submissions/${payload.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: payload.status, error_text: payload.error_text }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to moderate submission')
+      return json.data.submission
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'benchmark-submissions'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'audit'] })
+      queryClient.invalidateQueries({ queryKey: ['benchmarks'] })
+    },
+  })
+}
+

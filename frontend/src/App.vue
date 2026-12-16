@@ -120,6 +120,11 @@ const navItems = computed(() => {
       icon: 'datasets',
     },
     {
+      name: 'Benchmarks',
+      path: '/benchmarks',
+      icon: 'benchmarks',
+    },
+    {
       name: 'Analytics',
       path: '/dashboard',
       icon: 'analytics',
@@ -202,7 +207,9 @@ const dockOffsetStyle = computed(() => ({
               class="h-[58px] rounded-[20px] flex items-center transition-colors duration-200 group relative w-full"
               :class="[
                 expandedView ? 'px-2.5 justify-start' : 'px-0 justify-center',
-                route.path === item.path || (item.path === '/datasets' && route.path.startsWith('/datasets'))
+                route.path === item.path ||
+                (item.path === '/datasets' && route.path.startsWith('/datasets')) ||
+                (item.path === '/benchmarks' && route.path.startsWith('/benchmarks'))
                   ? 'bg-white text-slate-950 font-bold shadow-lg shadow-white/10'
                   : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
               ]"
@@ -232,6 +239,12 @@ const dockOffsetStyle = computed(() => ({
                 <svg v-else-if="item.icon === 'datasets'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
                   <path d="M8 13h8M8 16h5" />
+                </svg>
+
+                <!-- Benchmarks Icon -->
+                <svg v-else-if="item.icon === 'benchmarks'" class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+                  <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
                 </svg>
 
                 <!-- Analytics Icon -->
