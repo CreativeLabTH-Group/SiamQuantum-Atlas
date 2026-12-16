@@ -23,6 +23,7 @@ import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Card from '@/components/ui/Card.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import DiscussionPanel from '@/components/DiscussionPanel.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { t } from '@/composables/useLocale'
 
@@ -532,6 +533,8 @@ function formatDate(iso: string): string {
           </Card>
         </div>
       </div>
+
+      <DiscussionPanel target-type="dataset" :target-id="dataset.id" />
     </template>
   </div>
 </template>
