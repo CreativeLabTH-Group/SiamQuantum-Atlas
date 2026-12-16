@@ -28,6 +28,9 @@ interface LeaderboardEntryRow {
   display_name: string
   organization: string | null
   avatar_url: string | null
+  team_id: number | null
+  team_slug: string | null
+  team_name: string | null
 }
 
 interface ResearcherRankRow {
@@ -130,7 +133,7 @@ leaderboardRoutes.get('/benchmarks/:slug/leaderboard', async (c) => {
   const directionSql = benchmark.metric_direction === 'asc' ? 'ASC' : 'DESC'
 
   const [countRow] = await sql.unsafe<{ total: number }[]>(
-    `SELECT COUNT(DISTINCT user_id) AS total
+    `SELECT COUNT(DISTINCT COALESCE('team:' || team_id, 'user:' || user_id)) AS total
      FROM benchmark_submissions
      WHERE benchmark_id = $1 AND status = 'scored' AND score IS NOT NULL`,
     [benchmark.id]
@@ -141,6 +144,7 @@ leaderboardRoutes.get('/benchmarks/:slug/leaderboard', async (c) => {
        SELECT
          s.id AS submission_id,
          s.user_id,
+         s.team_id,
          s.title,
          s.score,
          s.metrics_json,
@@ -148,7 +152,7 @@ leaderboardRoutes.get('/benchmarks/:slug/leaderboard', async (c) => {
          s.created_at,
          s.evaluated_at,
          ROW_NUMBER() OVER (
-           PARTITION BY s.user_id
+           PARTITION BY COALESCE('team:' || s.team_id, 'user:' || s.user_id)
            ORDER BY s.score ${directionSql}, s.created_at ASC, s.id ASC
          ) AS user_rn
        FROM benchmark_submissions s
@@ -167,9 +171,13 @@ leaderboardRoutes.get('/benchmarks/:slug/leaderboard', async (c) => {
        u.id AS user_id,
        u.display_name,
        u.organization,
-       u.avatar_url
+       u.avatar_url,
+       t.id AS team_id,
+       t.slug AS team_slug,
+       t.name AS team_name
      FROM ranked_user_submissions r
      INNER JOIN local_users u ON u.id = r.user_id
+     LEFT JOIN teams t ON t.id = r.team_id
      WHERE r.user_rn = 1
      ORDER BY r.score ${directionSql}, r.created_at ASC, r.submission_id ASC
      LIMIT $2 OFFSET $3`,
@@ -191,6 +199,13 @@ leaderboardRoutes.get('/benchmarks/:slug/leaderboard', async (c) => {
       organization: row.organization,
       avatar_url: row.avatar_url,
     },
+    team: row.team_id
+      ? {
+          id: row.team_id,
+          slug: row.team_slug,
+          name: row.team_name,
+        }
+      : null,
   }))
 
   return c.json({
