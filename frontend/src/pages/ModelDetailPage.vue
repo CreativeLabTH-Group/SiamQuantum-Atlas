@@ -199,8 +199,8 @@ function formatDate(iso: string): string {
               </p>
             </div>
 
-            <!-- Owner & Stats Box -->
-            <div class="w-full lg:w-80 flex-shrink-0 rounded-md bg-page p-4 border border-subtle space-y-4">
+            <!-- Owner & Stats -->
+            <div class="w-full lg:w-72 flex-shrink-0 border-t border-subtle pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6 space-y-4">
               <div class="flex items-center gap-3">
                 <div class="h-10 w-10 rounded-full bg-surface-hover border border-subtle overflow-hidden flex items-center justify-center flex-shrink-0">
                   <UserIcon class="h-5 w-5 text-accent" />
@@ -270,7 +270,7 @@ function formatDate(iso: string): string {
 
           <!-- Right: Selected Version Details -->
           <div class="lg:col-span-2 space-y-6">
-            <Card v-if="selectedVersion" :title="`${t('Artifact')} · ${selectedVersion.version_tag}`">
+            <Card v-if="selectedVersion" :title="`${t('Artifact')} (${selectedVersion.version_tag})`">
               <template #header-right>
                 <a
                   :href="selectedDownloadUrl"
@@ -282,26 +282,26 @@ function formatDate(iso: string): string {
                 </a>
               </template>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div class="rounded-md bg-page p-3 border border-subtle">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-subtle pt-4 text-xs">
+                <div>
                   <div class="text-muted text-[11px] font-medium">{{ t('File Name') }}</div>
                   <div class="text-primary font-mono font-medium mt-1 truncate">{{ selectedVersion.file_name }}</div>
                 </div>
-                <div class="rounded-md bg-page p-3 border border-subtle">
+                <div>
                   <div class="text-muted text-[11px] font-medium">{{ t('Size') }}</div>
                   <div class="text-primary font-medium mt-1 tabular-nums">
                     {{ formatBytes(selectedVersion.size_bytes) }}
                     <span class="text-muted text-[11px]">({{ selectedVersion.size_bytes.toLocaleString() }} B)</span>
                   </div>
                 </div>
-                <div class="rounded-md bg-page p-3 border border-subtle">
+                <div>
                   <div class="text-muted text-[11px] font-medium">{{ t('Published') }}</div>
                   <div class="text-primary font-medium mt-1">{{ formatDate(selectedVersion.created_at) }}</div>
                 </div>
               </div>
 
               <!-- SHA-256 Checksum -->
-              <div class="rounded-md bg-page p-3.5 border border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="border-t border-subtle pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="text-[11px] font-medium text-muted">SHA-256</div>
                   <div class="text-xs font-mono text-accent break-all mt-0.5 select-text">
@@ -320,7 +320,7 @@ function formatDate(iso: string): string {
               </div>
 
               <!-- Changelog -->
-              <div v-if="selectedVersion.changelog" class="rounded-md bg-page p-3.5 border border-subtle">
+              <div v-if="selectedVersion.changelog" class="border-t border-subtle pt-4">
                 <div class="text-[11px] font-medium text-muted mb-1">{{ t('Changelog') }}</div>
                 <p class="text-xs text-secondary whitespace-pre-line m-0">{{ selectedVersion.changelog }}</p>
               </div>

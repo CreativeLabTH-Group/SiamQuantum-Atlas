@@ -190,8 +190,10 @@ const copy = computed(() =>
         </div>
       </Card>
 
-      <p class="px-2 text-center text-xs text-muted m-0">
-        Boundaries: Natural Earth · GeoThai / OCHA COD-AB (CC BY 3.0 IGO) · Cat model: Vuena (CC0)
+      <p class="px-2 flex flex-wrap justify-center gap-x-3 text-xs text-muted m-0">
+        <span>Boundaries: Natural Earth</span>
+        <span>GeoThai / OCHA COD-AB (CC BY 3.0 IGO)</span>
+        <span>Cat model: Vuena (CC0)</span>
       </p>
     </div>
   </PageShell>

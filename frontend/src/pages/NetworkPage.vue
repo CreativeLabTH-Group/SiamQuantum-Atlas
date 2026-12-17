@@ -112,7 +112,7 @@ function onNodeClick(node: any) {
   <div class="h-full w-full relative overflow-hidden bg-page">
     <!-- 1. isPending -->
     <div v-if="isPending" class="h-full w-full flex flex-col items-center justify-center gap-4 bg-page">
-      <div class="w-10 h-10 rounded-full bg-accent/20 animate-ping" />
+      <div class="w-8 h-8 rounded-full border-2 border-accent/30 border-t-accent animate-spin" />
       <div class="text-center space-y-1">
         <p class="text-xs font-medium text-secondary">{{ t('Initializing 2D Force-Directed Simulation...') }}</p>
         <p class="text-xs text-muted">{{ t('Computing 2,090+ triplet edges & clustering') }}</p>

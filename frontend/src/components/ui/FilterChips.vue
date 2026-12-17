@@ -18,7 +18,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
       v-for="option in options"
       :key="option.value"
       type="button"
-      class="rounded-full px-3 py-1.5 font-mono text-[10px] font-bold tracking-[0.08em] transition"
+      class="rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer"
       :class="modelValue === option.value
         ? 'bg-[#ff4c2b] text-white'
         : 'bg-white/[0.06] text-white/60 hover:bg-white/[0.1] hover:text-white'"

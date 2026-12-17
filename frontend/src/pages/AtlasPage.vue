@@ -178,7 +178,7 @@ function clearSelectedSource() {
 function sourceLocation(item: GeoItem) {
   if (item.is_approximate) {
     return item.channel_country
-      ? `${countryLabel(item.channel_country)} · ${t('Approximate centroid')}`
+      ? `${countryLabel(item.channel_country)}, ${t('Approximate centroid')}`
       : t('Approximate country centroid')
   }
   const places = [...new Set([item.city, item.region].filter(Boolean))]
@@ -465,8 +465,8 @@ watch(mode, () => {
                   <AppTooltip :content="t('Total sources in this cluster')" side="bottom">
                     <p class="shrink-0 cursor-help whitespace-nowrap text-xs text-muted m-0 tabular-nums">
                       {{ selectedCluster.items.length }} {{ selectedCluster.items.length === 1 ? t('source') : t('sources') }}
-                      <span v-if="selectedCluster.exact && selectedCluster.approximateCount">
-                        · {{ selectedCluster.approximateCount }} {{ t('approximate') }}
+                      <span v-if="selectedCluster.exact && selectedCluster.approximateCount" class="ml-2">
+                        {{ selectedCluster.approximateCount }} {{ t('approximate') }}
                       </span>
                     </p>
                   </AppTooltip>
@@ -518,7 +518,6 @@ watch(mode, () => {
                     </span>
                     <span class="mt-1.5 block truncate text-xs text-accent">{{ sourceDomain(item) }}</span>
                   </span>
-                  <span class="mt-0.5 flex-shrink-0 text-sm text-muted transition-colors group-hover:text-accent">→</span>
                 </button>
               </div>
             </div>
@@ -558,9 +557,8 @@ watch(mode, () => {
                   <span class="flex flex-shrink-0 items-center gap-2 text-xs text-muted tabular-nums">
                     <span class="whitespace-nowrap">
                       {{ cluster.items.length }} {{ cluster.items.length === 1 ? t('source') : t('sources') }}
-                      <span v-if="cluster.approximateCount"> · {{ cluster.approximateCount }} {{ t('approximate') }}</span>
+                      <span v-if="cluster.approximateCount" class="ml-2">{{ cluster.approximateCount }} {{ t('approximate') }}</span>
                     </span>
-                    <span class="text-accent">→</span>
                   </span>
                 </button>
               </div>

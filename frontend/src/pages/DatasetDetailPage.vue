@@ -9,7 +9,6 @@ import {
   FileCode2,
   FileSpreadsheet,
   Lock,
-  Sparkles,
   Upload,
   User as UserIcon,
 } from 'lucide-vue-next'
@@ -273,7 +272,6 @@ function formatDate(iso: string): string {
             <div class="space-y-3 min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
                 <Badge v-if="dataset.featured" variant="warning" dot>
-                  <Sparkles class="h-3 w-3" />
                   {{ t('Featured') }}
                 </Badge>
                 <Badge :variant="dataset.latest_version ? 'success' : 'neutral'" dot>
@@ -296,8 +294,8 @@ function formatDate(iso: string): string {
               </p>
             </div>
 
-            <!-- Owner & Stats Box -->
-            <div class="w-full lg:w-80 flex-shrink-0 rounded-md bg-page p-4 border border-subtle space-y-4">
+            <!-- Owner & Stats -->
+            <div class="w-full lg:w-72 flex-shrink-0 border-t border-subtle pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6 space-y-4">
               <div class="flex items-center gap-3">
                 <div class="h-10 w-10 rounded-full bg-surface-hover border border-subtle overflow-hidden flex items-center justify-center flex-shrink-0">
                   <img
@@ -369,7 +367,7 @@ function formatDate(iso: string): string {
 
           <!-- Right: Selected Version Inspector & Publish Form -->
           <div class="lg:col-span-2 space-y-6">
-            <Card v-if="selectedVersion" :title="`${t('Artifact')} · ${selectedVersion.version_tag}`">
+            <Card v-if="selectedVersion" :title="`${t('Artifact')} (${selectedVersion.version_tag})`">
               <template #header-right>
                 <a
                   :href="selectedDownloadUrl"
@@ -381,28 +379,28 @@ function formatDate(iso: string): string {
                 </a>
               </template>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div class="rounded-md bg-page p-3 border border-subtle">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-subtle pt-4 text-xs">
+                <div>
                   <div class="text-muted text-[11px] font-medium">{{ t('File Name') }}</div>
                   <div class="text-primary font-mono font-medium mt-1 truncate">{{ selectedVersion.file_name }}</div>
                 </div>
-                <div class="rounded-md bg-page p-3 border border-subtle">
+                <div>
                   <div class="text-muted text-[11px] font-medium">{{ t('Size / Rows') }}</div>
-                  <div class="text-primary font-medium mt-1 tabular-nums">
-                    {{ formatBytes(selectedVersion.size_bytes) }}
+                  <div class="text-primary font-medium mt-1 tabular-nums flex flex-wrap items-center gap-x-3">
+                    <span>{{ formatBytes(selectedVersion.size_bytes) }}</span>
                     <span v-if="selectedVersion.row_count !== null" class="text-accent">
-                      · {{ selectedVersion.row_count.toLocaleString() }} rows
+                      {{ selectedVersion.row_count.toLocaleString() }} rows
                     </span>
                   </div>
                 </div>
-                <div class="rounded-md bg-page p-3 border border-subtle">
+                <div>
                   <div class="text-muted text-[11px] font-medium">{{ t('Published') }}</div>
                   <div class="text-primary font-medium mt-1">{{ formatDate(selectedVersion.created_at) }}</div>
                 </div>
               </div>
 
               <!-- SHA-256 Checksum -->
-              <div class="rounded-md bg-page p-3.5 border border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="border-t border-subtle pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="text-[11px] font-medium text-muted">SHA-256</div>
                   <div class="text-xs font-mono text-accent break-all mt-0.5 select-text">
@@ -421,13 +419,13 @@ function formatDate(iso: string): string {
               </div>
 
               <!-- Changelog -->
-              <div v-if="selectedVersion.changelog" class="rounded-md bg-page p-3.5 border border-subtle">
+              <div v-if="selectedVersion.changelog" class="border-t border-subtle pt-4">
                 <div class="text-[11px] font-medium text-muted mb-1">{{ t('Changelog') }}</div>
                 <p class="text-xs text-secondary whitespace-pre-line m-0">{{ selectedVersion.changelog }}</p>
               </div>
 
               <!-- Schema Preview -->
-              <div v-if="selectedVersion.schema" class="rounded-md bg-page p-4 border border-subtle space-y-2.5">
+              <div v-if="selectedVersion.schema" class="border-t border-subtle pt-4 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 text-xs font-semibold text-primary">
                     <FileSpreadsheet v-if="selectedVersion.schema.format !== 'qasm'" class="h-4 w-4 text-accent" />
@@ -497,7 +495,7 @@ function formatDate(iso: string): string {
                       class="block w-full text-xs text-secondary file:mr-3 file:rounded-sm file:border file:border-subtle file:bg-surface-hover file:px-3.5 file:py-2 file:text-xs file:font-medium file:text-primary cursor-pointer"
                     />
                     <p class="mt-1 text-[11px] text-muted">
-                      {{ t('Max 50 MB · .csv, .tsv, .json, .jsonl, .qasm, .parquet, .txt, .xlsx') }}
+                      {{ t('Max 50 MB (.csv, .tsv, .json, .jsonl, .qasm, .parquet, .txt, .xlsx)') }}
                     </p>
                   </div>
                 </div>

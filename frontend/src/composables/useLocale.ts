@@ -85,8 +85,8 @@ const th: Record<string, string> = {
   'Quantum Future': 'ของประเทศไทย',
   'A national quantum intelligence platform that aggregates, extracts, and maps advances in quantum science and technology across Thailand. Every data point is traceable.':
     'แพลตฟอร์มสารสนเทศควอนตัมระดับชาติ ที่รวบรวม สกัดความรู้ และจัดทำแผนที่ความก้าวหน้าด้านวิทยาศาสตร์และเทคโนโลยีควอนตัมของประเทศไทย ทุกข้อมูลตรวจสอบย้อนกลับได้',
-  'Launch Cockpit →': 'เปิดแดชบอร์ด →',
-  'Explore Features ↓': 'สำรวจฟีเจอร์ ↓',
+  'Launch Cockpit': 'เปิดแดชบอร์ด',
+  'Explore Features': 'สำรวจฟีเจอร์',
   'Corpus Sources': 'แหล่งข้อมูล',
   '100% Ingest Verified': 'ตรวจสอบการนำเข้าครบ 100%',
   'SRO Triplets': 'ทริปเปิล SRO',
@@ -110,7 +110,6 @@ const th: Record<string, string> = {
     'แนวโน้ม คลื่นวาทกรรม และการกระจายตัวของข้อมูลตลอดทศวรรษ 2016–2026',
   'Search and filter every source with verifiable original links.':
     'สืบค้นและกรองทุกแหล่งข้อมูลพร้อมลิงก์ต้นทางที่ตรวจสอบย้อนกลับได้',
-  'Open →': 'เปิด →',
   'How it works': 'วิธีการทำงาน',
   'From Raw Media to Knowledge': 'จากสื่อดิบสู่ความรู้',
   Ingest: 'นำเข้า',
@@ -134,7 +133,7 @@ const th: Record<string, string> = {
   'Quantum information in Thailand is scattered across media, research, and lectures. SiamQuantum Atlas brings everything together so researchers, policymakers, and the public can access and understand it easily, with provenance grounding for every conclusion.':
     'ข้อมูลด้านควอนตัมในประเทศไทยกระจัดกระจายอยู่ตามสื่อ งานวิจัย และการบรรยาย SiamQuantum Atlas รวมทุกอย่างไว้ในที่เดียว เพื่อให้นักวิจัย นักนโยบาย และสาธารณชนเข้าถึงและเข้าใจได้ง่าย โดยทุกข้อสรุปต้องมีหลักฐานต้นทางรองรับ (Provenance Grounding)',
   'Data Sources': 'แหล่งข้อมูล',
-  'Built on Real Media': 'สร้างจากสื่อจริง',
+  'Verified Media Sources': 'แหล่งสื่อที่ตรวจสอบแล้ว',
   'Global news and event monitoring': 'ติดตามข่าวและเหตุการณ์ระดับโลก',
   'Video lectures and media channels': 'วิดีโอบรรยายและช่องสื่อ',
   'Official websites and research pages': 'เว็บไซต์ทางการและหน้างานวิจัย',
@@ -142,7 +141,7 @@ const th: Record<string, string> = {
   'Ready to Explore the Atlas?': 'พร้อมสำรวจ Atlas หรือยัง?',
   'Start exploring the Thai quantum discourse map or submit a new source to the pipeline.':
     'เริ่มสำรวจแผนที่วาทกรรมควอนตัมของไทย หรือร่วมส่งแหล่งข้อมูลใหม่เข้าสู่ไปป์ไลน์',
-  'Open Dashboard →': 'เปิดแดชบอร์ด →',
+  'Open Dashboard': 'เปิดแดชบอร์ด',
   'Submit Research': 'ส่งงานวิจัย',
   'Submit Quantum Research': 'ส่งงานวิจัยควอนตัม',
   'Community Research Ingest — Contribute articles, lab papers, university announcements, or lecture videos to expand the Thai quantum knowledge graph.':
@@ -564,7 +563,7 @@ const th: Record<string, string> = {
   'Exact location': 'พิกัดจริง',
   'Approximate centroid': 'จุดศูนย์กลางโดยประมาณ',
   'Marker size = sources': 'ขนาดจุด = จำนวนแหล่งข้อมูล',
-  'Drag to rotate · Scroll to zoom': 'ลากเพื่อหมุน · เลื่อนเพื่อซูม',
+  'Drag to rotate, scroll to zoom': 'ลากเพื่อหมุน เลื่อนเพื่อซูม',
   'Focus Thailand': 'โฟกัสประเทศไทย',
   'Reset view': 'รีเซ็ตมุมมอง',
   'Loading geospatial sources...': 'กำลังโหลดแหล่งข้อมูลภูมิสารสนเทศ...',

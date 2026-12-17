@@ -210,19 +210,20 @@ function formatDate(iso: string): string {
               :title="t('No pending team invitations.')"
             />
 
-            <div v-else class="space-y-3">
+            <div v-else class="divide-y divide-subtle">
               <div
                 v-for="invite in pendingInvites"
                 :key="invite.id"
-                class="flex flex-col gap-3 rounded-md border border-subtle bg-page p-4 sm:flex-row sm:items-center sm:justify-between"
+                class="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div class="space-y-1">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="text-sm font-semibold text-primary">{{ invite.name }}</span>
                     <Badge variant="warning" dot>{{ t('Invited') }}</Badge>
                   </div>
-                  <div class="text-xs text-muted">
-                    <span class="font-mono">/{{ invite.slug }}</span> · {{ t('Invited') }} {{ formatDate(invite.created_at) }}
+                  <div class="flex flex-wrap gap-x-3 text-xs text-muted">
+                    <span class="font-mono">/{{ invite.slug }}</span>
+                    <span>{{ t('Invited') }} {{ formatDate(invite.created_at) }}</span>
                   </div>
                 </div>
 
@@ -260,11 +261,11 @@ function formatDate(iso: string): string {
               :description="t('You are not a member of any team yet. Create one above to get started.')"
             />
 
-            <div v-else class="space-y-4">
+            <div v-else class="divide-y divide-subtle">
               <div
                 v-for="team in acceptedTeams"
                 :key="team.id"
-                class="space-y-3 rounded-md border border-subtle bg-page p-4"
+                class="space-y-3 py-4 first:pt-0 last:pb-0"
               >
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div class="space-y-1">
@@ -275,8 +276,10 @@ function formatDate(iso: string): string {
                         {{ team.role }}
                       </Badge>
                     </div>
-                    <div class="text-xs text-muted">
-                      <span class="font-mono">/{{ team.slug }}</span> · ID <span class="font-mono">#{{ team.id }}</span> · {{ t('Created') }} {{ formatDate(team.created_at) }}
+                    <div class="flex flex-wrap gap-x-3 text-xs text-muted">
+                      <span class="font-mono">/{{ team.slug }}</span>
+                      <span>ID <span class="font-mono">#{{ team.id }}</span></span>
+                      <span>{{ t('Created') }} {{ formatDate(team.created_at) }}</span>
                     </div>
                   </div>
                 </div>

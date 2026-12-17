@@ -320,11 +320,11 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
     />
 
     <!-- Threads List -->
-    <div v-else class="space-y-4">
+    <div v-else class="divide-y divide-subtle">
       <div
         v-for="thread in threads"
         :key="thread.id"
-        class="rounded-md border border-subtle bg-page p-4 space-y-3"
+        class="py-4 first:pt-0 last:pb-0 space-y-3"
       >
         <!-- Inline Edit Form -->
         <form
@@ -380,7 +380,6 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
               </div>
               <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span class="font-medium text-accent">{{ thread.author_name }}</span>
-                <span>·</span>
                 <span>{{ formatTimestamp(thread.created_at) }}</span>
               </div>
             </div>
@@ -418,17 +417,16 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
         <!-- Replies -->
         <div
           v-if="(repliesByThread.get(thread.id)?.length ?? 0) > 0"
-          class="space-y-2 border-l-2 border-accent/30 pl-3.5 pt-1"
+          class="divide-y divide-subtle border-l-2 border-accent/30 pl-3.5 pt-1"
         >
           <div
             v-for="reply in repliesByThread.get(thread.id)"
             :key="reply.id"
-            class="rounded-md border border-subtle bg-surface p-3 space-y-1.5"
+            class="py-2.5 first:pt-0 last:pb-0 space-y-1.5"
           >
             <div class="flex items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span class="font-medium text-accent">{{ reply.author_name }}</span>
-                <span>·</span>
                 <span>{{ formatTimestamp(reply.created_at) }}</span>
                 <Badge v-if="reply.edited_at" variant="neutral" size="sm">(edited)</Badge>
               </div>

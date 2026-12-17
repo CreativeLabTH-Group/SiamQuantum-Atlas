@@ -321,12 +321,12 @@ async function handleCreateSubmit() {
 
       <!-- Top Researchers Strip -->
       <Card v-if="researchers && researchers.length > 0" :title="t('Global Researcher Rankings')" :subtitle="t('Aggregated across benchmark placements and published datasets')">
-        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid gap-x-6 divide-y divide-subtle sm:grid-cols-2 lg:grid-cols-4 lg:divide-y-0">
           <RouterLink
             v-for="r in researchers.slice(0, 8)"
             :key="r.user.id"
             :to="`/researchers/${encodeURIComponent(r.user.id)}`"
-            class="flex items-center justify-between rounded-sm border border-subtle bg-page px-3 py-2.5 no-underline transition-colors hover:bg-surface-hover"
+            class="flex items-center justify-between border-b border-subtle px-1 py-2.5 no-underline transition-colors hover:bg-surface-hover"
           >
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="text-xs font-semibold text-accent tabular-nums">#{{ r.rank }}</span>

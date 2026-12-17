@@ -218,7 +218,7 @@ onUnmounted(() => {
 
           <template v-else-if="hasAnyResults">
             <div v-if="results.datasets.length" class="mb-2">
-              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+              <div class="px-3 py-1 text-xs font-medium text-muted">
                 {{ t('Datasets') }}
               </div>
               <button
@@ -234,7 +234,7 @@ onUnmounted(() => {
             </div>
 
             <div v-if="results.models.length" class="mb-2">
-              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+              <div class="px-3 py-1 text-xs font-medium text-muted">
                 {{ t('Models') }}
               </div>
               <button
@@ -250,7 +250,7 @@ onUnmounted(() => {
             </div>
 
             <div v-if="results.benchmarks.length" class="mb-2">
-              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+              <div class="px-3 py-1 text-xs font-medium text-muted">
                 {{ t('Benchmarks') }}
               </div>
               <button
@@ -266,7 +266,7 @@ onUnmounted(() => {
             </div>
 
             <div v-if="results.notebooks.length" class="mb-2">
-              <div class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+              <div class="px-3 py-1 text-xs font-medium text-muted">
                 {{ t('Notebooks') }}
               </div>
               <button

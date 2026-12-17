@@ -7,7 +7,6 @@ import {
   Lock,
   Plus,
   Search,
-  Sparkles,
   User as UserIcon,
   X,
 } from 'lucide-vue-next'
@@ -306,7 +305,6 @@ function formatCompact(num: number): string {
           <div class="space-y-3">
             <div class="flex flex-wrap items-center gap-1.5">
               <Badge v-if="ds.featured" variant="warning" dot>
-                <Sparkles class="h-3 w-3" />
                 {{ t('Featured') }}
               </Badge>
               <Badge :variant="ds.latest_version ? 'success' : 'neutral'" dot>

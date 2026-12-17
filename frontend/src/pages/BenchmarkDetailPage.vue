@@ -133,7 +133,7 @@ const entries = computed(() => leaderboardData.value?.items ?? [])
             </div>
           </div>
 
-          <div v-if="benchmark.rules_text" class="mt-2 rounded-md border border-subtle bg-page p-3 text-xs text-secondary">
+          <div v-if="benchmark.rules_text" class="border-t border-subtle pt-3 text-xs text-secondary">
             <div class="mb-1 flex items-center gap-1.5 font-semibold text-accent">
               <ShieldCheck class="h-4 w-4" />
               {{ t('Competition Rules') }}

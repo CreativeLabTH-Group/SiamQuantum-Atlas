@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { BookOpen, Layers, User, ArrowRight } from 'lucide-vue-next'
+import { BookOpen, Layers, User } from 'lucide-vue-next'
 import { useCoursesQuery, type CourseItem } from '@/api/queries'
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
@@ -86,10 +86,9 @@ function levelVariant(level: string): 'success' | 'warning' | 'danger' | 'primar
               <User class="h-3.5 w-3.5 text-accent flex-none" />
               <span class="truncate">{{ course.owner_name || 'Instructor' }}</span>
             </span>
-            <span class="inline-flex items-center gap-1 font-medium text-accent group-hover:translate-x-0.5 transition-transform">
+            <span class="inline-flex items-center gap-1 font-medium text-accent">
               <BookOpen class="h-3.5 w-3.5" />
               Start
-              <ArrowRight class="h-3 w-3" />
             </span>
           </div>
         </RouterLink>

@@ -68,16 +68,19 @@ const { data, isPending, isError, error } = useResearcherProfileQuery(researcher
             v-if="data.datasets.length === 0"
             title="No public datasets yet."
           />
-          <div v-else class="space-y-2.5">
+          <div v-else class="divide-y divide-subtle">
             <RouterLink
               v-for="ds in data.datasets"
               :key="ds.id"
               :to="{ path: `/datasets/${encodeURIComponent(ds.slug)}`, query: { owner: data.researcher.id } }"
-              class="flex items-center justify-between rounded-md border border-subtle bg-page p-3 no-underline transition-colors hover:bg-surface-hover"
+              class="flex items-center justify-between py-2.5 first:pt-0 last:pb-0 no-underline transition-colors hover:bg-surface-hover"
             >
               <div class="min-w-0 pr-3">
                 <div class="text-xs font-semibold text-primary truncate">{{ ds.title }}</div>
-                <div class="mt-0.5 text-xs text-muted">{{ ds.domain }} · {{ ds.license }}</div>
+                <div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted">
+                  <span>{{ ds.domain }}</span>
+                  <span>{{ ds.license }}</span>
+                </div>
               </div>
               <Badge variant="primary">{{ ds.latest_version || 'no versions' }}</Badge>
             </RouterLink>
@@ -89,16 +92,19 @@ const { data, isPending, isError, error } = useResearcherProfileQuery(researcher
             v-if="data.leaderboard_placements.length === 0"
             title="No benchmark placements yet."
           />
-          <div v-else class="space-y-2.5">
+          <div v-else class="divide-y divide-subtle">
             <RouterLink
               v-for="p in data.leaderboard_placements"
               :key="p.benchmark_id"
               :to="`/benchmarks/${encodeURIComponent(p.benchmark_slug)}`"
-              class="flex items-center justify-between rounded-md border border-subtle bg-page p-3 no-underline transition-colors hover:bg-surface-hover"
+              class="flex items-center justify-between py-2.5 first:pt-0 last:pb-0 no-underline transition-colors hover:bg-surface-hover"
             >
               <div class="min-w-0 pr-3">
                 <div class="text-xs font-semibold text-primary truncate">{{ p.benchmark_title }}</div>
-                <div class="mt-0.5 text-xs text-muted">{{ p.metric_name }} · score {{ p.score }}</div>
+                <div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted">
+                  <span>{{ p.metric_name }}</span>
+                  <span>score {{ p.score }}</span>
+                </div>
               </div>
               <Badge variant="success">#{{ p.placement }}</Badge>
             </RouterLink>
@@ -109,17 +115,19 @@ const { data, isPending, isError, error } = useResearcherProfileQuery(researcher
       <Card v-if="data.medals.length > 0" :title="t('Medals')">
         <div class="flex flex-wrap gap-2">
           <Badge v-for="m in data.medals" :key="m.id" variant="primary">
-            <Award class="h-3 w-3" /> {{ m.tier.toUpperCase() }} · {{ m.title }}
+            <Award class="h-3 w-3" />
+            <span>{{ m.tier.toUpperCase() }}</span>
+            <span>{{ m.title }}</span>
           </Badge>
         </div>
       </Card>
 
       <Card v-if="data.corpus_submissions.length > 0" :title="t('Approved Corpus Contributions')">
-        <div class="space-y-2">
+        <div class="divide-y divide-subtle">
           <div
             v-for="sub in data.corpus_submissions"
             :key="sub.id"
-            class="flex items-center justify-between rounded-md border border-subtle bg-page px-3 py-2.5 text-xs"
+            class="flex items-center justify-between py-2.5 first:pt-0 last:pb-0 text-xs"
           >
             <span class="font-medium text-primary">{{ sub.title }}</span>
             <Badge variant="neutral">{{ sub.category }}</Badge>

@@ -313,7 +313,7 @@ async function handleLogout() {
 
               <div v-if="googleClientId" class="mt-6">
                 <div ref="googleButton" class="flex w-full justify-center overflow-hidden rounded-md" />
-                <div class="mt-5 flex items-center gap-3 text-[11px] font-medium uppercase tracking-wider text-muted">
+                <div class="mt-5 flex items-center gap-3 text-xs font-medium text-muted">
                   <span class="h-px flex-1 bg-subtle" />
                   {{ t('or continue with email') }}
                   <span class="h-px flex-1 bg-subtle" />
@@ -465,7 +465,10 @@ async function handleLogout() {
                 </div>
               </form>
 
-              <p class="mt-6 text-center text-[11px] text-muted">© 2026 SiamQuantum · {{ t('All rights reserved') }}</p>
+              <p class="mt-6 flex items-center justify-center gap-2 text-[11px] text-muted">
+                <span>© 2026 SiamQuantum</span>
+                <span>{{ t('All rights reserved') }}</span>
+              </p>
             </div>
           </div>
         </div>

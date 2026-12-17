@@ -108,7 +108,7 @@ function formatLimit(c: Benchmark): string {
   const parts: string[] = []
   if (c.submission_limit_per_user) parts.push(`${c.submission_limit_per_user}/user`)
   if (c.submission_limit_per_team) parts.push(`${c.submission_limit_per_team}/team`)
-  return parts.length > 0 ? parts.join(' · ') : 'Unlimited'
+  return parts.length > 0 ? parts.join(', ') : 'Unlimited'
 }
 
 // Admin Create Competition Modal

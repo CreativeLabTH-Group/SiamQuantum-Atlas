@@ -124,7 +124,6 @@ function renderMarkers(L: any) {
       html: `
         <div class="relative group cursor-pointer" style="--marker-rgb:${color}">
           <div style="width:20px;height:20px;border-radius:9999px;background:rgb(${color});box-shadow:0 0 18px rgba(${color},0.95);border:2px solid rgba(8,15,27,0.9);transition:transform 160ms ease" class="group-hover:scale-125"></div>
-          <div style="position:absolute;top:-4px;left:-4px;width:26px;height:26px;border-radius:9999px;background:rgba(${color},0.18)" class="animate-ping"></div>
           ${badge}
         </div>
       `,
@@ -164,7 +163,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="relative w-full h-full rounded-3xl overflow-hidden bg-slate-950 shadow-2xl">
+  <div class="relative w-full h-full rounded-md border border-subtle overflow-hidden bg-slate-950">
     <div
       ref="mapContainer"
       class="w-full h-full z-0"

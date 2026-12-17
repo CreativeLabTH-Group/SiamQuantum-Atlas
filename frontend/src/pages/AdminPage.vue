@@ -128,12 +128,12 @@ async function triggerFetch() {
     const data = json.data ?? {}
     const inserted = data.inserted ?? 0
     const errors: string[] = Array.isArray(data.errors) ? data.errors : []
-    const summary = `${t('Fetched')} ${inserted} ${t('new sources')} · ${t('found')} ${data.fetched ?? 0} · YouTube ${data.youtube ?? 0} · GDELT ${data.gdelt ?? 0} · Web ${data.web ?? 0} · ${t('duplicates')} ${data.skipped ?? 0} · ${t('AI filtered')} ${data.filtered ?? 0}`
+    const summary = `${t('Fetched')} ${inserted} ${t('new sources')}, ${t('found')} ${data.fetched ?? 0}, YouTube ${data.youtube ?? 0}, GDELT ${data.gdelt ?? 0}, Web ${data.web ?? 0}, ${t('duplicates')} ${data.skipped ?? 0}, ${t('AI filtered')} ${data.filtered ?? 0}`
     if (!inserted && errors.length) {
-      fetchError.value = `${summary} · ${errors.join(' · ')}`
+      fetchError.value = `${summary} — ${errors.join('; ')}`
     } else {
-      const errorHint = errors.join(' · ')
-      fetchMessage.value = errorHint ? `${summary} · ${errorHint}` : summary
+      const errorHint = errors.join('; ')
+      fetchMessage.value = errorHint ? `${summary} — ${errorHint}` : summary
     }
   } catch (err: any) {
     fetchError.value = err?.message || t('Failed to fetch new data')
@@ -158,7 +158,7 @@ async function importCorpus() {
       throw new Error(json?.error?.message || t('Import failed'))
     }
     const counts = json.data?.tables ?? {}
-    importMessage.value = `${t('Imported')} ${json.data?.imported ?? 0} ${t('records')} · sources ${counts.sources ?? 0} · triplets ${counts.triplets ?? 0}`
+    importMessage.value = `${t('Imported')} ${json.data?.imported ?? 0} ${t('records')}, sources ${counts.sources ?? 0}, triplets ${counts.triplets ?? 0}`
   } catch (err: any) {
     importError.value = err?.message || t('Import failed')
   } finally {
@@ -333,9 +333,10 @@ async function importCorpus() {
               <div class="flex flex-col gap-5 lg:flex-row lg:items-stretch lg:justify-between">
                 <div class="min-w-0 flex-1 space-y-4">
                   <div class="min-w-0">
-                    <p class="m-0 text-xs text-muted tabular-nums">
-                      #{{ item.id }} · {{ formatDate(item.created_at) }}
-                      <span v-if="item.submitted_by"> · {{ item.submitted_by }}</span>
+                    <p class="m-0 flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
+                      <span>#{{ item.id }}</span>
+                      <span>{{ formatDate(item.created_at) }}</span>
+                      <span v-if="item.submitted_by">{{ item.submitted_by }}</span>
                     </p>
                     <h2 class="m-0 mt-1.5 break-words text-lg font-semibold leading-snug text-primary sm:text-xl">
                       {{ item.title || item.source_url || '—' }}
@@ -493,8 +494,11 @@ async function importCorpus() {
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-primary truncate">{{ ds.title }}</div>
-                <div class="text-xs text-secondary mt-0.5">
-                  /{{ ds.slug }} · {{ ds.owner_name }} · {{ ds.visibility }} · {{ ds.moderation_status }}
+                <div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-secondary">
+                  <span>/{{ ds.slug }}</span>
+                  <span>{{ ds.owner_name }}</span>
+                  <span>{{ ds.visibility }}</span>
+                  <span>{{ ds.moderation_status }}</span>
                 </div>
               </div>
               <div class="flex flex-wrap gap-2">
@@ -531,8 +535,11 @@ async function importCorpus() {
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-primary truncate">{{ bm.title }}</div>
-                <div class="text-xs text-secondary mt-0.5">
-                  /{{ bm.slug }} · {{ bm.metric_name }} · status: {{ bm.status }} · {{ bm.submission_count }} subs
+                <div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-secondary">
+                  <span>/{{ bm.slug }}</span>
+                  <span>{{ bm.metric_name }}</span>
+                  <span>status: {{ bm.status }}</span>
+                  <span>{{ bm.submission_count }} subs</span>
                 </div>
               </div>
               <div class="flex flex-wrap gap-2">
@@ -562,8 +569,10 @@ async function importCorpus() {
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-primary truncate">{{ sub.title }} ({{ sub.benchmark_title }})</div>
-                <div class="text-xs text-secondary mt-0.5">
-                  {{ sub.user_name }} · score: {{ sub.score }} · status: {{ sub.status }}
+                <div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-secondary">
+                  <span>{{ sub.user_name }}</span>
+                  <span>score: {{ sub.score }}</span>
+                  <span>status: {{ sub.status }}</span>
                 </div>
               </div>
               <div class="flex flex-wrap gap-2">

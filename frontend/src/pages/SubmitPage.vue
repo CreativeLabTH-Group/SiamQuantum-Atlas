@@ -86,7 +86,7 @@ function submitResearch() {
       <EmptyState
         v-if="!authUser"
         :title="t('Sign in to submit research.')"
-        :description="t('Sign in to unlock submission features and analyst privileges.')"
+        :description="t('Sign in to access submission features and analyst privileges.')"
       >
         <template #action>
           <AuthMenu variant="cta" />
@@ -186,7 +186,7 @@ function submitResearch() {
               :disabled="isSubmitting"
               class="w-full"
             >
-              <span v-if="isSubmitting" class="w-3 h-3 rounded-full bg-white/60 animate-ping" />
+              <span v-if="isSubmitting" class="w-3.5 h-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
               <span>{{ isSubmitting ? t('Evaluating & Ingesting...') : t('Submit to Atlas Pipeline') }}</span>
             </Button>
           </form>

@@ -112,16 +112,12 @@ function markAsRead(id: number) {
 
           <EmptyState v-else-if="notifications.length === 0" title="No Notifications Yet" />
 
-          <div v-else class="space-y-3">
+          <div v-else class="divide-y divide-subtle">
             <div
               v-for="item in notifications"
               :key="item.id"
-              class="flex flex-col gap-3 rounded-md border p-4 transition-colors sm:flex-row sm:items-start sm:justify-between"
-              :class="
-                item.is_read === 0
-                  ? 'border-accent/50 bg-page'
-                  : 'border-subtle bg-page opacity-75'
-              "
+              class="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 transition-opacity sm:flex-row sm:items-start sm:justify-between"
+              :class="item.is_read === 0 ? '' : 'opacity-75'"
             >
               <div class="space-y-1.5">
                 <div class="flex flex-wrap items-center gap-2">
@@ -149,7 +145,7 @@ function markAsRead(id: number) {
                   :to="item.link"
                   class="inline-block text-xs font-medium text-accent hover:underline no-underline"
                 >
-                  Open details →
+                  Open details
                 </RouterLink>
               </div>
 

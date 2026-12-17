@@ -1043,11 +1043,11 @@ defineExpose({
     <div ref="hostRef" class="absolute inset-0" />
     <div
       v-if="tooltip.visible"
-      class="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-xl border border-sky-300/20 bg-black/85 px-3 py-2 text-left shadow-2xl backdrop-blur-md"
+      class="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-md border border-subtle bg-surface px-3 py-2 text-left shadow-popover"
       :style="{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }"
     >
-      <p class="text-xs font-bold text-white">{{ tooltip.label }}</p>
-      <p class="mt-0.5 font-mono text-[10px] text-sky-200/80">
+      <p class="text-xs font-bold text-primary">{{ tooltip.label }}</p>
+      <p class="mt-0.5 font-mono text-[10px] text-muted">
         {{ tooltip.count }} {{ t(tooltip.count === 1 ? 'source' : 'sources') }}
       </p>
     </div>

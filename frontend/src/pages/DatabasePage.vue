@@ -374,10 +374,10 @@ function formatCount(value?: number): string {
               :key="i"
               class="rounded-md border border-subtle bg-surface overflow-hidden"
             >
-              <div class="aspect-video animate-pulse bg-surface-hover" />
+              <div class="aspect-video bg-surface-hover" />
               <div class="p-4 space-y-2">
-                <div class="h-3 w-3/4 animate-pulse rounded bg-surface-hover" />
-                <div class="h-3 w-1/2 animate-pulse rounded bg-surface-hover" />
+                <div class="h-3 w-3/4 rounded bg-surface-hover" />
+                <div class="h-3 w-1/2 rounded bg-surface-hover" />
               </div>
             </div>
           </div>
@@ -431,16 +431,16 @@ function formatCount(value?: number): string {
                 <h3 class="m-0 line-clamp-2 text-sm font-semibold leading-snug text-primary transition-colors group-hover:text-accent">
                   {{ item.title || item.url }}
                 </h3>
-                <p class="m-0 truncate text-xs text-secondary">
-                  {{ item.channel_title || hostOf(item.url) }}
-                  <span v-if="item.view_count" class="inline-flex items-center gap-1 tabular-nums">
-                    · {{ formatCount(item.view_count) }}
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary">
+                  <span class="truncate">{{ item.channel_title || hostOf(item.url) }}</span>
+                  <span v-if="item.view_count" class="inline-flex items-center gap-1 text-muted tabular-nums">
+                    {{ formatCount(item.view_count) }}
                     <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="views">
                       <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
                       <circle cx="12" cy="12" r="2.5" />
                     </svg>
                   </span>
-                </p>
+                </div>
                 <div class="mt-auto flex items-center justify-between pt-3 border-t border-subtle">
                   <span class="font-mono text-xs text-muted">#{{ item.display_id ?? item.id }}</span>
                   <span class="inline-flex items-center gap-1 text-xs font-medium text-accent">
@@ -465,7 +465,7 @@ function formatCount(value?: number): string {
               :disabled="currentPage === 1"
               @click="currentPage--"
             >
-              ← {{ t('Previous') }}
+              {{ t('Previous') }}
             </Button>
             <span class="shrink-0 whitespace-nowrap text-xs text-primary tabular-nums">{{ t('Page') }} {{ currentPage }} / {{ totalPages }}</span>
             <Button
@@ -474,7 +474,7 @@ function formatCount(value?: number): string {
               :disabled="currentPage >= totalPages"
               @click="currentPage++"
             >
-              {{ t('Next') }} →
+              {{ t('Next') }}
             </Button>
           </div>
         </div>
