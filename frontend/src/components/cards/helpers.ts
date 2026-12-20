@@ -1,4 +1,5 @@
 import type { CoverFields } from './types'
+import { formatCompactNumber, formatDate } from '@/lib/format'
 
 export function getCoverSrc(item: CoverFields): string | null {
   return item.coverImage || item.cover_image_url || item.thumbnail || item.thumbnail_url || null
@@ -18,22 +19,20 @@ export function resolveOwnerId(
 
 export function formatUsDate(iso?: string | null): string {
   if (!iso) return ''
-  try {
-    return new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return formatDate(date, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
 }
 
 export function formatGbDate(iso?: string | null): string {
   if (!iso) return ''
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return date.toLocaleDateString('en-GB', {
+  return formatDate(date, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -41,7 +40,5 @@ export function formatGbDate(iso?: string | null): string {
 }
 
 export function formatCompact(num?: number | null): string {
-  return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(
-    num ?? 0
-  )
+  return formatCompactNumber(num ?? 0)
 }

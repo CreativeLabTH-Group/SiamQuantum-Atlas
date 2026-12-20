@@ -1,867 +1,116 @@
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { th } from '@/locales/th'
 
 export type Lang = 'th' | 'en'
+export type TranslateParams = Record<string, string | number | boolean | null | undefined>
 
 const STORAGE_KEY = 'sq_lang'
+const warnedMissingKeys = new Set<string>()
 
 function readLang(): Lang {
   if (typeof localStorage === 'undefined') return 'th'
-  return localStorage.getItem(STORAGE_KEY) === 'en' ? 'en' : 'th'
+  try {
+    return localStorage.getItem(STORAGE_KEY) === 'en' ? 'en' : 'th'
+  } catch {
+    return 'th'
+  }
 }
 
 export const lang = ref<Lang>(readLang())
+export const locale = computed(() => (lang.value === 'th' ? 'th-TH' : 'en-GB'))
 
-const th: Record<string, string> = {
-  Dashboard: 'แดชบอร์ด',
-  'Source Map': 'แผนที่',
-  'Topic Network': 'เครือข่าย',
-  'Source Library': 'คลังข้อมูล',
-  Profile: 'โปรไฟล์',
-  About: 'เกี่ยวกับ',
-  Home: 'หน้าแรก',
-  Atlas: 'แผนที่',
-  Trends: 'แนวโน้ม',
-  Sources: 'แหล่งข้อมูล',
-  Submit: 'ส่งข้อมูล',
-  APIs: 'API',
-  Show: 'แสดง',
-  Hide: 'ซ่อน',
-  'Cockpit Dashboard': 'แดชบอร์ดควบคุม',
-  'Geographic Atlas': 'แผนที่ภูมิศาสตร์',
-  '3D Knowledge Graph': 'กราฟความรู้ 3 มิติ',
-  'Trends & Analytics': 'แนวโน้มและวิเคราะห์',
-  'Corpus Database': 'ฐานข้อมูลคลังข้อมูล',
-  'About Platform': 'เกี่ยวกับแพลตฟอร์ม',
-  'Collapse Sidebar': 'ย่อแถบเมนู',
-  'Expand Sidebar': 'ขยายแถบเมนู',
-  'Switch language': 'เปลี่ยนภาษา',
-  Language: 'ภาษา',
-  'User Profile & Research Workspace': 'โปรไฟล์นักวิจัยและพื้นที่ทำงาน',
-  'Guest Researcher': 'ผู้เยี่ยมชม',
-  'Not signed in': 'ยังไม่ได้เข้าสู่ระบบ',
-  'Sign in to access your profile': 'เข้าสู่ระบบเพื่อจัดการโปรไฟล์',
-  'You are not signed in. Sign in from the dashboard to manage your profile.': 'คุณยังไม่ได้เข้าสู่ระบบ — เข้าสู่ระบบจาก Dashboard เพื่อจัดการโปรไฟล์',
-  'Go to Dashboard': 'ไปที่ Dashboard',
-
-  Administrator: 'ผู้ดูแลระบบ',
-
-  'Quantum Corpus Database': 'ฐานข้อมูลคลังข้อมูลควอนตัม',
-  'Raw Archive & NLP Records — Raw archive and NLP ingested records from academic journals, news, and official press releases':
-    'คลังข้อมูลดิบและบันทึก NLP — ข้อมูลดิบและบันทึกที่ผ่านการประมวลผล NLP จากวารสารวิชาการ ข่าว และข่าวประชาสัมพันธ์อย่างเป็นทางการ',
-  'More information about the corpus': 'ข้อมูลเพิ่มเติมเกี่ยวกับคลังข้อมูล',
-  Documents: 'รายการ',
-  Table: 'ตาราง',
-  Card: 'การ์ด',
-  'Download XLSX': 'ดาวน์โหลด XLSX',
-  'Search by keywords, title, author, URL...': 'ค้นหาด้วยคำสำคัญ ชื่อเรื่อง ผู้เขียน หรือ URL...',
-  'All Platforms': 'ทุกแพลตฟอร์ม',
-  'All Years': 'ทุกปี',
-  'Manual Seed': 'ข้อมูลนำเข้าเอง',
-  Web: 'เว็บไซต์',
-  Community: 'ชุมชน',
-  ID: 'รหัส',
-  'Title / Subject': 'ชื่อเรื่อง / หัวข้อ',
-  Platform: 'แพลตฟอร์ม',
-  Year: 'ปี',
-  Provenance: 'แหล่งที่มา',
-  'No Data Here': 'ไม่มีข้อมูล',
-  'No Matching Records': 'ไม่พบรายการที่ตรงกัน',
-  'No quantum sources found matching the current search parameters.':
-    'ไม่พบแหล่งข้อมูลควอนตัมที่ตรงกับเงื่อนไขการค้นหาปัจจุบัน',
-  'Clear filters': 'ล้างตัวกรอง',
-  'Try a different keyword or clear the filters to see all sources.':
-    'ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองเพื่อดูแหล่งข้อมูลทั้งหมด',
-  Source: 'ต้นทาง',
-  'Source thumbnail': 'ภาพปกแหล่งข้อมูล',
-  Showing: 'แสดง',
-  of: 'จาก',
-  records: 'รายการ',
-  Previous: 'ก่อนหน้า',
-  Page: 'หน้า',
-  Next: 'ถัดไป',
-  views: 'วิว',
-  'National Quantum Discourse Cartography': 'การทำแผนที่วาทกรรมควอนตัมระดับชาติ',
-  "Map Thailand's": 'สำรวจอนาคตควอนตัม',
-  'Quantum Future': 'ของประเทศไทย',
-  'A national quantum intelligence platform that aggregates, extracts, and maps advances in quantum science and technology across Thailand. Every data point is traceable.':
-    'แพลตฟอร์มสารสนเทศควอนตัมระดับชาติ ที่รวบรวม สกัดความรู้ และจัดทำแผนที่ความก้าวหน้าด้านวิทยาศาสตร์และเทคโนโลยีควอนตัมของประเทศไทย ทุกข้อมูลตรวจสอบย้อนกลับได้',
-  'Launch Cockpit': 'เปิดแดชบอร์ด',
-  'Explore Features': 'สำรวจฟีเจอร์',
-  'Corpus Sources': 'แหล่งข้อมูล',
-  '100% Ingest Verified': 'ตรวจสอบการนำเข้าครบ 100%',
-  'SRO Triplets': 'ทริปเปิล SRO',
-  'Knowledge Relations': 'ความสัมพันธ์เชิงความรู้',
-  'Research Sites': 'สถานีวิจัย',
-  'Geo-located across Thailand': 'ระบุพิกัดทั่วประเทศไทย',
-  'Time Span': 'ช่วงเวลา',
-  'A decade of quantum progress': 'หนึ่งทศวรรษแห่งความก้าวหน้าควอนตัม',
-  Features: 'ฟีเจอร์',
-  'Four Lenses, One Atlas': 'สี่มุมมอง หนึ่ง Atlas',
-  'Four perspectives for understanding the Thai quantum discourse': 'สี่มุมมองที่ช่วยให้เข้าใจวาทกรรมควอนตัมของไทย',
-  'Research Map': 'แผนที่วิจัย',
-  'Discourse Map': 'แผนที่วาทกรรม',
-  'Temporal Analysis': 'การวิเคราะห์ตามเวลา',
-  'Source Repository': 'คลังแหล่งข้อมูล',
-  'Research stations and 36 quantum institutions across Thailand on a dark satellite map.':
-    'พิกัดสถานีวิจัยและสถาบันควอนตัม 36 แห่งทั่วประเทศ บนแผนที่ดาวเทียมโหมดมืด',
-  'A 3D Subject-Relation-Object graph with over 2,090 triplets.':
-    'กราฟความสัมพันธ์ Subject-Relation-Object กว่า 2,090 ทริปเปิลแบบ 3 มิติ',
-  'Trends, discourse waves, and data distribution throughout the 2016–2026 decade.':
-    'แนวโน้ม คลื่นวาทกรรม และการกระจายตัวของข้อมูลตลอดทศวรรษ 2016–2026',
-  'Search and filter every source with verifiable original links.':
-    'สืบค้นและกรองทุกแหล่งข้อมูลพร้อมลิงก์ต้นทางที่ตรวจสอบย้อนกลับได้',
-  'How it works': 'วิธีการทำงาน',
-  'From Raw Media to Knowledge': 'จากสื่อดิบสู่ความรู้',
-  Ingest: 'นำเข้า',
-  Collect: 'รวบรวม',
-  Extract: 'สกัด',
-  'Extract Knowledge': 'สกัดความรู้',
-  Map: 'จัดทำแผนที่',
-  Geolocate: 'ระบุพิกัด',
-  'Pull news, videos, and reports from GDELT, YouTube, and sources submitted by the academic community.':
-    'ดึงข่าว วิดีโอ และรายงานจาก GDELT, YouTube และแหล่งข้อมูลที่ส่งเข้ามาโดยชุมชนวิชาการ',
-  'Language models extract Subject-Relation-Object relationships with evidence from the source text.':
-    'โมเดลภาษาสกัดความสัมพันธ์ Subject-Relation-Object พร้อมหลักฐานอ้างอิงจากข้อความต้นฉบับ',
-  'Cluster with DenStream and geolocate to reveal the landscape of Thai quantum discourse.':
-    'จัดกลุ่มด้วย DenStream และระบุพิกัดภูมิสารสนเทศ เพื่อให้เห็นภาพรวมของวาทกรรมควอนตัมไทย',
-  Mission: 'พันธกิจ',
-  'Core mission principles': 'หลักพันธกิจ',
-  'Civic-Scientific Democratization': 'วิทยาศาสตร์เพื่อประชาชน',
-  'Zero-Hallucination Integrity': 'ความถูกต้องไร้ข้อมูลเท็จ',
-  'Open-Access Graph': 'กราฟเปิดเข้าถึงได้',
-  'Making Quantum Knowledge Open': 'เปิดความรู้ควอนตัมให้ทุกคน',
-  'Quantum information in Thailand is scattered across media, research, and lectures. SiamQuantum Atlas brings everything together so researchers, policymakers, and the public can access and understand it easily, with provenance grounding for every conclusion.':
-    'ข้อมูลด้านควอนตัมในประเทศไทยกระจัดกระจายอยู่ตามสื่อ งานวิจัย และการบรรยาย SiamQuantum Atlas รวมทุกอย่างไว้ในที่เดียว เพื่อให้นักวิจัย นักนโยบาย และสาธารณชนเข้าถึงและเข้าใจได้ง่าย โดยทุกข้อสรุปต้องมีหลักฐานต้นทางรองรับ (Provenance Grounding)',
-  'Data Sources': 'แหล่งข้อมูล',
-  'Verified Media Sources': 'แหล่งสื่อที่ตรวจสอบแล้ว',
-  'Global news and event monitoring': 'ติดตามข่าวและเหตุการณ์ระดับโลก',
-  'Video lectures and media channels': 'วิดีโอบรรยายและช่องสื่อ',
-  'Official websites and research pages': 'เว็บไซต์ทางการและหน้างานวิจัย',
-  'Community-submitted sources': 'แหล่งข้อมูลที่ชุมชนส่งเข้ามา',
-  'Ready to Explore the Atlas?': 'พร้อมสำรวจ Atlas หรือยัง?',
-  'Start exploring the Thai quantum discourse map or submit a new source to the pipeline.':
-    'เริ่มสำรวจแผนที่วาทกรรมควอนตัมของไทย หรือร่วมส่งแหล่งข้อมูลใหม่เข้าสู่ไปป์ไลน์',
-  'Open Dashboard': 'เปิดแดชบอร์ด',
-  'Submit Research': 'ส่งงานวิจัย',
-  'Submit Quantum Research': 'ส่งงานวิจัยควอนตัม',
-  'Community Research Ingest — Contribute articles, lab papers, university announcements, or lecture videos to expand the Thai quantum knowledge graph.':
-    'การนำเข้าข้อมูลงานวิจัยโดยชุมชน — ร่วมส่งบทความ รายงานจากห้องแล็บ ประกาศจากมหาวิทยาลัย หรือวิดีโอบรรยาย เพื่อขยายกราฟความรู้ควอนตัมของไทย',
-  'More information about submitting research': 'ข้อมูลเพิ่มเติมเกี่ยวกับการส่งข้อมูลวิจัย',
-  'Source URL': 'URL แหล่งข้อมูล',
-  Province: 'จังหวัด',
-  'Province (Optional)': 'จังหวัด (ไม่บังคับ)',
-  'Select a province': 'เลือกจังหวัด',
-  'Not specified (country-level)': 'ไม่ระบุ (ระดับประเทศ)',
-  'Must be directly related to Thai quantum science, policy, or engineering.':
-    'ต้องเกี่ยวข้องโดยตรงกับวิทยาศาสตร์ นโยบาย หรือวิศวกรรมควอนตัมของไทย',
-  'Contributor Handle (Optional)': 'ชื่อผู้ส่ง (ไม่บังคับ)',
-  '@researcher_name or institution': '@ชื่อนักวิจัย หรือสถาบัน',
-  'https://chula.ac.th/news/... or https://youtube.com/watch?v=...': 'https://chula.ac.th/news/... หรือ https://youtube.com/watch?v=...',
-  'Evaluating & Ingesting...': 'กำลังประเมินและนำเข้า...',
-  'Submit to Atlas Pipeline': 'ส่งเข้าสู่ไปป์ไลน์ Atlas',
-  'Model: Claude 3.5 Sonnet': 'โมเดล: Claude 3.5 Sonnet',
-  'Provenance Integrity: Enabled': 'ความสมบูรณ์ของแหล่งที่มา: เปิดใช้งาน',
-  'Research source successfully submitted! The AI pipeline will extract SRO triplets shortly.':
-    'ส่งแหล่งข้อมูลสำเร็จ! ไปป์ไลน์ AI จะสกัดทริปเปิล SRO ในไม่ช้า',
-  'Failed to submit source to pipeline. Please verify URL formatting.':
-    'ไม่สามารถส่งแหล่งข้อมูลเข้าสู่ไปป์ไลน์ได้ โปรดตรวจสอบรูปแบบ URL',
-  'Initializing 2D Force-Directed Simulation...': 'กำลังเริ่มต้นการจำลองแรง 2 มิติ...',
-  'Show all nodes': 'แสดงโหนดทั้งหมด',
-  'Core network only': 'แสดงเฉพาะเครือข่ายหลัก',
-  'Computing 2,090+ triplet edges & clustering': 'กำลังคำนวณเส้นเชื่อมกว่า 2,090 ทริปเปิล และจัดกลุ่ม',
-  'Network Graph Engine Error': 'ข้อผิดพลาดของระบบกราฟเครือข่าย',
-  'Failed to initialize force layout.': 'ไม่สามารถเริ่มต้น force layout ได้',
-  'Retry Graph Engine': 'ลองใหม่',
-  'Concept Entity': 'เอนทิตีแนวคิด',
-  'Entity ID:': 'รหัสเอนทิตี:',
-  Centrality: 'ค่าศูนย์กลาง',
-  Confidence: 'ความมั่นใจ',
-  'Discourse Context': 'บริบทของวาทกรรม',
-  'Node represents a recognized Thai quantum stakeholder or research focal point actively linked across multiple academic and media mentions.':
-    'โหนดนี้แทนผู้มีส่วนได้ส่วนเสียด้านควอนตัมของไทยหรือศูนย์กลางการวิจัยที่ได้รับการยอมรับ ซึ่งเชื่อมโยงกับหลายการอ้างอิงทั้งทางวิชาการและสื่อ',
-  'Browse Related Sources ↗': 'ดูแหล่งข้อมูลที่เกี่ยวข้อง ↗',
-  'Quantitative Analytics & Trend Modeling': 'การวิเคราะห์เชิงปริมาณและการสร้างแบบจำลองแนวโน้ม',
-  'Mann-Kendall Engine — Rigorous statistical tests, cluster evolution, and multi-year trajectory of Thai quantum initiatives':
-    'Mann-Kendall Engine — การทดสอบทางสถิติอย่างเข้มงวด วิวัฒนาการของคลัสเตอร์ และเส้นทางการดำเนินงานควอนตัมของไทยในหลายปีที่ผ่านมา',
-  'More information about the Mann-Kendall Engine': 'ข้อมูลเพิ่มเติมเกี่ยวกับ Mann-Kendall Engine',
-  'Methodology: ISO/IEC Rigor': 'ระเบียบวิธี: ISO/IEC Rigor',
-  'Corpus Velocity': 'อัตราเร่งของคลังข้อมูล',
-  'Trend Significance': 'นัยสำคัญของแนวโน้ม',
-  'DenStream Clusters': 'คลัสเตอร์ DenStream',
-  'Bootstrap CI': 'ช่วงความเชื่อมั่น Bootstrap',
-  '14 Micro': '14 ไมโคร',
-  '95% Robust': '95% แข็งแกร่ง',
-  '+3 Topics': '+3 หัวข้อ',
-  'vs previous period': 'เทียบช่วงก่อน',
-  'Mann-Kendall Monotonic': 'Mann-Kendall แบบโมโนโทนิก',
-  'Active Topic Centers': 'ศูนย์กลางหัวข้อที่ใช้งาน',
-  'B = 1,000 Iterations': 'B = 1,000 รอบ',
-  'Annual growth rate of documents and corpus data': 'อัตราการสะสมเอกสารและข้อมูลคลังเมื่อเทียบรายปี',
-  'Statistical significance from non-parametric trend testing': 'ระดับนัยสำคัญทางสถิติจากการทดสอบแนวโน้มแบบนอนพารามิเตอร์',
-  'Number of micro knowledge clusters detected in real time': 'จำนวนคลัสเตอร์ความรู้ควอนตัมย่อยที่ถูกตรวจจับแบบเรียลไทม์',
-  'Robustness validation via 1,000 bootstrap resamples': 'การตรวจสอบความแข็งแกร่งของข้อมูลด้วยการสุ่มซ้ำ 1,000 รอบ',
-  'More information': 'ข้อมูลเพิ่มเติม',
-  'Platforms & Corpus Signals': 'แพลตฟอร์ม & สัญญาณคลังข้อมูล',
-  'Corpus volume segmented by channel of origin': 'ปริมาณคลังข้อมูลแยกตามช่องทางต้นทาง',
-  'More information about the platform distribution': 'ข้อมูลเพิ่มเติมเกี่ยวกับสัดส่วนแพลตฟอร์ม',
-  'Ingest Share': 'สัดส่วนการนำเข้า',
-  items: 'รายการ',
-  'Corpus Total:': 'รวมทั้งคลัง:',
-  sources: 'แหล่งข้อมูล',
-  'Methodological Standards': 'มาตรฐานระเบียบวิธีวิจัย',
-  'Mathematical validation and statistical robustness checks': 'การตรวจสอบความถูกต้องทางคณิตศาสตร์และความแข็งแกร่งทางสถิติ',
-  'More information about methodological standards': 'ข้อมูลเพิ่มเติมเกี่ยวกับมาตรฐานระเบียบวิธีวิจัย',
-  Validated: 'ผ่านการตรวจสอบ',
-  'Confirms a monotonic rise in Thai quantum publications and media coverage, 2020–2026.':
-    'ยืนยันการเพิ่มขึ้นแบบโมโนโทนิกของสิ่งพิมพ์และสื่อควอนตัมไทย ช่วงปี 2020–2026',
-  'Tracks emerging micro-clusters (e.g., Quantum Sensing, QKD) with exponential temporal decay.':
-    'ติดตามคลัสเตอร์ย่อยที่เกิดขึ้นใหม่ (เช่น Quantum Sensing, QKD) พร้อมการลดลงตามเวลาแบบเอกซ์โพเนนเชียล',
-  'Prevents high-view YouTube outliers from skewing long-term academic trend lines.':
-    'ป้องกันไม่ให้ค่าผิดปกติจาก YouTube ที่มียอดชมสูงบิดเบือนแนวโน้มวิชาการระยะยาว',
-  'Confirms monotonic increase in Thai quantum publication and media frequency from 2020 through 2026 without parametric distribution assumptions.':
-    'ยืนยันการเพิ่มขึ้นแบบโมโนโทนิกของสิ่งพิมพ์ควอนตัมและความถี่ของสื่อไทยตั้งแต่ปี 2020 ถึง 2026 โดยไม่ต้องตั้งสมมติฐานการแจกแจงแบบพารามิเตอร์',
-  'Maintains micro-clusters for emerging topics (e.g., Quantum Sensing in Chiang Mai, QKD in Korat) with continuous exponential temporal decay.':
-    'รักษาคลัสเตอร์ย่อยสำหรับหัวข้อที่กำลังเกิดขึ้น (เช่น Quantum Sensing ในเชียงใหม่, QKD ในโคราช) พร้อมการลดลงแบบเอกซ์โพเนนเชียลอย่างต่อเนื่องตามเวลา',
-  'Ensures engagement outliers from high-view YouTube videos do not skew the long-term trend lines of academic publications.':
-    'ช่วยให้ค่าผิดปกติด้านการมีส่วนร่วมจากวิดีโอ YouTube ที่มียอดชมสูงไม่บิดเบือนแนวโน้มระยะยาวของสิ่งพิมพ์วิชาการ',
-  'Significance Level: α = 0.01': 'ระดับนัยสำคัญ: α = 0.01',
-  'Robustness Confirmed': 'ยืนยันความแข็งแกร่ง',
-  'More information about the platform': 'ข้อมูลเพิ่มเติมเกี่ยวกับแพลตฟอร์ม',
-  'Ingest share by channel': 'สัดส่วนการนำเข้าตามช่องทาง',
-  'Validation & robustness': 'การตรวจสอบและความแข็งแกร่ง',
-  'Volume by year and platform': 'ปริมาณตามปีและแพลตฟอร์ม',
-  'Peak:': 'สูงสุด:',
-  'Yearly Corpus Breakdown': 'สรุปคลังข้อมูลรายปี',
-  'Platform volume by year': 'ปริมาณแยกตามแพลตฟอร์มและปี',
-  'More information about yearly corpus breakdown': 'ข้อมูลเพิ่มเติมเกี่ยวกับสรุปคลังข้อมูลรายปี',
-  Total: 'รวม',
-  years: 'ปี',
-
-
-  'Annual Corpus Volume': 'ปริมาณคลังข้อมูลรายปี',
-  'By platform, 2016–2026': 'แยกตามแพลตฟอร์ม ปี 2016–2026',
-  'Annual document volume by platform across the current corpus.':
-    'ปริมาณเอกสารรายปีแยกตามแพลตฟอร์มในคลังข้อมูลปัจจุบัน',
-  'More information about annual corpus volume': 'ข้อมูลเพิ่มเติมเกี่ยวกับปริมาณคลังข้อมูลรายปี',
-  'Quantum Domain Coverage': 'ขอบเขตโดเมนควอนตัม',
-  'Documents per quantum domain': 'จำนวนเอกสารตามโดเมนควอนตัม',
-  'Document distribution across quantum domains in the current corpus.':
-    'การกระจายตัวของเอกสารตามโดเมนควอนตัมในคลังข้อมูลปัจจุบัน',
-  'More information about quantum domain coverage': 'ข้อมูลเพิ่มเติมเกี่ยวกับขอบเขตโดเมนควอนตัม',
-  domains: 'โดเมน',
-  'Quantum Fundamentals': 'ฟิสิกส์พื้นฐานควอนตัม',
-  'Quantum Computing': 'คอมพิวเตอร์ควอนตัม',
-  'Quantum Education': 'การศึกษาควอนตัม',
-  'Policy & Industry': 'นโยบายและอุตสาหกรรม',
-  'Communication & Security': 'การสื่อสารและความปลอดภัย',
-  'Materials & Sensing': 'วัสดุและการตรวจวัด',
-  'Quantum Sensing': 'การตรวจจับควอนตัม',
-  'Coverage reflects the current operational Thai-quantum corpus scope.':
-    'ขอบเขตข้อมูลสะท้อนขอบเขตคลังข้อมูลไทย-ควอนตัมที่ใช้งานอยู่ในปัจจุบัน',
-  'Researcher Workspace — Researcher identity, security clearance, API tokens, community research submission, and workspace preferences.':
-    'พื้นที่ทำงานนักวิจัย — ข้อมูลนักวิจัย ระดับการเข้าถึง โทเค็น API การส่งงานวิจัยโดยชุมชน และการตั้งค่าพื้นที่ทำงาน',
-  'More information about the profile': 'ข้อมูลเพิ่มเติมเกี่ยวกับโปรไฟล์',
-  'Profile and research workspace updated successfully!': 'อัปเดตข้อมูลโปรไฟล์และพื้นที่ทำงานวิจัยเรียบร้อยแล้ว!',
-  'Edit profile': 'แก้ไขข้อมูลโปรไฟล์',
-  'Edit Profile': 'แก้ไขโปรไฟล์',
-  Organization: 'หน่วยงาน',
-  'Clearance Tier': 'ระดับการเข้าถึง',
-  'Corpus Access': 'การเข้าถึงคลังข้อมูล',
-  'Read / Ingest / Export': 'อ่าน / นำเข้า / ส่งออก',
-  'API Keys': 'คีย์ API',
-  View: 'เปิดดู',
-  'Curation Telemetry & Research Output': 'ข้อมูลโทรมาตรการดูแลและผลงานวิจัย',
-  Verified: 'ตรวจสอบแล้ว',
-  'Curated Papers': 'บทความที่คัดสรร',
-  'Supervised Clusters': 'คลัสเตอร์ที่กำกับ',
-  'DenStream Centers': 'ศูนย์กลาง DenStream',
-  'Model Grounding': 'ความแม่นยำของโมเดล',
-  'Provenance Exact': 'แหล่งที่มาแม่นยำ',
-  'Workspace Configuration': 'การตั้งค่าพื้นที่ทำงาน',
-  'Configure ⚙': 'ตั้งค่า ⚙',
-  'Citation Export': 'รูปแบบการอ้างอิง',
-  'Primary Domain Focus': 'โดเมนหลักที่สนใจ',
-  'AI Evaluation Engine': 'โมเดลประเมิน AI',
-  'Contribute articles, lab papers, university announcements, or lecture videos to expand the Thai quantum knowledge graph.':
-    'ร่วมส่งบทความ รายงานจากห้องแล็บ ประกาศจากมหาวิทยาลัย หรือวิดีโอบรรยาย เพื่อขยายกราฟความรู้ควอนตัมของไทย',
-  'AI Pipeline': 'ไปป์ไลน์ AI',
-  'Recent Curation & Extraction Activity': 'ประวัติและกิจกรรมการสกัดความรู้ล่าสุด',
-  'Real-Time Audit': 'ตรวจสอบแบบเรียลไทม์',
-  'Ingested & Verified': 'นำเข้าและตรวจสอบแล้ว',
-  'SRO Extracted': 'สกัด SRO แล้ว',
-  Indexed: 'จัดทำดัชนีแล้ว',
-  '10 minutes ago': '10 นาทีที่แล้ว',
-  '2 hours ago': '2 ชั่วโมงที่แล้ว',
-  Yesterday: 'เมื่อวานนี้',
-  '2 days ago': '2 วันที่แล้ว',
-  'Continuous Automated Verification': 'การตรวจสอบอัตโนมัติอย่างต่อเนื่อง',
-  'Synchronized ✓': 'ซิงค์แล้ว ✓',
-  'Edit Researcher Profile': 'แก้ไขข้อมูลโปรไฟล์นักวิจัย',
-  'Researcher Profile & Workspace': 'โปรไฟล์นักวิจัยและพื้นที่ทำงาน',
-  'Profile picture': 'รูปโปรไฟล์',
-  'Change profile picture': 'เปลี่ยนรูปโปรไฟล์',
-  'Upload photo': 'อัปโหลดรูป',
-  'Remove': 'ลบ',
-  'Processing...': 'กำลังประมวลผล...',
-  'JPG, PNG or WebP up to 5 MB': 'JPG, PNG หรือ WebP ขนาดไม่เกิน 5 MB',
-  'Uploading...': 'กำลังอัปโหลด...',
-  'Failed to upload profile picture': 'อัปโหลดรูปโปรไฟล์ไม่สำเร็จ',
-  'Avatar must be a PNG, JPEG, or WebP image.': 'รูปโปรไฟล์ต้องเป็น PNG, JPEG หรือ WebP',
-  'Avatar must be between 1 byte and 5 MB.': 'รูปโปรไฟล์ต้องมีขนาดไม่เกิน 5 MB',
-  'Please choose an image file.': 'กรุณาเลือกไฟล์รูปภาพ',
-  'Image must be 5 MB or smaller.': 'รูปภาพต้องมีขนาดไม่เกิน 5 MB',
-  'Could not process this image. Please try another file.': 'ไม่สามารถประมวลผลรูปนี้ได้ กรุณาลองไฟล์อื่น',
-  'Display Name': 'ชื่อที่แสดง',
-  Initials: 'ชื่อย่อ',
-  'Role / Academic Title': 'บทบาท / ตำแหน่งทางวิชาการ',
-  'Affiliation / Organization': 'หน่วยงาน / องค์กร',
-  'Contact Email': 'อีเมลติดต่อ',
-  'Primary Research Focus': 'สาขาวิจัยหลัก',
-  'Citation Standard': 'รูปแบบการอ้างอิง',
-  'e.g. Dr. Taechasith': 'เช่น Dr. Taechasith',
-  'e.g. Principal Quantum NLP Investigator': 'เช่น Principal Quantum NLP Investigator',
-  'e.g. SiamQuantum Consortium / Chulalongkorn Univ.': 'เช่น SiamQuantum Consortium / Chulalongkorn Univ.',
-  'e.g. QKD & Computing': 'เช่น QKD & Computing',
-  'Delete Account': 'ลบบัญชี',
-  'Delete permanently?': 'ลบบัญชีถาวร?',
-  Delete: 'ลบ',
-  'Deleting...': 'กำลังลบ...',
-  'Failed to delete account': 'ลบบัญชีไม่สำเร็จ',
-  Open: 'เปิด',
-  'Copy URL': 'คัดลอก URL',
-  Copied: 'คัดลอกแล้ว',
-  Cancel: 'ยกเลิก',
-  'Save Profile ✓': 'บันทึกโปรไฟล์ ✓',
-  'Personal API Token': 'โทเค็น API ส่วนตัว',
-  Submissions: 'รายการที่ส่ง',
-  'Access Control': 'จัดการสิทธิ์การเข้าถึง',
-'Audit Log': 'บันทึกการใช้งาน',
-'No audit events yet.': 'ยังไม่มีบันทึกการใช้งาน',
-  'My Submissions': 'รายการที่ส่งของฉัน',
-  'Pending Review': 'รอตรวจสอบ',
-  'Total submissions from this account': 'จำนวนรายการที่ส่งจากบัญชีนี้',
-  'Waiting for admin review': 'รอผู้ดูแลตรวจสอบ',
-  'Approved by admin': 'ได้รับการอนุมัติจากผู้ดูแล',
-  'Not accepted': 'ไม่ได้รับการอนุมัติ',
-
-
-  'Search users by email or name...': 'ค้นหาผู้ใช้ด้วยอีเมลหรือชื่อ...',
-  users: 'ผู้ใช้',
-  admins: 'ผู้ดูแล',
-  'No users found': 'ไม่พบผู้ใช้',
-  You: 'คุณ',
-  'Remove Admin': 'ถอดสิทธิ์ผู้ดูแล',
-  'Make Admin': 'ตั้งเป็นผู้ดูแล',
-  'Failed to update role': 'อัปเดตสิทธิ์ไม่สำเร็จ',
-
-  'Research Input': 'นำเข้าข้อมูลวิจัย',
-  'Reviewed by Admin': 'ตรวจสอบโดยผู้ดูแล',
-  'Research Title': 'ชื่อเรื่องงานวิจัย',
-  Category: 'หมวดหมู่',
-  'Select a category': 'เลือกหมวดหมู่',
-  'Sign in to submit research.': 'กรุณาเข้าสู่ระบบเพื่อส่งงานวิจัย',
-  'Research source submitted successfully! An admin will review it before it is published.':
-    'ส่งงานวิจัยสำเร็จ! ผู้ดูแลจะตรวจสอบก่อนเผยแพร่',
-  'Submit a source': 'ส่งแหล่งข้อมูล',
-  'Add the title, URL, and quantum category of the research or article.':
-    'กรอกชื่อเรื่อง URL และหมวดหมู่ควอนตัมของงานวิจัยหรือบทความ',
-  'AI extracts knowledge': 'AI สกัดองค์ความรู้',
-  'The pipeline extracts SRO triplets and geolocates the source automatically.':
-    'ไปป์ไลน์จะสกัด SRO Triplets และระบุพิกัดแหล่งข้อมูลโดยอัตโนมัติ',
-  'Admin review': 'ผู้ดูแลตรวจสอบ',
-  'An admin verifies the submission before it is published to the Atlas.':
-    'ผู้ดูแลจะตรวจสอบข้อมูลก่อนเผยแพร่ลง Atlas',
-  Enabled: 'เปิดใช้งาน',
-  'Provenance Integrity': 'ความสมบูรณ์ของแหล่งที่มา',
-  Overview: 'ภาพรวม',
-  Analytics: 'วิเคราะห์',
-  'Live Corpus': 'คลังข้อมูลสด',
-  'Years Covered': 'จำนวนปี',
-  'Peak Year': 'ปีสูงสุด',
-  Yearly: 'รายปี',
-  'Admin Review Panel': 'แผงตรวจสอบผู้ดูแล',
-  'Review submitted research before it is published to the Atlas.':
-    'ตรวจสอบงานวิจัยที่ส่งก่อนเผยแพร่ลง Atlas',
-  Admin: 'ผู้ดูแล',
-  'Admin access required': 'ต้องมีสิทธิ์ผู้ดูแล',
-  'Only accounts with the admin role can review submitted research.':
-    'เฉพาะบัญชีที่มีสิทธิ์ผู้ดูแลเท่านั้นที่ตรวจสอบงานวิจัยได้',
-  'All Statuses': 'ทุกสถานะ',
-  Pending: 'รอดำเนินการ',
-  Approved: 'อนุมัติแล้ว',
-  Rejected: 'ไม่อนุมัติ',
-  'All Categories': 'ทุกหมวดหมู่',
-  submissions: 'รายการ',
-  submission: 'รายการ',
-  pending: 'รอดำเนินการ',
-  'Refreshing...': 'กำลังรีเฟรช...',
-  Refresh: 'รีเฟรช',
-  'Unable to load submissions': 'ไม่สามารถโหลดรายการได้',
-  'No submissions match the current filters': 'ไม่พบรายการที่ตรงกับตัวกรอง',
-  'Try changing the status or category filter.': 'ลองเปลี่ยนสถานะหรือหมวดหมู่',
-  Uncategorized: 'ไม่ระบุหมวดหมู่',
-  'Open Source': 'เปิดแหล่งข้อมูล',
-  Approve: 'อนุมัติ',
-  Reject: 'ไม่อนุมัติ',
-  'Mark Completed': 'ทำเครื่องหมายเสร็จสิ้น',
-  'Set Processing': 'ตั้งเป็นกำลังประมวลผล',
-  'Failed to update submission': 'อัปเดตรายการไม่สำเร็จ',
-  'Admin Panel': 'แผงผู้ดูแล',
-
-  'Sign in to view your recent ingestions.': 'กรุณาเข้าสู่ระบบเพื่อดูรายการนำเข้าล่าสุดของคุณ',
-  'Recent ingestions are private and only visible to the account owner.': 'รายการนำเข้าล่าสุดเป็นข้อมูลส่วนตัว ดูได้เฉพาะเจ้าของบัญชีเท่านั้น',
-  'No submissions yet.': 'ยังไม่มีรายการที่ส่ง',
-  'Submit a source to see it here.': 'ส่งแหล่งข้อมูลเพื่อให้แสดงรายการที่นี่',
-  Today: 'วันนี้',
-  'days ago': 'วันที่แล้ว',
-
-  'Subject-relation-object knowledge graph': 'กราฟความรู้ Subject-Relation-Object',
-  'Searchable source corpus': 'คลังแหล่งข้อมูลที่ค้นหาได้',
-  'Aggregate corpus metrics': 'ตัวชี้วัดภาพรวมของคลังข้อมูล',
-  'Download XLSX corpus export': 'ดาวน์โหลดคลังข้อมูลเป็น XLSX',
-  'Use this key to call the SiamQuantum Atlas API from external systems. Please keep it secret and do not share it.':
-    'ใช้คีย์นี้สำหรับเรียกใช้ SiamQuantum Atlas API จากระบบภายนอก โปรดเก็บเป็นความลับและไม่แชร์ต่อ',
-  'Copied! ✓': 'คัดลอกแล้ว! ✓',
-  'Copy Key': 'คัดลอกคีย์',
-  Close: 'ปิด',
-  'Source submitted successfully! The AI pipeline is extracting SRO triplets and geolocating the source.':
-    'ส่งแหล่งข้อมูลสำเร็จ! ไปป์ไลน์ AI กำลังสกัด SRO Triplets และจัดทำพิกัดภูมิสารสนเทศ',
-  'Unable to submit data to the pipeline. Please verify the URL.':
-    'ไม่สามารถส่งข้อมูลเข้าสู่ไปป์ไลน์ได้ กรุณาตรวจสอบความถูกต้องของ URL',
-  'Welcome ': 'ยินดีต้อนรับ ',
-  'Entering Siam Quantum Atlas': 'เข้าสู่ Siam Quantum Atlas',
-  'Login failed': 'เข้าสู่ระบบไม่สำเร็จ',
-  '116 days ago': '116 วันที่แล้ว',
-  '149 days ago': '149 วันที่แล้ว',
-  '152 days ago': '152 วันที่แล้ว',
-  '155 days ago': '155 วันที่แล้ว',
-  '160 days ago': '160 วันที่แล้ว',
-  'Web Official': 'เว็บทางการ',
-  'SRO Knowledge Sets': 'ชุดความรู้ SRO',
-  'SRO Sets': 'ชุด SRO',
-  Fetch: 'นำเข้า',
-  Graph: 'กราฟ',
-  'Geolocated Sites': 'สถานีระบุพิกัด',
-  'Data Time Span': 'ช่วงเวลาข้อมูล',
-  sites: 'แห่ง',
-  'Recent Ingestions': 'การนำเข้าล่าสุด',
-  'Platforms & Signals': 'แพลตฟอร์ม & สัญญาณ',
-  'Thai Quantum Domains': 'โดเมนควอนตัมของไทย',
-  Computing: 'คอมพิวเตอร์',
-  Fundamentals: 'พื้นฐาน',
-  Education: 'การศึกษา',
-  Policy: 'นโยบาย',
-  Crypto: 'การเข้ารหัส',
-  Materials: 'วัสดุ',
-  Login: 'เข้าสู่ระบบ',
-  Register: 'สมัครสมาชิก',
-  'Sign In': 'เข้าสู่ระบบ',
-  'Sign up': 'สมัครสมาชิก',
-  'Sign in to unlock submission features and analyst privileges.':
-    'ลงชื่อเข้าใช้เพื่อปลดล็อกฟังก์ชันส่งข้อมูลและสิทธิ์นักวิเคราะห์',
-  'Sign Out': 'ออกจากระบบ',
-  'Sign in to SiamQuantum': 'เข้าสู่ระบบ SiamQuantum',
-  'Create your SiamQuantum account': 'สร้างบัญชี SiamQuantum',
-  'Create account': 'สร้างบัญชี',
-  'New here? Create account': 'ยังไม่มีบัญชี? สร้างบัญชี',
-  'Already have an account? Sign in': 'มีบัญชีแล้ว? เข้าสู่ระบบ',
-  'Authenticate to access analytics and reporting privileges.':
-    'ยืนยันตัวตนเพื่อเข้าถึงสิทธิ์วิเคราะห์ข้อมูลและรายงาน',
-  Email: 'อีเมล',
-  Password: 'รหัสผ่าน',
-  'Confirm password': 'ยืนยันรหัสผ่าน',
-  'Re-enter your password': 'กรอกอีกรหัสผ่านอีกครั้ง',
-  'Remember me': 'จำฉันไว้',
-  'Forgot password?': 'ลืมรหัสผ่าน?',
-  'Passwords do not match': 'รหัสผ่านไม่ตรงกัน',
-  'Password reset is not available yet.': 'ยังไม่รองรับการรีเซ็ตรหัสผ่านในขณะนี้',
-  'Full name': 'ชื่อ-นามสกุล',
-  'e.g. Kamol Theeraphat': 'เช่น กมล ธีรภัทร์',
-  Username: 'ชื่อผู้ใช้',
-  'e.g. phim_thira': 'เช่น phim_thira',
-  'Sign up free': 'สมัครใช้งานฟรี',
-  'Fetch Now': 'ดึงข้อมูลเลย',
-  'Fetching...': 'กำลังดึงข้อมูล...',
-  Fetched: 'ดึงข้อมูลใหม่',
-  'new sources': 'แหล่งข้อมูล',
-  'AI filtered': 'AI กรองออก',
-  found: 'พบทั้งหมด',
-  duplicates: 'ซ้ำ',
-  'Import old corpus': 'นำเข้าข้อมูลเก่า',
-  'Importing...': 'กำลังนำเข้า...',
-  'Import failed': 'นำเข้าข้อมูลไม่สำเร็จ',
-  Imported: 'นำเข้าแล้ว',
-  'or continue with email': 'หรือดำเนินการต่อด้วยอีเมล',
-  'Google sign-in failed': 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ',
-  'Failed to fetch new data': 'ดึงข้อมูลใหม่ไม่สำเร็จ',
-  'Don’t have an account? Sign up free': 'ยังไม่มีบัญชี? สมัครใช้งานฟรี',
-  'Sign in to access your corpus and AI quality workspace.':
-    'เข้าสู่ระบบเพื่อดูภาพรวมคลังและคุณภาพ AI ของคุณ',
-  'Free signup and workspace setup in under 2 minutes.':
-    'สมัครฟรีและตั้งค่าพื้นที่ทำงานของคุณได้ในไม่ถึง 2 นาที',
-  'Signing in...': 'กำลังเข้าสู่ระบบ...',
-  'Signing out...': 'กำลังออกจากระบบ...',
-  'Sign in to view your profile': 'เข้าสู่ระบบเพื่อดูโปรไฟล์ของคุณ',
-  'Your submissions, workspace, and recent ingestions are private to your account.':
-    'ผลงาน พื้นที่ทำงาน และรายการนำเข้าล่าสุดของคุณเป็นข้อมูลส่วนตัวของบัญชีนี้',
-  'See every quantum signal. Decide with confidence.': 'เห็นทุกความเคลื่อนไหวของควอนตัม ตัดสินใจได้มั่นใจขึ้น',
-  'See every quantum signal.': 'เห็นทุกความเคลื่อนไหวของควอนตัม',
-  'Decide with confidence.': 'ตัดสินใจได้มั่นใจขึ้น',
-  'SiamQuantum brings Thailand’s quantum intelligence into one verified knowledge graph.':
-    'SiamQuantum รวมข้อมูลควอนตัมของไทยไว้ในคลังความรู้ที่ตรวจสอบย้อนกลับได้',
-  'Corpus overview': 'ภาพรวมคลังข้อมูล',
-  Live: 'สด',
-  'Verified corpus': 'คลังข้อมูลที่ตรวจสอบแล้ว',
-  'One knowledge graph': 'คลังความรู้ควอนตัมในที่เดียว',
-  'AI-extracted SRO relations': 'ความสัมพันธ์ SRO ที่สกัดด้วย AI',
-  'Interactive map and graph': 'แผนที่และกราฟเชิงโต้ตอบ',
-  'Quantum knowledge, clearly.': 'องค์ความรู้ควอนตัม ที่ชัดเจน',
-  'SiamQuantum Account': 'บัญชี SiamQuantum',
-  'Welcome back': 'ยินดีต้อนรับกลับ',
-  'Access your corpus and research workspace.':
-    'เข้าสู่ระบบเพื่อจัดการคลังข้อมูลและพื้นที่ทำงานวิจัยของคุณ',
-  'Start managing your corpus and research workspace.':
-    'เริ่มจัดการคลังข้อมูลและพื้นที่ทำงานวิจัยของคุณ',
-  'At least 8 characters': 'อย่างน้อย 8 ตัวอักษร',
-  'Show password': 'แสดงรหัสผ่าน',
-  'Hide password': 'ซ่อนรหัสผ่าน',
-  'All rights reserved': 'สงวนลิขสิทธิ์',
-  'Remember email': 'จดจำอีเมล',
-  'Secure local session': 'เซสชันปลอดภัยในเครื่องนี้',
-  'Continue as guest': 'ดำเนินการต่อในโหมดผู้เยี่ยมชม',
-  'Live Pipeline Status': 'สถานะไปป์ไลน์สด',
-  'Corpus Distribution': 'การกระจายตัวคลังข้อมูล',
-  'SRO Graph': 'กราฟ SRO',
-  'Map & Graph': 'แผนที่และกราฟ',
-  'Atlas Explorer': 'สำรวจแผนที่',
-  Globe: 'ลูกโลก',
-  Network: 'เครือข่าย',
-  'Explore geolocated Thai quantum sources on an interactive globe, then switch to the concept network.':
-    'สำรวจแหล่งข้อมูลควอนตัมไทยที่ระบุพิกัดบนลูกโลกโต้ตอบ แล้วสลับไปยังเครือข่ายแนวคิด',
-  exact: 'ระบุพิกัดจริง',
-  approximate: 'ประมาณ',
-  Filters: 'ตัวกรอง',
-  Reset: 'รีเซ็ต',
-  Search: 'ค้นหา',
-  'Search sources, cities, channels...': 'ค้นหาแหล่งข้อมูล เมือง หรือช่อง...',
-  'All platforms': 'ทุกแพลตฟอร์ม',
-  Domain: 'โดเมน',
-  'All domains': 'ทุกโดเมน',
-  'All years': 'ทุกปี',
-  clusters: 'คลัสเตอร์',
-  source: 'แหล่งข้อมูล',
-  'Selected location': 'ตำแหน่งที่เลือก',
-  'Approximate location': 'ตำแหน่งโดยประมาณ',
-  'more sources': 'แหล่งข้อมูลเพิ่มเติม',
-  'Select a source cluster': 'เลือกคลัสเตอร์แหล่งข้อมูล',
-  'Source clusters': 'คลัสเตอร์แหล่งข้อมูล',
-  'Total sources in this cluster': 'จำนวนแหล่งข้อมูลทั้งหมดในคลัสเตอร์นี้',
-  'Click a cluster to inspect its sources.': 'คลิกคลัสเตอร์เพื่อดูแหล่งข้อมูล',
-  'No source clusters match these filters': 'ไม่พบคลัสเตอร์แหล่งข้อมูลที่ตรงกับตัวกรอง',
-  'Click a bright marker on the globe to inspect its sources.':
-    'คลิกจุดบนลูกโลกเพื่อดูแหล่งข้อมูล',
-  'Exact location': 'พิกัดจริง',
-  'Approximate centroid': 'จุดศูนย์กลางโดยประมาณ',
-  'Marker size = sources': 'ขนาดจุด = จำนวนแหล่งข้อมูล',
-  'Drag to rotate, scroll to zoom': 'ลากเพื่อหมุน เลื่อนเพื่อซูม',
-  'Focus Thailand': 'โฟกัสประเทศไทย',
-  'Reset view': 'รีเซ็ตมุมมอง',
-  'Loading geospatial sources...': 'กำลังโหลดแหล่งข้อมูลภูมิสารสนเทศ...',
-  'Could not load geospatial sources': 'ไม่สามารถโหลดแหล่งข้อมูลภูมิสารสนเทศได้',
-  Retry: 'ลองใหม่',
-  'Approximate country centroid': 'จุดศูนย์กลางประเทศโดยประมาณ',
-  'Unknown location': 'ไม่ทราบตำแหน่ง',
-  Unclassified: 'ยังไม่จำแนก',
-  Details: 'รายละเอียด',
-  'Back to sources': 'กลับไปยังรายการ',
-  'Online • Synced': 'ออนไลน์ • ซิงก์ข้อมูล',
-  'Country-level location only': 'ระบุได้เพียงระดับประเทศ',
-  'Country-level approximation': 'ตำแหน่งประมาณระดับประเทศ',
-  'Expands at high zoom': 'ซูมสูงเพื่อแยกจุด',
-  'All sources in this cluster share the same country centroid.':
-    'ทุกแหล่งในคลัสเตอร์นี้ใช้จุดศูนย์กลางประเทศเดียวกัน',
-  'Domain Focus': 'จุดโฟกัส',
-  'Live Telemetry': 'ค่าข้อมูลสด',
-  'Source ID': 'ลำดับข้อมูล',
-  Published: 'ปีเผยแพร่',
-  'Last Fetch': 'อัปเดตล่าสุด',
-  'Quantum Domain': 'โดเมนควอนตัม',
-  'Network Topology': 'บริบทรอบจุด',
-  peers: 'รายการ',
-  cluster: 'คลัสเตอร์',
-  feed: 'ฟีด',
-  region: 'ภูมิภาค',
-  'Same source type': 'แหล่งประเภทเดียวกัน',
-  'View Library': 'ดูในคลังข้อมูล',
-  'Unable to load source data': 'ไม่สามารถโหลดข้อมูลแหล่งข้อมูลได้',
-  'Unable to load analytics data': 'ไม่สามารถโหลดข้อมูลวิเคราะห์ได้',
-  'Loading analytics...': 'กำลังโหลดข้อมูลวิเคราะห์...',
-  'This concept is extracted from subject–relation–object triplets in the current corpus. Select Browse Related Sources to inspect the evidence.'
-    : 'แนวคิดนี้สกัดจากชุดความสัมพันธ์ subject–relation–object ในคลังข้อมูลปัจจุบัน เลือกดูแหล่งข้อมูลที่เกี่ยวข้องเพื่อตรวจสอบหลักฐาน',
-  'API Access': 'การเข้าถึง API',
-  'Failed to save profile': 'บันทึกโปรไฟล์ไม่สำเร็จ',
-  'Public read endpoints are available below. Authenticated writes accept the current session cookie or a personal access token sent as Authorization: Bearer <token>.'
-    : 'endpoint สำหรับอ่านข้อมูลสาธารณะอยู่ด้านล่าง การเขียนข้อมูลที่ต้องยืนยันตัวตนรองรับทั้ง session cookie ปัจจุบันหรือ personal access token ที่ส่งในส่วนหัว Authorization: Bearer <token>',
-
-  // CI v2.0 Shell, Sidebar & TopNavbar
-  Competitions: 'การแข่งขัน',
-  Datasets: 'ชุดข้อมูล',
-  Models: 'โมเดล',
-  Notebooks: 'โน้ตบุ๊ก',
-  Courses: 'คอร์สเรียน',
-  Benchmarks: 'เกณฑ์มาตรฐาน',
-  Database: 'ฐานข้อมูล',
-  More: 'เพิ่มเติม',
-  Create: 'สร้าง',
-  Teams: 'ทีม',
-  Rankings: 'อันดับ',
-  'Design System': 'ระบบดีไซน์',
-  'Sign in': 'เข้าสู่ระบบ',
-  'Sign Up': 'สมัครสมาชิก',
-  'Sign out': 'ออกจากระบบ',
-  Notebook: 'โน้ตบุ๊ก',
-  Dataset: 'ชุดข้อมูล',
-  Competition: 'การแข่งขัน',
-  Benchmark: 'เกณฑ์มาตรฐาน',
-  'New competition': 'สร้างการแข่งขันใหม่',
-  'Join a competition': 'เข้าร่วมการแข่งขัน',
-  'Submit to a benchmark': 'ส่งผลเข้าเกณฑ์มาตรฐาน',
-  'New benchmark': 'สร้างเกณฑ์มาตรฐานใหม่',
-  Notifications: 'การแจ้งเตือน',
-  'Open navigation menu': 'เปิดเมนูนำทาง',
-  'Close navigation menu': 'ปิดเมนูนำทาง',
-  'Search datasets, models, benchmarks, or corpus...': 'ค้นหาชุดข้อมูล โมเดล เกณฑ์มาตรฐาน หรือคลังข้อมูล...',
-  'Clear search': 'ล้างคำค้นหา',
-  'Searching...': 'กำลังค้นหา...',
-  'No matching datasets, models, benchmarks, or notebooks.': 'ไม่พบชุดข้อมูล โมเดล เกณฑ์มาตรฐาน หรือโน้ตบุ๊กที่ตรงกัน',
-  'Search Corpus Database for': 'ค้นหาในฐานข้อมูลคลังสำหรับ',
-  'Account menu': 'เมนูบัญชี',
-
-  // Documentation UI
-  Documentation: 'เอกสารประกอบ',
-  'API Reference': 'คู่มือ API',
-  'Docs menu': 'เมนูเอกสาร',
-  'On this page': 'ในหน้านี้',
-  'Last updated': 'อัปเดตล่าสุด',
-  'Search docs...': 'ค้นหาเอกสาร...',
-  'Learn more': 'เรียนรู้เพิ่มเติม',
-  Docs: 'เอกสาร',
-  'Table of contents': 'สารบัญ',
-  'Back to Docs': 'กลับไปหน้าเอกสาร',
-  'No matching documentation found.': 'ไม่พบเอกสารที่ตรงกัน',
-  'Jump to page': 'ข้ามไปยังหน้าเอกสาร',
-  'The requested documentation page does not exist or has moved. Use the Docs index search or go back to Docs.':
-    'ไม่พบหน้าเอกสารที่ร้องขอ อาจถูกย้ายหรือไม่มีอยู่ ใช้ช่องค้นหาในหน้าดัชนีเอกสารหรือกลับไปหน้าเอกสาร',
-
-  // Personal access tokens
-  'API Tokens': 'โทเค็น API',
-  Settings: 'การตั้งค่า',
-  'Create personal access tokens to call write endpoints from scripts, notebooks, and CI.':
-    'สร้าง personal access token เพื่อเรียก endpoint สำหรับเขียนข้อมูลจากสคริปต์ โน้ตบุ๊ก และ CI',
-  'Create API Token': 'สร้างโทเค็น API',
-  'Tokens inherit your account access and cannot be used for admin or account-management endpoints.':
-    'โทเค็นใช้สิทธิ์ตามบัญชีของคุณ และไม่สามารถใช้กับ endpoint ผู้ดูแลระบบหรือการจัดการบัญชีได้',
-  'Token name': 'ชื่อโทเค็น',
-  'e.g. Colab training script': 'เช่น สคริปต์ฝึกโมเดลบน Colab',
-  '1–60 characters. Use a name you can recognize later.':
-    '1–60 ตัวอักษร ตั้งชื่อที่คุณจำได้ภายหลัง',
-  'Token name must be 1–60 characters.': 'ชื่อโทเค็นต้องมี 1–60 ตัวอักษร',
-  Scopes: 'ขอบเขตสิทธิ์',
-  'Select the minimum scopes the script needs.': 'เลือกขอบเขตสิทธิ์ขั้นต่ำที่สคริปต์ต้องใช้',
-  'Select at least one scope.': 'เลือกอย่างน้อยหนึ่งขอบเขตสิทธิ์',
-  'Read your profile, notifications, and private resources.':
-    'อ่านโปรไฟล์ การแจ้งเตือน และทรัพยากรส่วนตัวของคุณ',
-  'Create datasets and publish dataset versions.': 'สร้างชุดข้อมูลและเผยแพร่เวอร์ชันชุดข้อมูล',
-  'Submit research data and benchmark submissions.':
-    'ส่งข้อมูลวิจัยและผลการส่งเข้าเกณฑ์มาตรฐาน',
-  'Create, edit, queue, fork, and delete notebooks.':
-    'สร้าง แก้ไข จัดคิว แยกสำเนา และลบโน้ตบุ๊ก',
-  'Create models and publish model versions.': 'สร้างโมเดลและเผยแพร่เวอร์ชันโมเดล',
-  'Create threads, replies, and edit discussions.': 'สร้างกระทู้ ตอบกลับ และแก้ไขการสนทนา',
-  'Expires in': 'หมดอายุใน',
-  'Select expiry': 'เลือกอายุการใช้งาน',
-  '7 days': '7 วัน',
-  '30 days': '30 วัน',
-  '90 days': '90 วัน',
-  '365 days': '365 วัน',
-  'Tokens expire automatically. Non-expiring tokens are not supported.':
-    'โทเค็นจะหมดอายุอัตโนมัติ ไม่รองรับโทเค็นแบบไม่มีวันหมดอายุ',
-  'Generate token': 'สร้างโทเค็น',
-  'Generating...': 'กำลังสร้าง...',
-  'Failed to create API token.': 'สร้างโทเค็น API ไม่สำเร็จ',
-  'New API Token': 'โทเค็น API ใหม่',
-  "You won't be able to see this token again.": 'คุณจะไม่สามารถดูโทเค็นนี้ได้อีก',
-  'Copy token': 'คัดลอกโทเค็น',
-  'Failed to copy token.': 'คัดลอกโทเค็นไม่สำเร็จ',
-  'Store it in an environment variable or secret manager before leaving this page.':
-    'เก็บโทเค็นไว้ในตัวแปรสภาพแวดล้อมหรือตัวจัดการความลับก่อนออกจากหน้านี้',
-  'Your API Tokens': 'โทเค็น API ของคุณ',
-  'Active, expired, and revoked tokens for this account.':
-    'โทเค็นที่ใช้งานอยู่ หมดอายุ และถูกเพิกถอนของบัญชีนี้',
-  'Loading API tokens...': 'กำลังโหลดโทเค็น API...',
-  'Failed to load API tokens': 'โหลดโทเค็น API ไม่สำเร็จ',
-  'Failed to load API tokens.': 'โหลดโทเค็น API ไม่สำเร็จ',
-  'No API tokens yet': 'ยังไม่มีโทเค็น API',
-  'Create a token above to call write endpoints from scripts, notebooks, or CI.':
-    'สร้างโทเค็นด้านบนเพื่อเรียก endpoint สำหรับเขียนข้อมูลจากสคริปต์ โน้ตบุ๊ก หรือ CI',
-  Name: 'ชื่อ',
-  Token: 'โทเค็น',
-  Created: 'สร้างเมื่อ',
-  Expires: 'หมดอายุ',
-  'Last used': 'ใช้ล่าสุด',
-  Status: 'สถานะ',
-  Action: 'การจัดการ',
-  Never: 'ไม่เคย',
-  Active: 'ใช้งานอยู่',
-  Revoked: 'ถูกเพิกถอน',
-  Expired: 'หมดอายุแล้ว',
-  Revoke: 'เพิกถอน',
-  'Revoke API Token': 'เพิกถอนโทเค็น API',
-  'Revoking this token is immediate and cannot be undone. Requests using it will fail with 401.':
-    'การเพิกถอนโทเค็นนี้มีผลทันทีและย้อนกลับไม่ได้ คำขอที่ใช้โทเค็นนี้จะล้มเหลวด้วยสถานะ 401',
-  'Revoking...': 'กำลังเพิกถอน...',
-  'Revoke token': 'เพิกถอนโทเค็น',
-  'Failed to revoke API token.': 'เพิกถอนโทเค็น API ไม่สำเร็จ',
-
-  // Home actions & sections
-  'View Profile': 'ดูโปรไฟล์',
-  'Explore Datasets': 'สำรวจชุดข้อมูล',
-  'Recent Notebooks': 'โน้ตบุ๊กล่าสุด',
-  'All notebooks': 'โน้ตบุ๊กทั้งหมด',
-
-  // Legal & Community
-  'Back to Home': 'กลับหน้าหลัก',
-  'Terms of Service': 'ข้อกำหนดการใช้งาน',
-  'Privacy Policy': 'นโยบายความเป็นส่วนตัว',
-  'Community Guidelines': 'แนวทางปฏิบัติของชุมชน',
-  'Draft — pending legal review': 'ฉบับร่าง — อยู่ระหว่างรอการตรวจสอบทางกฎหมาย',
-  'This document is an operational draft provided for workspace transparency and is pending formal legal review.':
-    'เอกสารนี้เป็นฉบับร่างเพื่อความโปร่งใสในการใช้งานพื้นที่ทำงาน และอยู่ระหว่างรอการตรวจสอบทางกฎหมายอย่างเป็นทางการ',
-
-  // Shell navigation, Create menu & Legal footer
-  'Your Work': 'งานของคุณ',
-  'My Datasets': 'ชุดข้อมูลของฉัน',
-  'My Models': 'โมเดลของฉัน',
-  'My Notebooks': 'โน้ตบุ๊กของฉัน',
-  Model: 'โมเดล',
-  Team: 'ทีม',
-  Course: 'คอร์สเรียน',
-  'Import Research Data': 'นำเข้าข้อมูลวิจัย',
-  Terms: 'ข้อกำหนดการใช้งาน',
-  Privacy: 'นโยบายความเป็นส่วนตัว',
-
-  // DiscussionPanel
-  Discussions: 'การสนทนา',
-  'Community questions, notes, and feedback': 'คำถาม บันทึก และข้อเสนอแนะจากชุมชน',
-  Thread: 'กระทู้',
-  Threads: 'กระทู้',
-  'Start a new thread': 'เริ่มกระทู้ใหม่',
-  'Could not post thread': 'ไม่สามารถโพสต์กระทู้ได้',
-  'Thread title...': 'หัวข้อกระทู้...',
-  'Share a question, observation, or methodology note...': 'แบ่งปันคำถาม ข้อสังเกต หรือบันทึกวิธีการศึกษา...',
-  'Posting...': 'กำลังโพสต์...',
-  'Start Thread': 'ตั้งกระทู้',
-  'Sign in to start a discussion thread or post replies.': 'เข้าสู่ระบบเพื่อเริ่มกระทู้สนทนาหรือตอบกลับ',
-
-  // Teams & TeamDetail
-  'Team name must be 2–120 characters.': 'ชื่อทีมต้องมี 2–120 ตัวอักษร',
-  'Failed to create team.': 'สร้างทีมไม่สำเร็จ',
-  'Failed to respond to invite.': 'ตอบรับคำเชิญไม่สำเร็จ',
-  'Enter an email address, display name, or user ID to invite.': 'กรอกอีเมล ชื่อที่แสดง หรือรหัสผู้ใช้เพื่อเชิญ',
-  'Failed to invite member.': 'เชิญสมาชิกไม่สำเร็จ',
-  'Failed to rename team.': 'เปลี่ยนชื่อทีมไม่สำเร็จ',
-  'Failed to delete team.': 'ลบทีมไม่สำเร็จ',
-  'Failed to leave team.': 'ออกจากทีมไม่สำเร็จ',
-  'Collaborate on benchmark submissions, manage memberships, and respond to team invitations':
-    'ร่วมส่งผลงานเกณฑ์มาตรฐาน จัดการสมาชิก และตอบรับคำเชิญเข้าร่วมทีม',
-  'Create Team': 'สร้างทีม',
-  'Sign in to manage teams': 'เข้าสู่ระบบเพื่อจัดการทีม',
-  'Authentication required': 'จำเป็นต้องยืนยันตัวตน',
-  'Sign in to create teams, invite collaborators by email, display name, or user ID, and respond to pending team invitations.':
-    'เข้าสู่ระบบเพื่อสร้างทีม เชิญผู้ร่วมงานด้วยอีเมล ชื่อที่แสดง หรือรหัสผู้ใช้ และตอบรับคำเชิญเข้าร่วมทีม',
-  'Create a Team': 'สร้างทีมใหม่',
-  'Start a new team and invite collaborators by email, display name, or user ID':
-    'เริ่มต้นทีมใหม่และเชิญผู้ร่วมงานด้วยอีเมล ชื่อที่แสดง หรือรหัสผู้ใช้',
-  'Enter team name (2–120 characters)...': 'กรอกชื่อทีม (2–120 ตัวอักษร)...',
-  'Creating...': 'กำลังสร้าง...',
-  'Unable to create team': 'ไม่สามารถสร้างทีมได้',
-  'Team created': 'สร้างทีมแล้ว',
-  'Failed to load teams': 'โหลดข้อมูลทีมไม่สำเร็จ',
-  'Unknown error': 'ข้อผิดพลาดที่ไม่ทราบสาเหตุ',
-  'Pending Invites': 'คำเชิญที่รอตอบรับ',
-  'Awaiting your response': 'รอการตอบกลับของคุณ',
-  'Invite response failed': 'การตอบรับคำเชิญไม่สำเร็จ',
-  'No pending team invitations.': 'ไม่มีคำเชิญเข้าร่วมทีมที่รออยู่',
-  Invited: 'เชิญเมื่อ',
-  Accept: 'ยอมรับ',
-  Decline: 'ปฏิเสธ',
-  'My Teams': 'ทีมของฉัน',
-  'Active memberships': 'สมาชิกภาพที่ใช้งานอยู่',
-  'Unable to leave team': 'ไม่สามารถออกจากทีมได้',
-  'No teams yet': 'ยังไม่มีทีม',
-  'You are not a member of any team yet. Create one above to get started.':
-    'คุณยังไม่ได้เป็นสมาชิกของทีมใด สร้างทีมด้านบนเพื่อเริ่มต้น',
-  'Team name (2–120 characters)...': 'ชื่อทีม (2–120 ตัวอักษร)...',
-  'Saving...': 'กำลังบันทึก...',
-  Save: 'บันทึก',
-  'Delete this team?': 'ลบทีมนี้หรือไม่?',
-  'Confirm Delete': 'ยืนยันการลบ',
-  Rename: 'เปลี่ยนชื่อ',
-  'Delete Team': 'ลบทีม',
-  'Leaving...': 'กำลังออก...',
-  'Leave Team': 'ออกจากทีม',
-  Members: 'สมาชิก',
-  'Invite by email, display name, or user ID...': 'เชิญด้วยอีเมล ชื่อที่แสดง หรือรหัสผู้ใช้...',
-  'Inviting...': 'กำลังเชิญ...',
-  Invite: 'เชิญ',
-
-  // Admin & Moderation
-  'Failed to moderate dataset': 'จัดการชุดข้อมูลไม่สำเร็จ',
-  'Failed to moderate model': 'จัดการโมเดลไม่สำเร็จ',
-  'Failed to moderate notebook': 'จัดการโน้ตบุ๊กไม่สำเร็จ',
-  Scores: 'คะแนน',
-  'Admin roles are provisioned directly in the database by an operator and cannot be changed from this page.':
-    'บทบาทผู้ดูแลระบบถูกกำหนดโดยตรงในฐานข้อมูลโดยผู้ปฏิบัติการ และไม่สามารถเปลี่ยนจากหน้านี้ได้',
-  'No models found.': 'ไม่พบโมเดล',
-  Flag: 'ตั้งค่าสถานะ',
-  'No notebooks found.': 'ไม่พบโน้ตบุ๊ก',
-  Activate: 'เปิดใช้งาน',
-  Closed: 'ปิดแล้ว',
-  Completed: 'เสร็จสิ้น',
-  Disqualified: 'ถูกตัดสิทธิ์',
-  Draft: 'ฉบับร่าง',
-  Failed: 'ล้มเหลว',
-  'Failed to moderate benchmark submission': 'จัดการผลการส่งเข้าเกณฑ์มาตรฐานไม่สำเร็จ',
-  'Failed to update benchmark': 'อัปเดตเกณฑ์มาตรฐานไม่สำเร็จ',
-  Flagged: 'ถูกตั้งค่าสถานะ',
-  Hidden: 'ซ่อนอยู่',
-  Invalidate: 'ทำให้เป็นโมฆะ',
-  'Invalidated by admin moderation': 'ถูกตัดสิทธิ์โดยการตรวจสอบของผู้ดูแล',
-  'No benchmark submissions found.': 'ไม่พบผลการส่งเข้าเกณฑ์มาตรฐาน',
-  'No benchmarks found.': 'ไม่พบเกณฑ์มาตรฐาน',
-  'No datasets found.': 'ไม่พบชุดข้อมูล',
-  Private: 'ส่วนตัว',
-  Processing: 'กำลังประมวลผล',
-  Public: 'สาธารณะ',
-  Queued: 'อยู่ในคิว',
-  Restore: 'กู้คืน',
-  Score: 'คะแนน',
-  Scored: 'ให้คะแนนแล้ว',
-  'Unable to load records': 'ไม่สามารถโหลดรายการได้',
-  User: 'ผู้ใช้',
-  triplets: 'ทริปเปิล',
+export function syncDocumentLang(value: Lang = lang.value): void {
+  if (typeof document === 'undefined') return
+  document.documentElement.lang = value
 }
 
-export function t(text: string): string {
-  if (lang.value === 'en') return text
-  return th[text] ?? text
+function warnMissingKey(key: string): void {
+  if (warnedMissingKeys.has(key)) return
+  warnedMissingKeys.add(key)
+  try {
+    if (import.meta.env?.DEV && typeof console !== 'undefined') {
+      console.warn(`[i18n] Missing Thai translation for key: ${JSON.stringify(key)}`)
+    }
+  } catch {
+    // Running outside Vite (for example in a Bun script) has no import.meta.env.
+    return
+  }
+}
+
+function selectPlural(template: string, count: number | undefined): string {
+  if (count === undefined || !template.includes('|')) return template
+  const forms = template.split('|')
+  if (forms.length === 1) return forms[0]
+  if (forms.length === 2) return count === 1 ? forms[0] : forms[1]
+  if (count === 0) return forms[0]
+  if (count === 1) return forms[1]
+  return forms[2]
+}
+
+function interpolate(template: string, params?: TranslateParams): string {
+  if (!params) return template
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => {
+    const value = params[key]
+    return value === undefined || value === null ? match : String(value)
+  })
+}
+
+function normalizeParams(params?: TranslateParams | number): TranslateParams | undefined {
+  if (typeof params === 'number') return { n: params, count: params }
+  if (!params) return undefined
+  if (params.n !== undefined && params.count === undefined) return { ...params, count: params.n }
+  return params
+}
+
+function countFrom(params?: TranslateParams): number | undefined {
+  const raw = params?.n ?? params?.count
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    const parsed = Number(raw)
+    if (Number.isFinite(parsed)) return parsed
+  }
+  return undefined
+}
+
+function resolveTemplate(key: string, count: number | undefined): string {
+  if (lang.value === 'th') {
+    let template = th[key]
+    if (template === undefined && count !== undefined) {
+      template = th[`${key}#${count === 1 ? 'one' : 'other'}`]
+    }
+    if (template === undefined) {
+      warnMissingKey(key)
+      template = key
+    }
+    return selectPlural(template, count)
+  }
+  return selectPlural(key, count)
+}
+
+export function t(text: string, params?: TranslateParams | number): string {
+  const normalized = normalizeParams(params)
+  const template = resolveTemplate(text, countFrom(normalized))
+  return interpolate(template, normalized)
 }
 
 export function setLang(next: Lang): void {
   lang.value = next
-  localStorage.setItem(STORAGE_KEY, next)
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, next)
+  } catch (error) {
+    // Storage may be disabled; the in-memory language still switches.
+    console.warn('[i18n] Unable to persist language preference', error)
+  }
+  syncDocumentLang(next)
 }
 
 export function toggleLang(): void {
   setLang(lang.value === 'th' ? 'en' : 'th')
 }
+
+export function useLocale() {
+  return { lang, locale, t, setLang, toggleLang }
+}
+
+if (typeof document !== 'undefined') syncDocumentLang(lang.value)
+watch(lang, (value) => syncDocumentLang(value))

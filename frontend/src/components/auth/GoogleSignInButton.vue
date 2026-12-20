@@ -1,4 +1,5 @@
 <script lang="ts">
+import { t } from '@/composables/useLocale'
 interface GoogleCredentialResponse {
   credential?: string
 }
@@ -44,7 +45,7 @@ function loadGoogleScript(): Promise<void> {
       script.onerror = () => {
         googleScriptPromise = null
         script.remove()
-        reject(new Error('Failed to load Google Identity Services'))
+        reject(new Error(t('Failed to load Google Identity Services')))
       }
       document.head.appendChild(script)
     })

@@ -14,13 +14,36 @@ const selectedDomain = ref('all')
 const selectedNode = ref<any | null>(null)
 const showAllNodes = ref(false)
 
-const domains = [
-  { id: 'all', label: 'All Domains' },
-  { id: 'qkd', label: 'QKD & Cryptography' },
-  { id: 'computing', label: 'Quantum Computing' },
-  { id: 'sensing', label: 'Quantum Sensing' },
-  { id: 'policy', label: 'National Policy' },
-]
+const domains = computed(() => [
+  { id: 'all', label: t('All Domains') },
+  { id: 'qkd', label: t('QKD & Cryptography') },
+  { id: 'computing', label: t('Quantum Computing') },
+  { id: 'sensing', label: t('Quantum Sensing') },
+  { id: 'policy', label: t('National Policy') },
+])
+
+function nodeGroupLabel(group: string): string {
+  switch (group.toLowerCase()) {
+    case 'computing':
+      return t('Quantum Computing')
+    case 'fundamentals':
+      return t('Quantum Fundamentals')
+    case 'education':
+      return t('Quantum Education')
+    case 'policy':
+      return t('Policy & Industry')
+    case 'qkd':
+      return t('QKD & Cryptography')
+    case 'materials':
+      return t('Materials & Sensing')
+    case 'sensing':
+      return t('Quantum Sensing')
+    case 'not_applicable':
+      return t('Not applicable')
+    default:
+      return group
+  }
+}
 
 const baseGraphData = computed<NetworkData>(() => {
   if (!graphData.value) {
@@ -162,11 +185,13 @@ function onNodeClick(node: any) {
       >
         <div
           v-if="selectedNode"
-          class="absolute bottom-[calc(env(safe-area-inset-bottom)+92px)] left-4 right-4 z-20 flex max-h-[60%] flex-col justify-between rounded-md border border-subtle bg-surface p-5 text-primary shadow-popover md:bottom-5 md:left-auto md:right-5 md:max-h-[calc(100%-6rem)] md:w-96"
+          class="absolute bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-4 right-4 z-20 flex max-h-[60%] flex-col justify-between rounded-md border border-subtle bg-surface p-5 text-primary shadow-popover md:bottom-5 md:left-auto md:right-5 md:max-h-[calc(100%-6rem)] md:w-96"
         >
           <button
+            type="button"
+            :aria-label="t('Close')"
+            class="absolute right-4 top-4 z-10 h-10 w-10 rounded-full border border-subtle bg-surface-hover hover:bg-page text-secondary hover:text-primary flex items-center justify-center text-xs transition-colors cursor-pointer"
             @click="selectedNode = null"
-            class="absolute right-4 top-4 z-10 w-7 h-7 rounded-full border border-subtle bg-surface-hover hover:bg-page text-secondary hover:text-primary flex items-center justify-center text-xs transition-colors cursor-pointer"
           >
             ✕
           </button>
@@ -186,7 +211,7 @@ function onNodeClick(node: any) {
               </div>
               <div v-if="selectedNode.group" class="space-y-0.5">
                 <span class="text-xs text-muted">{{ t('Domain') }}</span>
-                <span class="text-success font-semibold text-sm block">{{ t(selectedNode.group) }}</span>
+                <span class="text-success font-semibold text-sm block">{{ nodeGroupLabel(selectedNode.group) }}</span>
               </div>
             </div>
 
@@ -201,7 +226,7 @@ function onNodeClick(node: any) {
           <div class="pt-3">
             <router-link
               :to="{ path: '/database', query: { q: selectedNode.label || selectedNode.id } }"
-              class="w-full py-2 px-3 rounded-sm bg-accent hover:bg-accent-hover text-white font-medium text-xs text-center transition-colors flex items-center justify-center gap-1.5 no-underline cursor-pointer"
+              class="w-full min-h-10 py-2 px-3 rounded-sm bg-accent hover:bg-accent-hover text-white font-medium text-xs text-center transition-colors flex items-center justify-center gap-1.5 no-underline cursor-pointer"
             >
               {{ t('Browse Related Sources ↗') }}
             </router-link>
@@ -211,12 +236,12 @@ function onNodeClick(node: any) {
 
       <div
         v-if="!selectedNode"
-        class="absolute bottom-[calc(env(safe-area-inset-bottom)+92px)] left-4 right-4 z-20 rounded-md border border-subtle bg-surface p-1 shadow-popover md:bottom-5 md:left-5 md:right-auto"
+        class="absolute bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-4 right-4 z-20 rounded-md border border-subtle bg-surface p-1 shadow-popover md:bottom-5 md:left-5 md:right-auto"
       >
         <Button
           variant="ghost"
           size="sm"
-          class="w-full md:w-auto"
+          class="w-full min-h-10 md:w-auto"
           @click="showAllNodes = !showAllNodes"
         >
           {{ showAllNodes ? t('Core network only') : t('Show all nodes') }}

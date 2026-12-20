@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { X } from 'lucide-vue-next'
+import { t } from '@/composables/useLocale'
 
 const props = withDefaults(
   defineProps<{
@@ -80,19 +81,19 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       v-if="isOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-page/80 backdrop-blur-sm"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-page/80 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       :aria-label="title || undefined"
       @click.self="handleBackdropClick"
     >
       <div
-        class="w-full rounded-lg border border-subtle bg-surface-card text-primary shadow-overlay flex flex-col max-h-[90vh]"
+        class="w-full rounded-t-2xl sm:rounded-lg border border-subtle bg-surface-card text-primary shadow-overlay flex flex-col max-h-[90dvh]"
         :class="sizeClasses[size]"
       >
         <header
           v-if="title || description || $slots.header"
-          class="flex items-start justify-between gap-4 border-b border-subtle px-5 py-4"
+          class="flex items-start justify-between gap-4 border-b border-subtle px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-4 sm:px-5"
         >
           <div class="min-w-0">
             <slot name="header">
@@ -106,21 +107,21 @@ onBeforeUnmount(() => {
           </div>
           <button
             type="button"
-            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer border-0 bg-transparent"
-            aria-label="Close modal"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer border-0 bg-transparent"
+            :aria-label="t('Close modal')"
             @click="closeModal"
           >
             <X class="h-4 w-4" />
           </button>
         </header>
 
-        <div class="flex-1 overflow-y-auto px-5 py-4">
+        <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
           <slot />
         </div>
 
         <footer
           v-if="$slots.footer"
-          class="flex items-center justify-end gap-2 border-t border-subtle px-5 py-3.5"
+          class="flex flex-col-reverse gap-2 border-t border-subtle px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-5 [&>*]:w-full sm:[&>*]:w-auto [&_button]:min-h-10"
         >
           <slot name="footer" />
         </footer>

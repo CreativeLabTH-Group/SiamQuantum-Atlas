@@ -22,6 +22,7 @@ import Badge from '@/components/ui/Badge.vue'
 import MarkdownRenderer from '@/components/ui/MarkdownRenderer.vue'
 import Modal from '@/components/ui/Modal.vue'
 import { getTagVariant } from '@/lib/tagStyle'
+import { formatNumber } from '@/lib/format'
 import { t } from '@/composables/useLocale'
 
 export interface DataExplorerSchema {
@@ -74,12 +75,20 @@ const props = withDefaults(
     owner: '',
     datasetHref: '',
     previewLocked: false,
-    previewLockedTitle: 'Preview restricted',
-    previewLockedDescription:
-      'Join this competition to view the dataset preview and download the official files.',
-    previewLockedCtaLabel: 'Join competition',
     previewLockedCtaHref: '',
   }
+)
+
+const previewLockedTitleText = computed(
+  () => props.previewLockedTitle ?? t('Preview restricted')
+)
+const previewLockedDescriptionText = computed(
+  () =>
+    props.previewLockedDescription ??
+    t('Join this competition to view the dataset preview and download the official files.')
+)
+const previewLockedCtaLabelText = computed(
+  () => props.previewLockedCtaLabel ?? t('Join competition')
 )
 
 const emit = defineEmits<{
@@ -123,9 +132,11 @@ function selectVersion(version: DataExplorerVersion) {
 
 function formatBytes(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined || Number.isNaN(bytes)) return '—'
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+  if (bytes < 1024) return `${formatNumber(bytes)} B`
+  if (bytes < 1024 * 1024) {
+    return `${formatNumber(bytes / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB`
+  }
+  return `${formatNumber(bytes / (1024 * 1024), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MB`
 }
 
 function extensionOf(fileName: string): string {
@@ -207,14 +218,14 @@ const rowCountValue = computed<number | null>(() => {
 })
 
 const rowCountLabel = computed(() =>
-  rowCountValue.value === null ? '—' : rowCountValue.value.toLocaleString()
+  rowCountValue.value === null ? '—' : formatNumber(rowCountValue.value)
 )
 
-const columnCountLabel = computed(() => previewColumns.value.length.toLocaleString())
+const columnCountLabel = computed(() => formatNumber(previewColumns.value.length))
 
 const fileCountLabel = computed(() => {
   const count = props.versions.length
-  return `${count} ${count === 1 ? 'file' : 'files'}`
+  return `${formatNumber(count)} ${count === 1 ? t('file') : t('files')}`
 })
 
 const totalSize = computed<number | null>(() => {
@@ -244,16 +255,18 @@ const emptyTitle = computed(() => {
 })
 
 const emptyLineOne = computed(() => {
-  if (isQasm.value) return 'This QASM artifact does not include tabular preview rows.'
+  if (isQasm.value) return t('This QASM artifact does not include tabular preview rows.')
   if (previewColumns.value.length > 0) {
-    return `Schema columns (${previewColumns.value.join(', ')}) are available, but no inline sample rows are embedded.`
+    return t('Schema columns ({columns}) are available, but no inline sample rows are embedded.', {
+      columns: previewColumns.value.join(', '),
+    })
   }
-  return 'This version publishes file metadata without inline preview rows.'
+  return t('This version publishes file metadata without inline preview rows.')
 })
 
 const emptyLineTwo = computed(() => {
-  if (isQasm.value) return 'Download the file to inspect circuit declarations and gate operations.'
-  return 'Download the file to inspect all rows and the complete artifact.'
+  if (isQasm.value) return t('Download the file to inspect circuit declarations and gate operations.')
+  return t('Download the file to inspect all rows and the complete artifact.')
 })
 
 const explorerOpen = ref(true)
@@ -353,7 +366,7 @@ async function copySha256() {
                   {{ selectedVersion?.file_name || '—' }}
                 </span>
                 <span class="text-xs text-muted">
-                  ({{ rowCountLabel }} rows, {{ columnCountLabel }} columns)
+                  {{ t('({rows} rows, {columns} columns)', { rows: rowCountLabel, columns: columnCountLabel }) }}
                 </span>
               </div>
               <div class="flex shrink-0 items-center gap-1.5">
@@ -361,7 +374,7 @@ async function copySha256() {
                   v-if="selectedDownloadUrl"
                   :href="selectedDownloadUrl"
                   download
-                  class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-subtle bg-page text-secondary no-underline transition-colors hover:bg-surface-hover hover:text-primary"
+                  class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-subtle bg-page text-secondary no-underline transition-colors hover:bg-surface-hover hover:text-primary"
                   :title="t('Download')"
                   :aria-label="t('Download')"
                 >
@@ -369,7 +382,7 @@ async function copySha256() {
                 </a>
                 <button
                   type="button"
-                  class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-subtle bg-page text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                  class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-subtle bg-page text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                   :title="t('Fullscreen')"
                   :aria-label="t('Fullscreen')"
                   @click="isFullscreenOpen = true"
@@ -378,7 +391,7 @@ async function copySha256() {
                 </button>
                 <button
                   type="button"
-                  class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-subtle bg-page text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                  class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-subtle bg-page text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                   :title="t('Toggle Explorer')"
                   :aria-label="t('Toggle Explorer')"
                   :aria-pressed="explorerOpen"
@@ -410,22 +423,22 @@ async function copySha256() {
                   <path d="M32 31v6" />
                   <circle cx="32" cy="29" r="1" />
                 </svg>
-                <p class="m-0 mt-4 text-sm font-medium text-primary">{{ previewLockedTitle }}</p>
+                <p class="m-0 mt-4 text-sm font-medium text-primary">{{ previewLockedTitleText }}</p>
                 <p class="m-0 mt-1 max-w-md text-xs leading-relaxed text-muted">
-                  {{ previewLockedDescription }}
+                  {{ previewLockedDescriptionText }}
                 </p>
                 <a
                   v-if="previewLockedCtaHref"
                   :href="previewLockedCtaHref"
                   class="mt-4 inline-flex h-9 items-center justify-center gap-2 rounded-full bg-accent px-5 text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover"
                 >
-                  {{ previewLockedCtaLabel }}
+                  {{ previewLockedCtaLabelText }}
                 </a>
                 <span
                   v-else
                   class="mt-4 inline-flex h-9 items-center justify-center gap-2 rounded-full bg-surface-card px-5 text-xs font-medium text-secondary"
                 >
-                  {{ previewLockedCtaLabel }}
+                  {{ previewLockedCtaLabelText }}
                 </span>
               </div>
 
@@ -673,7 +686,7 @@ async function copySha256() {
           <div class="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
             <span class="text-sm font-semibold text-primary">{{ selectedVersion?.file_name || '—' }}</span>
             <span class="text-xs text-muted">
-              ({{ rowCountLabel }} rows, {{ columnCountLabel }} columns)
+              {{ t('({rows} rows, {columns} columns)', { rows: rowCountLabel, columns: columnCountLabel }) }}
             </span>
           </div>
           <a

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Search, X } from 'lucide-vue-next'
+import { t } from '@/composables/useLocale'
 
 withDefaults(
   defineProps<{
@@ -9,8 +10,8 @@ withDefaults(
     clearable?: boolean
   }>(),
   {
-    placeholder: 'Search...',
-    ariaLabel: 'Search',
+    placeholder: '',
+    ariaLabel: '',
     clearable: true,
   }
 )
@@ -42,10 +43,10 @@ function handleClear() {
     <input
       :value="modelValue"
       type="search"
-      :placeholder="placeholder"
-      :aria-label="ariaLabel"
-      class="h-11 w-full min-w-0 rounded-full border border-subtle bg-surface-card pl-11 text-[14px] text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
-      :class="clearable && modelValue ? 'pr-10' : 'pr-4'"
+      :placeholder="placeholder || t('Search...')"
+      :aria-label="ariaLabel || t('Search')"
+      class="h-11 w-full min-w-0 rounded-full border border-subtle bg-surface-card pl-11 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none min-h-10"
+      :class="clearable && modelValue ? 'pr-12' : 'pr-4'"
       @input="onInput"
       @focus="emit('focus', $event)"
       @blur="emit('blur', $event)"
@@ -54,8 +55,8 @@ function handleClear() {
     <button
       v-if="clearable && modelValue"
       type="button"
-      class="absolute right-3 flex h-6 w-6 items-center justify-center rounded-full text-sqa-text-muted transition-colors hover:bg-sqa-surface-hover hover:text-sqa-text-primary cursor-pointer border-0 bg-transparent"
-      aria-label="Clear search"
+      class="absolute right-1 flex h-10 w-10 items-center justify-center rounded-full text-sqa-text-muted transition-colors hover:bg-sqa-surface-hover hover:text-sqa-text-primary cursor-pointer border-0 bg-transparent"
+      :aria-label="t('Clear search')"
       @click="handleClear"
     >
       <X class="h-3.5 w-3.5" />

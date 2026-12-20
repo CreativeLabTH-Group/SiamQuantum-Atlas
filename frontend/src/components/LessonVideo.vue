@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Clock } from 'lucide-vue-next'
+import { t } from '@/composables/useLocale'
 
 const props = defineProps<{
   provider?: 'youtube' | 'vimeo' | null
@@ -27,7 +28,7 @@ const embedSrc = computed(() => {
       <iframe
         :src="embedSrc"
         loading="lazy"
-        :title="title || 'Lesson video'"
+        :title="title || t('Lesson video')"
         allow="accelerometer; encrypted-media; picture-in-picture; fullscreen"
         referrerpolicy="strict-origin-when-cross-origin"
         sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
@@ -39,7 +40,7 @@ const embedSrc = computed(() => {
       class="mt-2.5 flex items-center gap-1.5 text-[13px] text-sqa-text-muted font-sans tabular-nums"
     >
       <Clock class="h-3.5 w-3.5" />
-      <span>{{ durationMinutes }} min</span>
+      <span>{{ t('{minutes} min', { minutes: durationMinutes }) }}</span>
     </div>
   </div>
 </template>

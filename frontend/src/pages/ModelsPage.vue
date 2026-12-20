@@ -13,6 +13,7 @@ import Alert from '@/components/ui/Alert.vue'
 import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { CardGridSkeleton, SectionHeader } from '@/components/ui'
+import Modal from '@/components/ui/Modal.vue'
 import PageHeroBanner from '@/components/ui/PageHeroBanner.vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import SearchInput from '@/components/ui/SearchInput.vue'
@@ -51,7 +52,7 @@ const frameworkOptions = computed(() => {
   const dynamic = Array.from(set)
     .sort((a, b) => a.localeCompare(b))
     .map((value) => ({ value, label: formatOptionLabel(value) }))
-  return [{ value: 'all', label: 'All Frameworks' }, ...dynamic]
+  return [{ value: 'all', label: t('All Frameworks') }, ...dynamic]
 })
 
 const taskTypeOptions = computed(() => {
@@ -63,7 +64,7 @@ const taskTypeOptions = computed(() => {
   const dynamic = Array.from(set)
     .sort((a, b) => a.localeCompare(b))
     .map((value) => ({ value, label: formatOptionLabel(value) }))
-  return [{ value: 'all', label: 'All Tasks' }, ...dynamic]
+  return [{ value: 'all', label: t('All Tasks') }, ...dynamic]
 })
 
 const licenseOptions = computed(() => {
@@ -75,7 +76,7 @@ const licenseOptions = computed(() => {
   const dynamic = Array.from(set)
     .sort((a, b) => a.localeCompare(b))
     .map((value) => ({ value, label: value }))
-  return [{ value: 'all', label: 'All Licenses' }, ...dynamic]
+  return [{ value: 'all', label: t('All Licenses') }, ...dynamic]
 })
 
 const filteredModels = computed<ModelItem[]>(() => {
@@ -167,7 +168,7 @@ async function handleCreateModel() {
     })
     const json = await res.json().catch(() => null)
     if (!res.ok || !json?.ok) {
-      throw new Error(json?.error?.message || 'Failed to create model')
+      throw new Error(json?.error?.message || t('Failed to create model'))
     }
     const created = json.data.model as ModelItem
     await queryClient.invalidateQueries({ queryKey: ['models'] })
@@ -180,7 +181,7 @@ async function handleCreateModel() {
     isCreateOpen.value = false
     router.push({ path: `/models/${encodeURIComponent(created.slug)}`, query: { owner: created.owner_id } })
   } catch (err: any) {
-    formError.value = err?.message || 'Failed to create model'
+    formError.value = err?.message || t('Failed to create model')
   } finally {
     isSubmitting.value = false
   }
@@ -204,7 +205,7 @@ async function handleCreateModel() {
             v-if="authUser"
             variant="primary"
             size="md"
-            class="rounded-full"
+            class="w-full justify-center rounded-full sm:w-auto"
             @click="openCreateModal"
           >
             <Plus class="w-4 h-4" />
@@ -213,18 +214,18 @@ async function handleCreateModel() {
           <router-link
             v-else
             :to="{ path: '/login', query: { redirect: '/models' } }"
-            class="no-underline"
+            class="block w-full no-underline sm:w-auto"
           >
-            <Button variant="primary" size="md" class="rounded-full">
+            <Button variant="primary" size="md" class="w-full justify-center rounded-full sm:w-auto">
               {{ t('Sign in to publish') }}
             </Button>
           </router-link>
           <router-link
             v-if="authUser"
             :to="authUser.handle ? `/u/${encodeURIComponent(authUser.handle)}?tab=models` : '/profile'"
-            class="no-underline"
+            class="block w-full no-underline sm:w-auto"
           >
-            <Button variant="secondary" size="md" class="rounded-full">
+            <Button variant="secondary" size="md" class="w-full justify-center rounded-full sm:w-auto">
               {{ t('Your Work') }}
             </Button>
           </router-link>
@@ -234,7 +235,6 @@ async function handleCreateModel() {
       <div>
         <SearchInput
           v-model="searchQuery"
-          class="[&_input]:h-11 [&_input]:rounded-full [&_input]:pl-11 [&_input]:pr-4 [&_input]:text-[14px]"
           :placeholder="t('Search models by title, framework, or task...')"
           :aria-label="t('Search models')"
         />
@@ -243,7 +243,7 @@ async function handleCreateModel() {
           <button
             v-if="isMine"
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-full border border-accent bg-accent/15 px-3.5 py-1.5 text-[13px] font-medium text-accent transition-colors hover:bg-accent/25 cursor-pointer"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-accent bg-accent/15 px-3.5 py-1.5 text-[13px] font-medium text-accent transition-colors hover:bg-accent/25 cursor-pointer"
             @click="clearMine"
           >
             {{ t('Your Work') }}
@@ -251,40 +251,40 @@ async function handleCreateModel() {
           </button>
 
           <Select v-model="selectedFramework">
-            <SelectTrigger class="h-auto w-auto rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 py-1.5 text-[13px] font-sans text-primary">
+            <SelectTrigger class="h-10 w-auto max-w-full rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 text-base md:text-sm font-sans text-primary">
               <SelectValue :placeholder="t('All Frameworks')" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem v-for="opt in frameworkOptions" :key="opt.value" :value="opt.value">
-                {{ t(opt.label) }}
+                {{ opt.label }}
               </SelectItem>
             </SelectContent>
           </Select>
 
           <Select v-model="selectedTaskType">
-            <SelectTrigger class="h-auto w-auto rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 py-1.5 text-[13px] font-sans text-primary">
+            <SelectTrigger class="h-10 w-auto max-w-full rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 text-base md:text-sm font-sans text-primary">
               <SelectValue :placeholder="t('All Tasks')" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem v-for="opt in taskTypeOptions" :key="opt.value" :value="opt.value">
-                {{ t(opt.label) }}
+                {{ opt.label }}
               </SelectItem>
             </SelectContent>
           </Select>
 
           <Select v-model="selectedLicense">
-            <SelectTrigger class="h-auto w-auto rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 py-1.5 text-[13px] font-sans text-primary">
+            <SelectTrigger class="h-10 w-auto max-w-full rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 text-base md:text-sm font-sans text-primary">
               <SelectValue :placeholder="t('All Licenses')" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem v-for="opt in licenseOptions" :key="opt.value" :value="opt.value">
-                {{ t(opt.label) }}
+                {{ opt.label }}
               </SelectItem>
             </SelectContent>
           </Select>
 
           <Select v-model="sortBy">
-            <SelectTrigger class="h-auto w-auto rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 py-1.5 text-[13px] font-sans text-primary">
+            <SelectTrigger class="h-10 w-auto max-w-full rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 text-base md:text-sm font-sans text-primary">
               <SelectValue :placeholder="t('Sort by')" />
             </SelectTrigger>
             <SelectContent>
@@ -297,7 +297,7 @@ async function handleCreateModel() {
           <button
             v-if="hasActiveFilters"
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-transparent hover:bg-surface-hover px-3.5 py-1.5 text-[13px] text-secondary hover:text-primary transition-colors cursor-pointer"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-subtle bg-transparent hover:bg-surface-hover px-3.5 py-1.5 text-[13px] text-secondary hover:text-primary transition-colors cursor-pointer"
             @click="resetFilters"
           >
             <X class="h-3.5 w-3.5" />
@@ -311,8 +311,8 @@ async function handleCreateModel() {
         <!-- Error State -->
         <Alert v-if="isError" variant="danger" class="mb-5" :title="t('Failed to load models')">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
-            <Button size="sm" @click="() => refetch()">
+            <span>{{ error instanceof Error ? error.message : t('Unknown error') }}</span>
+            <Button size="sm" class="min-h-10" @click="() => refetch()">
               {{ t('Retry') }}
             </Button>
           </div>
@@ -344,141 +344,128 @@ async function handleCreateModel() {
     </div>
 
     <!-- Create Model Modal -->
-    <Teleport to="body">
-      <div
-        v-if="isCreateOpen"
-        class="fixed inset-0 z-[1500] flex items-center justify-center bg-black/75 p-4"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="t('Create Model')"
-        @click.self="closeCreateModal"
-      >
-        <div class="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-sqa-md border border-subtle bg-surface-card p-6 text-primary shadow-popover">
-          <div class="mb-5 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5">
-              <Box class="h-5 w-5 text-white" />
-              <h2 class="m-0 text-xl font-medium tracking-tight">{{ t('Create Model') }}</h2>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Close"
-              @click="closeCreateModal"
+    <Modal
+      :open="isCreateOpen"
+      :title="t('Create Model')"
+      size="lg"
+      @close="closeCreateModal"
+    >
+      <template #header>
+        <div class="flex items-center gap-2.5">
+          <Box class="h-5 w-5 shrink-0 text-white" />
+          <h2 class="m-0 text-lg font-medium tracking-tight sm:text-xl">{{ t('Create Model') }}</h2>
+        </div>
+      </template>
+
+      <Alert v-if="formError" variant="danger" class="mb-4">
+        {{ formError }}
+      </Alert>
+
+      <form id="create-model-form" class="space-y-4" @submit.prevent="handleCreateModel">
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-secondary">
+            {{ t('Title') }} *
+          </label>
+          <input
+            v-model="formTitle"
+            type="text"
+            required
+            maxlength="200"
+            :placeholder="t('e.g. QAOA MaxCut Parameterized Ansatz')"
+            class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-secondary">
+              {{ t('Framework') }} *
+            </label>
+            <select
+              v-model="formFramework"
+              class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
             >
-              <X class="h-4 w-4 text-white" />
-            </Button>
+              <option value="qiskit">{{ t('qiskit') }}</option>
+              <option value="pennylane">{{ t('pennylane') }}</option>
+              <option value="cirq">{{ t('cirq') }}</option>
+              <option value="pytorch">{{ t('pytorch') }}</option>
+              <option value="tensorflow">{{ t('tensorflow') }}</option>
+              <option value="jax">{{ t('jax') }}</option>
+              <option value="onnx">{{ t('onnx') }}</option>
+            </select>
           </div>
 
-          <Alert v-if="formError" variant="danger" class="mb-4">
-            {{ formError }}
-          </Alert>
-
-          <form class="space-y-4" @submit.prevent="handleCreateModel">
-            <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">
-                {{ t('Title') }} *
-              </label>
-              <input
-                v-model="formTitle"
-                type="text"
-                required
-                maxlength="200"
-                :placeholder="t('e.g. QAOA MaxCut Parameterized Ansatz')"
-                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ t('Framework') }} *
-                </label>
-                <select
-                  v-model="formFramework"
-                  class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                >
-                  <option value="qiskit">qiskit</option>
-                  <option value="pennylane">pennylane</option>
-                  <option value="cirq">cirq</option>
-                  <option value="pytorch">pytorch</option>
-                  <option value="tensorflow">tensorflow</option>
-                  <option value="jax">jax</option>
-                  <option value="onnx">onnx</option>
-                </select>
-              </div>
-
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ t('Task Type') }} *
-                </label>
-                <input
-                  v-model="formTaskType"
-                  type="text"
-                  required
-                  maxlength="64"
-                  placeholder="circuit-synthesis"
-                  class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ t('Visibility') }}
-                </label>
-                <select
-                  v-model="formVisibility"
-                  class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                >
-                  <option value="public">{{ t('Public') }}</option>
-                  <option value="private">{{ t('Private') }}</option>
-                </select>
-              </div>
-
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ t('License') }} *
-                </label>
-                <input
-                  v-model="formLicense"
-                  type="text"
-                  required
-                  maxlength="64"
-                  placeholder="Apache-2.0"
-                  class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">
-                {{ t('Summary') }}
-              </label>
-              <textarea
-                v-model="formSummary"
-                rows="3"
-                maxlength="500"
-                :placeholder="t('Architecture, training corpus, and benchmark notes')"
-                class="w-full rounded-sqa-sm border border-subtle bg-page p-3 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-
-            <div class="flex items-center justify-end gap-3 pt-2">
-              <Button variant="secondary" type="button" @click="closeCreateModal">
-                {{ t('Cancel') }}
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                :disabled="isSubmitting"
-              >
-                {{ isSubmitting ? t('Creating...') : t('Create Model') }}
-              </Button>
-            </div>
-          </form>
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-secondary">
+              {{ t('Task Type') }} *
+            </label>
+            <input
+              v-model="formTaskType"
+              type="text"
+              required
+              maxlength="64"
+              :placeholder="t('circuit-synthesis')"
+              class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+          </div>
         </div>
-      </div>
-    </Teleport>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-secondary">
+              {{ t('Visibility') }}
+            </label>
+            <select
+              v-model="formVisibility"
+              class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="public">{{ t('Public') }}</option>
+              <option value="private">{{ t('Private') }}</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-secondary">
+              {{ t('License') }} *
+            </label>
+            <input
+              v-model="formLicense"
+              type="text"
+              required
+              maxlength="64"
+              placeholder="Apache-2.0"
+              class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-secondary">
+            {{ t('Summary') }}
+          </label>
+          <textarea
+            v-model="formSummary"
+            rows="3"
+            maxlength="500"
+            :placeholder="t('Architecture, training corpus, and benchmark notes')"
+            class="w-full rounded-sqa-sm border border-subtle bg-page p-3 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+      </form>
+
+      <template #footer>
+        <Button variant="secondary" type="button" @click="closeCreateModal">
+          {{ t('Cancel') }}
+        </Button>
+        <Button
+          type="submit"
+          form="create-model-form"
+          variant="primary"
+          :disabled="isSubmitting"
+        >
+          {{ isSubmitting ? t('Creating...') : t('Create Model') }}
+        </Button>
+      </template>
+    </Modal>
   </PageShell>
 </template>

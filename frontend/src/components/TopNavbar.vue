@@ -52,6 +52,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'open-profile'): void
   (e: 'open-drawer'): void
+  (e: 'open-search'): void
 }>()
 
 const router = useRouter()
@@ -235,27 +236,35 @@ onUnmounted(() => {
   <header
     class="sticky top-0 z-30 flex h-14 shrink-0 items-center bg-sidebar"
   >
-    <div class="mx-auto flex w-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
-    <!-- Left: Mobile Drawer Toggle -->
-    <div class="flex shrink-0 items-center gap-2 md:hidden">
+    <div class="mx-auto flex w-full max-w-[1280px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:px-10">
+    <!-- Left: Mobile Drawer Toggle + Mobile Search Trigger -->
+    <div class="flex shrink-0 items-center gap-1.5 sm:gap-2 md:hidden">
       <button
         type="button"
-        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-subtle bg-surface-card text-sqa-text-secondary transition-colors hover:bg-surface-hover hover:text-sqa-text-primary cursor-pointer md:hidden"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-subtle bg-surface-card text-sqa-text-secondary transition-colors hover:bg-surface-hover hover:text-sqa-text-primary cursor-pointer"
         :aria-label="t('Open navigation menu')"
         :aria-expanded="isDrawerOpen"
         @click="emit('open-drawer')"
       >
         <Menu class="h-4 w-4 text-white" />
       </button>
+      <button
+        type="button"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-subtle bg-surface-card text-sqa-text-secondary transition-colors hover:bg-surface-hover hover:text-sqa-text-primary cursor-pointer sm:hidden"
+        :aria-label="t('Search')"
+        @click="emit('open-search')"
+      >
+        <Search class="h-4 w-4 text-white" />
+      </button>
     </div>
 
     <!-- Full-Width Pill Search Bar -->
-    <div ref="searchContainerRef" class="relative min-w-0 flex-1">
+    <div ref="searchContainerRef" class="relative hidden min-w-0 flex-1 sm:block">
         <form @submit.prevent="submitSearch" class="relative flex w-full min-w-0 items-center">
           <SearchInput
             v-model="searchInput"
-            placeholder="Search datasets, models, benchmarks..."
-            aria-label="Search"
+            :placeholder="t('Search datasets, models, benchmarks...')"
+            :aria-label="t('Search')"
             class="[&_input]:h-11 [&_input]:rounded-full [&_input]:border [&_input]:border-subtle [&_input]:bg-surface-card [&_input]:hover:bg-surface-hover [&_input]:focus:bg-surface-hover"
             @focus="isSearchFocused = true"
             @escape="isSearchFocused = false"
@@ -356,17 +365,17 @@ onUnmounted(() => {
       </div>
 
     <!-- Right: Utility Area (Language, Notifications, Auth/Profile) -->
-    <div class="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+    <div class="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
       <!-- Language Switcher -->
       <AppTooltip :content="t('Switch language')" side="bottom">
         <button
           type="button"
-          class="flex h-10 items-center gap-1.5 rounded-full border border-subtle bg-surface-card px-3 text-xs font-medium text-sqa-text-secondary transition-colors hover:bg-surface-hover hover:text-sqa-text-primary cursor-pointer"
+          class="flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-subtle bg-surface-card p-0 text-xs font-medium text-sqa-text-secondary transition-colors hover:bg-surface-hover hover:text-sqa-text-primary cursor-pointer sm:w-auto sm:px-3"
           :aria-label="t('Switch language')"
           @click="toggleLang"
         >
           <Globe class="h-4 w-4 shrink-0 text-white" />
-          <span class="uppercase">{{ lang === 'th' ? 'TH' : 'EN' }}</span>
+          <span class="hidden uppercase sm:inline">{{ lang === 'th' ? 'TH' : 'EN' }}</span>
         </button>
       </AppTooltip>
 
@@ -390,7 +399,7 @@ onUnmounted(() => {
       <div v-if="isSignedIn" ref="profileMenuContainerRef" class="relative">
         <button
           type="button"
-          class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-subtle p-0 transition-colors cursor-pointer"
+          class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-subtle p-0 transition-colors cursor-pointer"
           :class="
             isProfileMenuOpen
               ? 'bg-surface-hover text-sqa-text-primary'
@@ -416,7 +425,7 @@ onUnmounted(() => {
               {{ profileName }}
             </p>
             <p v-if="profileRole" class="m-0 truncate text-xs text-sqa-text-muted">
-              {{ t(profileRole) }}
+              {{ profileRole }}
             </p>
           </div>
 
@@ -477,14 +486,14 @@ onUnmounted(() => {
       </div>
 
       <!-- Signed-out: Sign in (Ghost) + Sign Up (Primary Siam Blue) -->
-      <div v-else class="flex shrink-0 items-center gap-1.5">
+      <div v-else class="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <router-link to="/login" class="hidden sm:inline-block no-underline shrink-0">
-          <Button variant="ghost" size="md" class="rounded-full whitespace-nowrap px-4 lg:px-6">
+          <Button variant="ghost" size="md" class="min-h-10 rounded-full whitespace-nowrap px-4 lg:px-6">
             {{ t('Sign in') }}
           </Button>
         </router-link>
         <router-link to="/login?mode=register" class="no-underline shrink-0">
-          <Button variant="primary" size="md" class="rounded-full whitespace-nowrap px-4 sm:px-5 lg:px-6">
+          <Button variant="primary" size="md" class="min-h-10 rounded-full whitespace-nowrap px-4 sm:px-5 lg:px-6">
             {{ t('Sign Up') }}
           </Button>
         </router-link>

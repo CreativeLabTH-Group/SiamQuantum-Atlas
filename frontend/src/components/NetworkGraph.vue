@@ -16,6 +16,25 @@ const emit = defineEmits<{
 const containerRef = ref<HTMLDivElement | null>(null)
 let graphInstance: any = null
 let resizeObserver: ResizeObserver | null = null
+let resizeFrame = 0
+let pendingSize: { width: number; height: number } | null = null
+let disposed = false
+
+function readThemeColor(token: string, fallback: string) {
+  if (typeof document === 'undefined') return fallback
+  return getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback
+}
+
+function graphPalette() {
+  const canvas = getCanvasColor()
+  return {
+    high: readThemeColor('--sqa-text-primary', canvas),
+    medium: readThemeColor('--sqa-blue', canvas),
+    low: readThemeColor('--sqa-blue-hover', canvas),
+    deep: readThemeColor('--sqa-blue-active', canvas),
+    link: readThemeColor('--sqa-blue-subtle', canvas),
+  }
+}
 
 function getClonedData() {
   return {
@@ -32,16 +51,22 @@ async function initGraph() {
   if (!containerRef.value) return
 
   const ForceGraph: any = (await import('force-graph')).default
+  const container = containerRef.value
+  if (!container || disposed) return
 
   if (graphInstance) {
     graphInstance._destructor?.()
+    graphInstance = null
   }
+  resizeObserver?.disconnect()
+  resizeObserver = null
 
-  const width = containerRef.value.clientWidth || window.innerWidth
-  const height = containerRef.value.clientHeight || window.innerHeight
+  const width = Math.max(1, container.clientWidth)
+  const height = Math.max(1, container.clientHeight)
   const compact = width < 768
+  const palette = graphPalette()
 
-  graphInstance = ForceGraph()(containerRef.value)
+  graphInstance = ForceGraph()(container)
     .backgroundColor(getCanvasColor())
     .width(width)
     .height(height)
@@ -51,15 +76,15 @@ async function initGraph() {
     .nodeRelSize(compact ? 2.2 : 3.2)
     .nodeColor((node: GraphNode) => {
       const value = Number(node.val ?? 1)
-      if (value >= 20) return '#e0f2fe'
-      if (value >= 8) return '#8fd5ec'
-      if (value >= 3) return '#329dd2'
-      return '#329dd2'
+      if (value >= 20) return palette.high
+      if (value >= 8) return palette.medium
+      if (value >= 3) return palette.low
+      return palette.deep
     })
     .linkSource('source')
     .linkTarget('target')
     .linkLabel('label')
-    .linkColor(() => 'rgba(96, 165, 250, 0.24)')
+    .linkColor(() => palette.link)
     .linkWidth(0.9)
     .cooldownTicks(300)
     .cooldownTime(6000)
@@ -79,13 +104,19 @@ async function initGraph() {
   resizeObserver = new ResizeObserver((entries) => {
     for (const entry of entries) {
       const { width: w, height: h } = entry.contentRect
-      if (w > 0 && h > 0 && graphInstance) {
-        graphInstance.width(w)
-        graphInstance.height(h)
-      }
+      if (w <= 0 || h <= 0) continue
+      pendingSize = { width: Math.max(1, Math.floor(w)), height: Math.max(1, Math.floor(h)) }
+      if (resizeFrame) continue
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0
+        const size = pendingSize
+        pendingSize = null
+        if (!graphInstance || !size) return
+        graphInstance.width(size.width).height(size.height)
+      })
     }
   })
-  resizeObserver.observe(containerRef.value)
+  resizeObserver.observe(container)
 }
 
 watch(
@@ -118,22 +149,45 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  disposed = true
+  if (resizeFrame) cancelAnimationFrame(resizeFrame)
+  resizeFrame = 0
   if (resizeObserver) {
     resizeObserver.disconnect()
+    resizeObserver = null
   }
-  if (graphInstance && graphInstance._destructor) {
-    graphInstance._destructor()
+  if (graphInstance) {
+    graphInstance._destructor?.()
+    graphInstance = null
   }
+  pendingSize = null
 })
 </script>
 
 <template>
-  <div ref="containerRef" class="graph-enter relative h-full w-full overflow-hidden bg-page" />
+  <div ref="containerRef" class="graph-enter relative h-full min-h-0 w-full min-w-0 overflow-hidden bg-page" />
 </template>
 
 <style scoped>
 .graph-enter {
   animation: graph-enter 700ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.graph-enter :deep(canvas) {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.graph-enter :deep(.float-tooltip-kap) {
+  max-width: min(16rem, calc(100% - 1rem));
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--sqa-text-primary);
+  background: var(--sqa-surface-elevated);
+  border: 1px solid var(--sqa-border);
+  border-radius: var(--sqa-radius-sm);
+  box-shadow: var(--sqa-shadow-overlay);
 }
 
 @keyframes graph-enter {

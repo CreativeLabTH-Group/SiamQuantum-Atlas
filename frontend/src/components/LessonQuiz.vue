@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { CheckCircle2, Lock, RotateCcw, XCircle } from 'lucide-vue-next'
 import { Alert, Button, DetailSection, MarkdownRenderer } from '@/components/ui'
+import { t } from '@/composables/useLocale'
 import {
   useSubmitLessonQuizMutation,
   type LessonQuizQuestion,
@@ -120,13 +121,13 @@ async function handleSubmit() {
       emit('completed')
     }
   } catch (err) {
-    submitError.value = err instanceof Error ? err.message : 'Failed to submit quiz'
+    submitError.value = err instanceof Error ? err.message : t('Failed to submit quiz')
   }
 }
 </script>
 
 <template>
-  <DetailSection v-if="questions && questions.length > 0" id="quiz" title="Check your understanding">
+  <DetailSection v-if="questions && questions.length > 0" id="quiz" :title="t('Check your understanding')">
     <div class="space-y-6">
       <div
         v-for="(q, qIndex) in questions"
@@ -136,10 +137,10 @@ async function handleSubmit() {
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2 text-xs text-sqa-text-secondary">
             <span class="font-medium text-primary font-sans tabular-nums">
-              Question {{ qIndex + 1 }} of {{ questions.length }}
+              {{ t('Question {current} of {total}', { current: qIndex + 1, total: questions.length }) }}
             </span>
             <span v-if="q.kind === 'multi'" class="text-sqa-text-muted">
-              Select all that apply
+              {{ t('Select all that apply') }}
             </span>
           </div>
 
@@ -150,7 +151,7 @@ async function handleSubmit() {
           >
             <CheckCircle2 v-if="resultByQuestionId.get(q.id)?.correct" class="h-3.5 w-3.5" />
             <XCircle v-else class="h-3.5 w-3.5" />
-            {{ resultByQuestionId.get(q.id)?.correct ? 'Correct' : 'Incorrect' }}
+            {{ resultByQuestionId.get(q.id)?.correct ? t('Correct') : t('Incorrect') }}
           </span>
         </div>
 
@@ -171,7 +172,7 @@ async function handleSubmit() {
               :name="`quiz-question-${q.id}`"
               :checked="isOptionSelected(q.id, optIdx)"
               :disabled="submitResult !== null || !isSignedIn"
-              class="mt-1 h-4 w-4 shrink-0 accent-accent cursor-pointer disabled:cursor-default"
+              class="mt-1 h-4 w-4 shrink-0 accent-accent cursor-pointer disabled:cursor-default text-base md:text-sm min-h-10"
               @change="selectOption(q, optIdx)"
             />
             <span class="text-sm text-primary leading-relaxed">{{ opt }}</span>
@@ -197,7 +198,7 @@ async function handleSubmit() {
             class="inline-flex items-center gap-2 rounded-full border border-subtle bg-surface-card px-5 py-2 text-sm font-medium text-primary hover:bg-surface-hover transition-colors no-underline"
           >
             <Lock class="h-4 w-4" />
-            Sign in to submit quiz
+            {{ t('Sign in to submit quiz') }}
           </RouterLink>
         </template>
 
@@ -209,10 +210,10 @@ async function handleSubmit() {
               :disabled="submitMutation.isPending.value || !hasAllAnswered"
               @click="handleSubmit"
             >
-              {{ submitMutation.isPending.value ? 'Checking...' : 'Check answers' }}
+              {{ submitMutation.isPending.value ? t('Checking...') : t('Check answers') }}
             </Button>
             <span v-if="!hasAllAnswered" class="text-xs text-sqa-text-muted">
-              Answer all questions to submit
+              {{ t('Answer all questions to submit') }}
             </span>
           </div>
         </template>
@@ -223,16 +224,16 @@ async function handleSubmit() {
               <CheckCircle2 v-if="submitResult.passed" class="h-4 w-4 text-success shrink-0" />
               <XCircle v-else class="h-4 w-4 text-danger shrink-0" />
               <span class="font-semibold text-primary">
-                Score: {{ submitResult.score }} / {{ submitResult.total }}
+                {{ t('Score: {score} / {total}', { score: submitResult.score, total: submitResult.total }) }}
               </span>
               <span :class="submitResult.passed ? 'text-success' : 'text-secondary'">
-                {{ submitResult.passed ? 'Passed — lesson completed' : 'Review highlighted answers and try again' }}
+                {{ submitResult.passed ? t('Passed — lesson completed') : t('Review highlighted answers and try again') }}
               </span>
             </div>
 
             <Button variant="outline" size="md" @click="resetQuiz">
               <RotateCcw class="h-4 w-4" />
-              Try again
+              {{ t('Try again') }}
             </Button>
           </div>
         </template>

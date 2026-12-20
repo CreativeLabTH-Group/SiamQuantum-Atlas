@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, BookOpen, Boxes, Code2, Database, FileText, Globe, Trophy } from 'lucide-vue-next'
+import { t } from '@/composables/useLocale'
 
 export interface DetailTabItem {
   id: string
@@ -132,15 +133,15 @@ function onAvatarError(event: Event) {
       </RouterLink>
 
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2.5 text-xs text-secondary min-w-0">
+        <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2.5 text-xs text-secondary">
           <RouterLink
             v-if="(hostName || hostAvatar !== undefined) && authorTo"
             :to="authorTo"
-            class="inline-flex items-center gap-2 text-secondary hover:text-accent hover:underline transition-colors no-underline min-w-0"
+            class="inline-flex min-h-10 min-w-0 items-center gap-2 text-secondary hover:text-accent hover:underline transition-colors no-underline"
           >
             <img
               :src="hostAvatar || '/default-avatar.svg'"
-              :alt="hostName || 'Host avatar'"
+              :alt="hostName || t('Host avatar')"
               class="w-5 h-5 rounded-full object-cover shrink-0 bg-surface"
               @error="onAvatarError"
             />
@@ -148,11 +149,11 @@ function onAvatarError(event: Event) {
           </RouterLink>
           <div
             v-else-if="hostName || hostAvatar !== undefined"
-            class="inline-flex items-center gap-1.5 min-w-0"
+            class="inline-flex min-h-10 items-center gap-1.5 min-w-0"
           >
             <img
               :src="hostAvatar || '/default-avatar.svg'"
-              :alt="hostName || 'Host avatar'"
+              :alt="hostName || t('Host avatar')"
               class="w-5 h-5 rounded-full object-cover shrink-0 bg-surface"
               @error="onAvatarError"
             />
@@ -164,10 +165,13 @@ function onAvatarError(event: Event) {
             class="text-muted"
             aria-hidden="true"
           >·</span>
-          <span v-if="metaLine" class="text-muted truncate">{{ metaLine }}</span>
+          <span v-if="metaLine" class="min-w-0 truncate text-muted">{{ metaLine }}</span>
         </div>
 
-        <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2 shrink-0">
+        <div
+          v-if="$slots.actions"
+          class="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:shrink-0"
+        >
           <slot name="actions" />
         </div>
       </div>
@@ -177,7 +181,7 @@ function onAvatarError(event: Event) {
             <div class="flex items-start gap-2.5">
               <div class="min-w-0 flex-1">
                 <slot name="title">
-                  <h1 class="text-[28px] sm:text-[32px] font-semibold text-primary tracking-tight leading-tight m-0">
+                  <h1 class="text-[28px] sm:text-[32px] font-semibold text-primary tracking-tight leading-tight m-0 break-words">
                     {{ title }}
                   </h1>
                 </slot>
@@ -187,7 +191,7 @@ function onAvatarError(event: Event) {
               </div>
             </div>
             <slot name="description">
-              <p v-if="description" class="text-sm text-secondary mt-1.5 mb-0">
+              <p v-if="description" class="text-sm text-secondary mt-1.5 mb-0 break-words">
                 {{ description }}
               </p>
             </slot>
@@ -198,7 +202,7 @@ function onAvatarError(event: Event) {
                   :href="item.href"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex items-center gap-1.5 text-[13px] font-medium text-sqa-text-secondary hover:text-white transition-colors duration-150 no-underline"
+                  class="inline-flex min-h-10 items-center gap-1.5 text-[13px] font-medium text-sqa-text-secondary hover:text-white transition-colors duration-150 no-underline"
                 >
                   <component :is="linkIcons[item.icon ?? 'website']" class="w-4 h-4 shrink-0" />
                   <span>{{ item.label }}</span>
@@ -206,7 +210,7 @@ function onAvatarError(event: Event) {
                 <RouterLink
                   v-else-if="item.to"
                   :to="item.to"
-                  class="inline-flex items-center gap-1.5 text-[13px] font-medium text-sqa-text-secondary hover:text-white transition-colors duration-150 no-underline"
+                  class="inline-flex min-h-10 items-center gap-1.5 text-[13px] font-medium text-sqa-text-secondary hover:text-white transition-colors duration-150 no-underline"
                 >
                   <component :is="linkIcons[item.icon ?? 'website']" class="w-4 h-4 shrink-0" />
                   <span>{{ item.label }}</span>
@@ -214,7 +218,7 @@ function onAvatarError(event: Event) {
                 <button
                   v-else-if="item.tab"
                   type="button"
-                  class="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-[13px] font-medium text-sqa-text-secondary hover:text-white transition-colors duration-150 cursor-pointer"
+                  class="inline-flex min-h-10 items-center gap-1.5 bg-transparent border-0 p-0 text-[13px] font-medium text-sqa-text-secondary hover:text-white transition-colors duration-150 cursor-pointer"
                   @click="selectTab(item.tab)"
                 >
                   <component :is="linkIcons[item.icon ?? 'website']" class="w-4 h-4 shrink-0" />
@@ -245,14 +249,17 @@ function onAvatarError(event: Event) {
           :class="
             isCompactVisible
               ? tabs.length > 0
-                ? 'max-h-20 opacity-100 pt-3 pb-2'
-                : 'max-h-20 opacity-100 py-3'
+                ? 'max-h-40 opacity-100 pt-3 pb-2'
+                : 'max-h-40 opacity-100 py-3'
               : 'max-h-0 opacity-0 py-0 pointer-events-none'
           "
         >
-          <div class="flex items-center justify-between gap-4">
-            <h2 class="text-[24px] leading-snug font-semibold text-white truncate m-0">{{ title }}</h2>
-            <div v-if="$slots.actions" class="flex items-center gap-2 shrink-0">
+          <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+            <h2 class="m-0 min-w-0 flex-1 basis-full text-[20px] leading-snug font-semibold text-white truncate sm:basis-auto sm:text-[24px]">{{ title }}</h2>
+            <div
+              v-if="$slots.actions"
+              class="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:shrink-0"
+            >
               <slot name="actions" />
             </div>
           </div>
@@ -261,7 +268,7 @@ function onAvatarError(event: Event) {
         <div
           v-if="tabs.length > 0"
           role="tablist"
-          class="flex items-center gap-7 overflow-x-auto no-scrollbar"
+          class="flex items-center gap-4 overflow-x-auto no-scrollbar sm:gap-7"
         >
           <button
             v-for="tab in tabs"
@@ -269,7 +276,7 @@ function onAvatarError(event: Event) {
             type="button"
             role="tab"
             :aria-selected="activeTab === tab.id"
-            class="relative pb-3.5 pt-2 text-[14px] leading-5 whitespace-nowrap transition-colors duration-150 cursor-pointer flex items-center gap-1.5 bg-transparent border-0"
+            class="relative min-h-10 shrink-0 pb-3.5 pt-2 text-[14px] leading-5 whitespace-nowrap transition-colors duration-150 cursor-pointer flex items-center gap-1.5 bg-transparent border-0"
             :class="
               activeTab === tab.id
                 ? 'font-semibold text-white'
@@ -299,7 +306,7 @@ function onAvatarError(event: Event) {
         <main :class="fullWidth ? 'lg:col-span-12 min-w-0' : 'lg:col-span-8 min-w-0'">
           <slot />
         </main>
-        <aside v-if="!fullWidth" class="lg:col-span-4 space-y-6">
+        <aside v-if="!fullWidth" class="lg:col-span-4 min-w-0 space-y-6">
           <slot name="sidebar" />
         </aside>
       </div>

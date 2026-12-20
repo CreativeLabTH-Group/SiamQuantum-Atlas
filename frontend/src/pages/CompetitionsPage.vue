@@ -20,6 +20,7 @@ import Alert from '@/components/ui/Alert.vue'
 import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { CardGridSkeleton, SectionHeader } from '@/components/ui'
+import Modal from '@/components/ui/Modal.vue'
 import PageHeroBanner from '@/components/ui/PageHeroBanner.vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -40,11 +41,11 @@ const selectedMetric = ref('all')
 const currentPage = ref(1)
 const pageSize = 12
 
-const statusOptions = [
-  { value: 'all', label: 'All Statuses' },
-  { value: 'active', label: 'Active' },
-  { value: 'closed', label: 'Closed' },
-] as const
+const statusOptions = computed(() => [
+  { value: 'all', label: t('All Statuses') },
+  { value: 'active', label: t('Active') },
+  { value: 'closed', label: t('Closed') },
+] as const)
 
 let debounceTimer: ReturnType<typeof setTimeout> | undefined
 watch(searchQuery, (val) => {
@@ -90,7 +91,7 @@ async function handleQuickJoin(c: CompetitionCardItem) {
       owner: c.owner?.id ?? c.owner_id ?? undefined,
     })
   } catch (err) {
-    joinError.value = err instanceof Error ? err.message : 'Failed to join competition.'
+    joinError.value = err instanceof Error ? err.message : t('Failed to join competition.')
   } finally {
     joiningSlug.value = null
   }
@@ -131,25 +132,25 @@ watch(formTaskType, (task) => {
 const metricOptions = computed(() => {
   if (formTaskType.value === 'classification') {
     return [
-      { value: 'accuracy', label: 'Accuracy (desc)' },
-      { value: 'f1', label: 'F1 Score (desc)' },
+      { value: 'accuracy', label: t('Accuracy (desc)') },
+      { value: 'f1', label: t('F1 Score (desc)') },
     ]
   }
   if (formTaskType.value === 'regression') {
     return [
-      { value: 'rmse', label: 'RMSE (asc)' },
-      { value: 'fidelity', label: 'Fidelity (desc)' },
+      { value: 'rmse', label: t('RMSE (asc)') },
+      { value: 'fidelity', label: t('Fidelity (desc)') },
     ]
   }
-  return [{ value: 'gate_count', label: 'Gate Count (asc)' }]
+  return [{ value: 'gate_count', label: t('Gate Count (asc)') }]
 })
 
 const slugValidationError = computed(() => {
   const raw = formSlug.value.trim()
   if (!raw) return ''
-  if (raw.length > 80) return 'Slug must be 80 characters or fewer.'
+  if (raw.length > 80) return t('Slug must be 80 characters or fewer.')
   if (!SLUG_REGEX.test(raw)) {
-    return 'Slug must use lowercase letters, numbers, and hyphens (e.g. qaoa-maxcut-2026).'
+    return t('Slug must use lowercase letters, numbers, and hyphens (e.g. qaoa-maxcut-2026).')
   }
   return ''
 })
@@ -206,7 +207,7 @@ function toIsoDatetime(localVal: string): string | null {
 async function handleCreateSubmit() {
   formError.value = ''
   if (!formTitle.value.trim()) {
-    formError.value = 'Competition title is required.'
+    formError.value = t('Competition title is required.')
     return
   }
   if (slugValidationError.value) {
@@ -216,18 +217,18 @@ async function handleCreateSubmit() {
 
   const datasetIdNum = formDatasetId.value !== 'none' ? Number(formDatasetId.value) : null
   if (formMetricName.value !== 'gate_count' && !datasetIdNum) {
-    formError.value = 'Select a ground truth dataset for this metric (or use QASM / Gate Count).'
+    formError.value = t('Select a ground truth dataset for this metric (or use QASM / Gate Count).')
     return
   }
 
   const userLimitNum = formUserLimit.value.trim() ? Number(formUserLimit.value.trim()) : null
   const teamLimitNum = formTeamLimit.value.trim() ? Number(formTeamLimit.value.trim()) : null
   if (userLimitNum !== null && (!Number.isInteger(userLimitNum) || userLimitNum < 1)) {
-    formError.value = 'Submission limit per user must be a positive integer.'
+    formError.value = t('Submission limit per user must be a positive integer.')
     return
   }
   if (teamLimitNum !== null && (!Number.isInteger(teamLimitNum) || teamLimitNum < 1)) {
-    formError.value = 'Submission limit per team must be a positive integer.'
+    formError.value = t('Submission limit per team must be a positive integer.')
     return
   }
 
@@ -254,7 +255,7 @@ async function handleCreateSubmit() {
     })
   } catch (err) {
     const e = err as Error & { code?: string; status?: number }
-    formError.value = e.message || 'Failed to create competition.'
+    formError.value = e.message || t('Failed to create competition.')
   }
 }
 </script>
@@ -275,7 +276,7 @@ async function handleCreateSubmit() {
             v-if="isAdmin"
             variant="primary"
             size="md"
-            class="rounded-full"
+            class="w-full justify-center rounded-full sm:w-auto"
             @click="openCreateModal"
           >
             <Plus class="w-4 h-4" />
@@ -284,9 +285,9 @@ async function handleCreateSubmit() {
           <router-link
             v-if="currentUser"
             :to="currentUser.handle ? `/u/${encodeURIComponent(currentUser.handle)}?tab=competitions` : '/profile'"
-            class="no-underline"
+            class="block w-full no-underline sm:w-auto"
           >
-            <Button variant="secondary" size="md" class="rounded-full">
+            <Button variant="secondary" size="md" class="w-full justify-center rounded-full sm:w-auto">
               {{ t('Your Work') }}
             </Button>
           </router-link>
@@ -305,13 +306,13 @@ async function handleCreateSubmit() {
             type="search"
             :placeholder="t('Search competitions by title or description...')"
             :aria-label="t('Search competitions')"
-            class="w-full h-11 rounded-full border border-subtle bg-surface-card pl-11 text-[14px] text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
-            :class="searchQuery ? 'pr-10' : 'pr-4'"
+            class="w-full h-11 rounded-full border border-subtle bg-surface-card pl-11 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none min-h-10"
+            :class="searchQuery ? 'pr-12' : 'pr-4'"
           />
           <button
             v-if="searchQuery"
             type="button"
-            class="absolute right-3 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-sqa-text-muted transition-colors hover:bg-sqa-surface-hover hover:text-sqa-text-primary cursor-pointer border-0 bg-transparent"
+            class="absolute right-1 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full text-sqa-text-muted transition-colors hover:bg-sqa-surface-hover hover:text-sqa-text-primary cursor-pointer border-0 bg-transparent"
             :aria-label="t('Clear search')"
             @click="searchQuery = ''"
           >
@@ -324,17 +325,17 @@ async function handleCreateSubmit() {
             v-for="opt in statusOptions"
             :key="opt.value"
             type="button"
-            class="rounded-full px-3.5 py-1.5 text-[13px] font-medium border transition-colors cursor-pointer"
+            class="inline-flex min-h-10 items-center rounded-full px-3.5 py-1.5 text-[13px] font-medium border transition-colors cursor-pointer"
             :class="selectedStatus === opt.value
               ? 'bg-accent text-white border-accent'
               : 'bg-surface-card text-secondary border-subtle hover:bg-surface-hover hover:text-primary'"
             @click="selectedStatus = opt.value"
           >
-            {{ t(opt.label) }}
+            {{ opt.label }}
           </button>
 
           <Select v-model="selectedTaskType">
-            <SelectTrigger class="w-auto h-auto rounded-full border border-subtle bg-surface-card px-3.5 py-1.5 text-[13px] font-sans text-primary hover:bg-surface-hover">
+            <SelectTrigger class="h-10 w-auto max-w-full rounded-full border border-subtle bg-surface-card px-3.5 text-base md:text-sm font-sans text-primary hover:bg-surface-hover">
               <SelectValue :placeholder="t('All Tasks')" />
             </SelectTrigger>
             <SelectContent>
@@ -346,7 +347,7 @@ async function handleCreateSubmit() {
           </Select>
 
           <Select v-model="selectedMetric">
-            <SelectTrigger class="w-auto h-auto rounded-full border border-subtle bg-surface-card px-3.5 py-1.5 text-[13px] font-sans text-primary hover:bg-surface-hover">
+            <SelectTrigger class="h-10 w-auto max-w-full rounded-full border border-subtle bg-surface-card px-3.5 text-base md:text-sm font-sans text-primary hover:bg-surface-hover">
               <SelectValue :placeholder="t('All Metrics')" />
             </SelectTrigger>
             <SelectContent>
@@ -378,8 +379,8 @@ async function handleCreateSubmit() {
         <!-- Error State -->
         <Alert v-if="isError" variant="danger" class="mb-5" :title="t('Failed to load competitions')">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
-            <Button variant="secondary" size="sm" @click="() => refetch()">
+            <span>{{ error instanceof Error ? error.message : t('Unknown error') }}</span>
+            <Button variant="secondary" size="sm" class="min-h-10" @click="() => refetch()">
               {{ t('Retry') }}
             </Button>
           </div>
@@ -408,7 +409,7 @@ async function handleCreateSubmit() {
         </div>
 
         <!-- Pagination -->
-        <div v-if="totalPages > 1" class="mt-6 flex items-center justify-between pt-2 text-xs text-secondary tabular-nums">
+        <div v-if="totalPages > 1" class="mt-6 flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-secondary tabular-nums">
           <span>
             {{ t('Page') }} {{ currentPage }} / {{ totalPages }} ({{ totalItems }} {{ t('competitions') }})
           </span>
@@ -416,6 +417,7 @@ async function handleCreateSubmit() {
             <Button
               variant="secondary"
               size="sm"
+              class="min-h-10"
               :disabled="currentPage <= 1"
               @click="currentPage--"
             >
@@ -424,6 +426,7 @@ async function handleCreateSubmit() {
             <Button
               variant="secondary"
               size="sm"
+              class="min-h-10"
               :disabled="currentPage >= totalPages"
               @click="currentPage++"
             >
@@ -435,186 +438,173 @@ async function handleCreateSubmit() {
     </div>
 
     <!-- Admin Create Competition Modal -->
-    <Teleport to="body">
-      <div
-        v-if="isCreateOpen"
-        class="fixed inset-0 z-[1500] bg-black/75 flex items-center justify-center p-4"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="t('New Competition')"
-        @click.self="closeCreateModal"
-      >
-        <div class="relative w-full max-w-2xl rounded-lg border border-subtle bg-surface-card p-6 text-primary shadow-popover max-h-[90vh] overflow-y-auto">
-          <div class="flex items-center justify-between gap-3 mb-5">
-            <div class="flex items-center gap-2.5">
-              <Trophy class="h-5 w-5 text-white" />
-              <h2 class="text-xl font-medium tracking-tight m-0">{{ t('Create Competition') }}</h2>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              @click="closeCreateModal"
-              aria-label="Close"
-            >
-              <X class="h-4 w-4" />
-            </Button>
-          </div>
-
-          <form class="space-y-4" @submit.prevent="handleCreateSubmit">
-            <Alert v-if="formError" variant="danger" :title="t('Validation error')">
-              {{ formError }}
-            </Alert>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Title') }} *</label>
-                <input
-                  v-model="formTitle"
-                  type="text"
-                  placeholder="e.g. SiamQuantum VQE Challenge 2026"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-              <div>
-                <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Slug (optional)') }}</label>
-                <input
-                  v-model="formSlug"
-                  type="text"
-                  placeholder="siamquantum-vqe-2026"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 font-mono text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-                <p v-if="slugValidationError" class="mt-1 text-xs text-danger">{{ slugValidationError }}</p>
-              </div>
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Description') }}</label>
-              <textarea
-                v-model="formDescription"
-                rows="2"
-                placeholder="Competition overview and evaluation objective..."
-                class="w-full rounded-sm border border-subtle bg-page p-3 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-3">
-              <div>
-                <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Task Type') }}</label>
-                <select
-                  v-model="formTaskType"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                >
-                  <option value="classification">Classification</option>
-                  <option value="regression">Regression</option>
-                  <option value="qasm">QASM Circuit</option>
-                </select>
-              </div>
-              <div>
-                <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Scoring Metric') }}</label>
-                <select
-                  v-model="formMetricName"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                >
-                  <option v-for="m in metricOptions" :key="m.value" :value="m.value">{{ m.label }}</option>
-                </select>
-              </div>
-              <div>
-                <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Status') }}</label>
-                <select
-                  v-model="formStatus"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                >
-                  <option value="active">Active</option>
-                  <option value="draft">Draft</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs font-medium text-secondary">
-                {{ t('Ground Truth Dataset') }}
-                <span v-if="formMetricName !== 'gate_count'" class="text-danger">*</span>
-              </label>
-              <select
-                v-model="formDatasetId"
-                class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-              >
-                <option value="none">None (only valid for QASM / gate_count)</option>
-                <option v-for="ds in availableDatasets" :key="ds.id" :value="String(ds.id)">
-                  {{ ds.title }} ({{ ds.latest_version || 'no version' }})
-                </option>
-              </select>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Starts At (optional)') }}</label>
-                <input
-                  v-model="formStartsAt"
-                  type="datetime-local"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-              <div>
-                <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Deadline / Ends At (optional)') }}</label>
-                <input
-                  v-model="formEndsAt"
-                  type="datetime-local"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Submission Limit / User') }}</label>
-                <input
-                  v-model="formUserLimit"
-                  type="number"
-                  min="1"
-                  max="1000"
-                  placeholder="e.g. 5"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-              <div>
-                <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Submission Limit / Team') }}</label>
-                <input
-                  v-model="formTeamLimit"
-                  type="number"
-                  min="1"
-                  max="1000"
-                  placeholder="e.g. 10"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Competition Rules') }}</label>
-              <textarea
-                v-model="formRulesText"
-                rows="3"
-                placeholder="Eligibility, external data policy, tie-breaking, and submission format rules..."
-                class="w-full rounded-sm border border-subtle bg-page p-3 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-
-            <div class="flex items-center justify-end gap-3 pt-2">
-              <Button variant="secondary" @click="closeCreateModal">
-                {{ t('Cancel') }}
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                :disabled="createMutation.isPending.value"
-              >
-                {{ createMutation.isPending.value ? t('Creating...') : t('Create Competition') }}
-              </Button>
-            </div>
-          </form>
+    <Modal
+      :open="isCreateOpen"
+      :title="t('Create Competition')"
+      size="lg"
+      @close="closeCreateModal"
+    >
+      <template #header>
+        <div class="flex items-center gap-2.5">
+          <Trophy class="h-5 w-5 shrink-0 text-white" />
+          <h2 class="m-0 text-lg font-medium tracking-tight sm:text-xl">{{ t('Create Competition') }}</h2>
         </div>
-      </div>
-    </Teleport>
+      </template>
+
+      <form id="create-competition-form" class="space-y-4" @submit.prevent="handleCreateSubmit">
+        <Alert v-if="formError" variant="danger" :title="t('Validation error')">
+          {{ formError }}
+        </Alert>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Title') }} *</label>
+            <input
+              v-model="formTitle"
+              type="text"
+              :placeholder="t('e.g. SiamQuantum VQE Challenge 2026')"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Slug (optional)') }}</label>
+            <input
+              v-model="formSlug"
+              type="text"
+              placeholder="siamquantum-vqe-2026"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 font-mono text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+            <p v-if="slugValidationError" class="mt-1 text-xs text-danger">{{ slugValidationError }}</p>
+          </div>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Description') }}</label>
+          <textarea
+            v-model="formDescription"
+            rows="2"
+            :placeholder="t('Competition overview and evaluation objective...')"
+            class="w-full rounded-sm border border-subtle bg-page p-3 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Task Type') }}</label>
+            <select
+              v-model="formTaskType"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="classification">{{ t('Classification') }}</option>
+              <option value="regression">{{ t('Regression') }}</option>
+              <option value="qasm">{{ t('QASM Circuit') }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Scoring Metric') }}</label>
+            <select
+              v-model="formMetricName"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option v-for="m in metricOptions" :key="m.value" :value="m.value">{{ m.label }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Status') }}</label>
+            <select
+              v-model="formStatus"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="active">{{ t('Active') }}</option>
+              <option value="draft">{{ t('Draft') }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-xs font-medium text-secondary">
+            {{ t('Ground Truth Dataset') }}
+            <span v-if="formMetricName !== 'gate_count'" class="text-danger">*</span>
+          </label>
+          <select
+            v-model="formDatasetId"
+            class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+          >
+            <option value="none">{{ t('None (only valid for QASM / gate_count)') }}</option>
+            <option v-for="ds in availableDatasets" :key="ds.id" :value="String(ds.id)">
+              {{ ds.title }} ({{ ds.latest_version || t('no version') }})
+            </option>
+          </select>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Starts At (optional)') }}</label>
+            <input
+              v-model="formStartsAt"
+              type="datetime-local"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Deadline / Ends At (optional)') }}</label>
+            <input
+              v-model="formEndsAt"
+              type="datetime-local"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+          </div>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Submission Limit / User') }}</label>
+            <input
+              v-model="formUserLimit"
+              type="number"
+              min="1"
+              max="1000"
+              :placeholder="t('e.g. 5')"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Submission Limit / Team') }}</label>
+            <input
+              v-model="formTeamLimit"
+              type="number"
+              min="1"
+              max="1000"
+              :placeholder="t('e.g. 10')"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Competition Rules') }}</label>
+          <textarea
+            v-model="formRulesText"
+            rows="3"
+            :placeholder="t('Eligibility, external data policy, tie-breaking, and submission format rules...')"
+            class="w-full rounded-sm border border-subtle bg-page p-3 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+      </form>
+
+      <template #footer>
+        <Button variant="secondary" type="button" @click="closeCreateModal">
+          {{ t('Cancel') }}
+        </Button>
+        <Button
+          type="submit"
+          form="create-competition-form"
+          variant="primary"
+          :disabled="createMutation.isPending.value"
+        >
+          {{ createMutation.isPending.value ? t('Creating...') : t('Create Competition') }}
+        </Button>
+      </template>
+    </Modal>
   </PageShell>
 </template>

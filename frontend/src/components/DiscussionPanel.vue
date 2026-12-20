@@ -18,6 +18,7 @@ import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { t } from '@/composables/useLocale'
+import { formatDate, formatDateTime } from '@/lib/format'
 
 const props = defineProps<{
   targetType: 'dataset' | 'benchmark' | 'model' | 'notebook' | 'course' | 'team'
@@ -76,17 +77,13 @@ const repliesByThread = computed(() => {
 
 function formatTimestamp(iso: string): string {
   const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString()
+  return Number.isNaN(date.getTime()) ? iso : formatDateTime(date)
 }
 
 function formatActivityTime(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(date)
+  return formatDate(date)
 }
 
 function getInitials(name: string): string {
@@ -130,7 +127,7 @@ async function handleCreateThread() {
   const title = newTitle.value.trim()
   const body = newBody.value.trim()
   if (!title || !body) {
-    createError.value = 'Both a title and message are required.'
+    createError.value = t('Both a title and message are required.')
     return
   }
   try {
@@ -143,7 +140,7 @@ async function handleCreateThread() {
     newTitle.value = ''
     newBody.value = ''
   } catch (err: unknown) {
-    createError.value = err instanceof Error ? err.message : 'Failed to start discussion.'
+    createError.value = err instanceof Error ? err.message : t('Failed to start discussion.')
   }
 }
 
@@ -166,7 +163,7 @@ async function handleSaveEdit(threadId: number) {
   const title = editTitle.value.trim()
   const body = editBody.value.trim()
   if (!title || !body) {
-    editError.value = 'Title and body cannot be empty.'
+    editError.value = t('Title and body cannot be empty.')
     return
   }
   try {
@@ -179,7 +176,7 @@ async function handleSaveEdit(threadId: number) {
     })
     cancelEdit()
   } catch (err: unknown) {
-    editError.value = err instanceof Error ? err.message : 'Failed to update discussion.'
+    editError.value = err instanceof Error ? err.message : t('Failed to update discussion.')
   }
 }
 
@@ -199,7 +196,7 @@ async function handlePostReply(threadId: number) {
   replyError.value = ''
   const body = replyBody.value.trim()
   if (!body) {
-    replyError.value = 'Reply cannot be empty.'
+    replyError.value = t('Reply cannot be empty.')
     return
   }
   try {
@@ -211,7 +208,7 @@ async function handlePostReply(threadId: number) {
     })
     cancelReply()
   } catch (err: unknown) {
-    replyError.value = err instanceof Error ? err.message : 'Failed to post reply.'
+    replyError.value = err instanceof Error ? err.message : t('Failed to post reply.')
   }
 }
 
@@ -231,7 +228,7 @@ async function handleSaveReplyEdit(replyId: number) {
   editReplyError.value = ''
   const body = editReplyBody.value.trim()
   if (!body) {
-    editReplyError.value = 'Reply cannot be empty.'
+    editReplyError.value = t('Reply cannot be empty.')
     return
   }
   isSavingReply.value = true
@@ -243,12 +240,12 @@ async function handleSaveReplyEdit(replyId: number) {
     })
     const json = await res.json().catch(() => null)
     if (!res.ok || !json?.ok) {
-      throw new Error(json?.error?.message || 'Failed to update reply.')
+      throw new Error(json?.error?.message || t('Failed to update reply.'))
     }
     cancelEditReply()
     await queryClient.invalidateQueries({ queryKey: ['discussions', props.targetType, props.targetId] })
   } catch (err: unknown) {
-    editReplyError.value = err instanceof Error ? err.message : 'Failed to update reply.'
+    editReplyError.value = err instanceof Error ? err.message : t('Failed to update reply.')
   } finally {
     isSavingReply.value = false
   }
@@ -270,11 +267,11 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
     })
     const json = await res.json().catch(() => null)
     if (!res.ok || !json?.ok) {
-      throw new Error(json?.error?.message || 'Failed to hide post.')
+      throw new Error(json?.error?.message || t('Failed to hide post.'))
     }
     await queryClient.invalidateQueries({ queryKey: ['discussions', props.targetType, props.targetId] })
   } catch (err: unknown) {
-    moderationError.value = err instanceof Error ? err.message : 'Failed to hide post.'
+    moderationError.value = err instanceof Error ? err.message : t('Failed to hide post.')
   } finally {
     moderatingKey.value = null
   }
@@ -306,7 +303,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
           v-model="newTitle"
           type="text"
           :placeholder="t('Thread title...')"
-          class="h-9 w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface px-3 text-xs text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
+          class="h-10 w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface px-3 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
           @input="createError = ''"
         />
 
@@ -314,7 +311,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
           v-model="newBody"
           rows="3"
           :placeholder="t('Share a question, observation, or methodology note...')"
-          class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-xs text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
+          class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
           @input="createError = ''"
         />
 
@@ -345,7 +342,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
       </RouterLink>
     </div>
 
-    <Alert v-if="moderationError" variant="danger" title="Moderation failed">
+    <Alert v-if="moderationError" variant="danger" :title="t('Moderation failed')">
       {{ moderationError }}
     </Alert>
 
@@ -361,14 +358,14 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
       </div>
     </div>
 
-    <Alert v-else-if="isError" variant="danger" title="Failed to load discussions">
-      {{ error instanceof Error ? error.message : 'Unable to fetch discussions.' }}
+    <Alert v-else-if="isError" variant="danger" :title="t('Failed to load discussions')">
+      {{ error instanceof Error ? error.message : t('Unable to fetch discussions.') }}
     </Alert>
 
     <EmptyState
       v-else-if="threads.length === 0"
-      title="No discussions yet."
-      description="Start a thread to share questions or methodology notes."
+      :title="t('No discussions yet.')"
+      :description="t('Start a thread to share questions or methodology notes.')"
       class="border-0 bg-transparent"
     />
 
@@ -407,7 +404,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                 >
                   {{ thread.title }}
                 </button>
-                <Badge v-if="thread.edited_at" variant="neutral" size="sm">edited</Badge>
+                <Badge v-if="thread.edited_at" variant="neutral" size="sm">{{ t('edited') }}</Badge>
               </div>
               <div class="mt-0.5 flex items-center gap-2 text-xs text-sqa-text-muted">
                 <RouterLink
@@ -448,22 +445,22 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
             class="space-y-3"
             @submit.prevent="handleSaveEdit(thread.id)"
           >
-            <Alert v-if="editError" variant="danger" title="Failed to save changes">
+            <Alert v-if="editError" variant="danger" :title="t('Failed to save changes')">
               {{ editError }}
             </Alert>
 
             <input
               v-model="editTitle"
               type="text"
-              placeholder="Thread title..."
-              class="h-9 w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface px-3 text-xs font-medium text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
+              :placeholder="t('Thread title...')"
+              class="h-10 w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface px-3 text-base md:text-sm font-medium text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
             />
 
             <textarea
               v-model="editBody"
               rows="3"
-              placeholder="Thread body..."
-              class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-xs text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
+              :placeholder="t('Thread body...')"
+              class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
             />
 
             <div class="flex items-center justify-end gap-2">
@@ -473,7 +470,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                 size="sm"
                 @click="cancelEdit"
               >
-                Cancel
+                {{ t('Cancel') }}
               </Button>
               <Button
                 type="submit"
@@ -481,7 +478,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                 size="sm"
                 :disabled="editMutation.isPending.value"
               >
-                {{ editMutation.isPending.value ? 'Saving...' : 'Save' }}
+                {{ editMutation.isPending.value ? t('Saving...') : t('Save') }}
               </Button>
             </div>
           </form>
@@ -502,7 +499,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                   @click="startEdit(thread)"
                 >
                   <Pencil class="h-3 w-3" />
-                  Edit
+                  {{ t('Edit') }}
                 </Button>
                 <Button
                   v-if="isAdmin"
@@ -513,7 +510,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                   @click="handleModerate('thread', thread.id)"
                 >
                   <EyeOff class="h-3 w-3" />
-                  {{ moderatingKey === `thread:${thread.id}` ? 'Hiding...' : 'Hide' }}
+                  {{ moderatingKey === `thread:${thread.id}` ? t('Hiding...') : t('Hide') }}
                 </Button>
               </div>
             </div>
@@ -540,7 +537,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                 </RouterLink>
                 <span v-else class="font-medium text-sqa-blue">{{ reply.author_name }}</span>
                 <span>{{ formatTimestamp(reply.created_at) }}</span>
-                <Badge v-if="reply.edited_at" variant="neutral" size="sm">(edited)</Badge>
+                <Badge v-if="reply.edited_at" variant="neutral" size="sm">{{ t('(edited)') }}</Badge>
               </div>
               <div v-if="isReplyAuthor(reply) || isAdmin" class="flex items-center gap-1.5">
                 <Button
@@ -551,7 +548,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                   @click="startEditReply(reply)"
                 >
                   <Pencil class="h-3 w-3" />
-                  Edit
+                  {{ t('Edit') }}
                 </Button>
                 <Button
                   v-if="isAdmin"
@@ -562,7 +559,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                   @click="handleModerate('reply', reply.id)"
                 >
                   <EyeOff class="h-3 w-3" />
-                  {{ moderatingKey === `reply:${reply.id}` ? 'Hiding...' : 'Hide' }}
+                  {{ moderatingKey === `reply:${reply.id}` ? t('Hiding...') : t('Hide') }}
                 </Button>
               </div>
             </div>
@@ -572,13 +569,13 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
               class="space-y-2 pt-1"
               @submit.prevent="handleSaveReplyEdit(reply.id)"
             >
-              <Alert v-if="editReplyError" variant="danger" title="Failed to save reply">
+              <Alert v-if="editReplyError" variant="danger" :title="t('Failed to save reply')">
                 {{ editReplyError }}
               </Alert>
               <textarea
                 v-model="editReplyBody"
                 rows="2"
-                class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-xs text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
+                class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
               />
               <div class="flex items-center justify-end gap-2">
                 <Button
@@ -587,7 +584,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                   size="sm"
                   @click="cancelEditReply"
                 >
-                  Cancel
+                  {{ t('Cancel') }}
                 </Button>
                 <Button
                   type="submit"
@@ -595,7 +592,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                   size="sm"
                   :disabled="isSavingReply"
                 >
-                  {{ isSavingReply ? 'Saving...' : 'Save' }}
+                  {{ isSavingReply ? t('Saving...') : t('Save') }}
                 </Button>
               </div>
             </form>
@@ -612,15 +609,15 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
             class="space-y-2 pt-1"
             @submit.prevent="handlePostReply(thread.id)"
           >
-            <Alert v-if="replyError" variant="danger" title="Failed to post reply">
+            <Alert v-if="replyError" variant="danger" :title="t('Failed to post reply')">
               {{ replyError }}
             </Alert>
 
             <textarea
               v-model="replyBody"
               rows="2"
-              placeholder="Write a reply..."
-              class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-xs text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
+              :placeholder="t('Write a reply...')"
+              class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
             />
 
             <div class="flex items-center justify-end gap-2">
@@ -630,7 +627,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                 size="sm"
                 @click="cancelReply"
               >
-                Cancel
+                {{ t('Cancel') }}
               </Button>
               <Button
                 type="submit"
@@ -639,7 +636,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                 :disabled="replyMutation.isPending.value"
               >
                 <Send class="h-3 w-3" />
-                {{ replyMutation.isPending.value ? 'Replying...' : 'Post Reply' }}
+                {{ replyMutation.isPending.value ? t('Replying...') : t('Post Reply') }}
               </Button>
             </div>
           </form>
@@ -652,7 +649,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
             @click="startReply(thread.id)"
           >
             <Reply class="h-3.5 w-3.5" />
-            Reply
+            {{ t('Reply') }}
           </Button>
         </div>
         </div>

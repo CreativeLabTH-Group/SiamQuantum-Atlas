@@ -100,10 +100,15 @@ const authorTo = computed(() =>
 )
 const lessonMetaLine = computed(() => {
   if (!activeLesson.value || activeLessonIndex.value < 0) return ''
-  const base = `Lesson ${activeLessonIndex.value + 1} of ${lessons.value.length}`
+  const current = activeLessonIndex.value + 1
+  const total = lessons.value.length
   return activeLesson.value.duration_minutes
-    ? `${base} · ${activeLesson.value.duration_minutes} min`
-    : base
+    ? t('Lesson {current} of {total} · {minutes} min', {
+        current,
+        total,
+        minutes: activeLesson.value.duration_minutes,
+      })
+    : t('Lesson {current} of {total}', { current, total })
 })
 
 const localCompletedIds = ref<Set<number>>(new Set())
@@ -151,7 +156,7 @@ async function handleMarkComplete() {
     })
     localCompletedIds.value = new Set([...localCompletedIds.value, targetLessonId])
   } catch (err) {
-    actionError.value = err instanceof Error ? err.message : 'Failed to mark lesson complete'
+    actionError.value = err instanceof Error ? err.message : t('Failed to mark lesson complete')
   }
 }
 
@@ -165,7 +170,7 @@ const loginTo = computed(() => `/login?redirect=${encodeURIComponent(route.fullP
 // ---------- Markdown Deduplication & TOC Heading IDs ----------
 const lessonMarkdown = computed(() => {
   const raw = activeLesson.value?.content_md ?? ''
-  if (!raw.trim()) return 'No content provided for this lesson.'
+  if (!raw.trim()) return t('No content provided for this lesson.')
   const lessonTitle = (activeLesson.value?.title ?? '').trim().toLowerCase()
   if (!lessonTitle) return raw
   const match = raw.match(/^\s*#{1,6}\s+([^\r\n]+)(?:\r?\n)*/)
@@ -327,7 +332,7 @@ async function handleDeleteLesson() {
     isDeleteLessonOpen.value = false
     router.push(courseBackTo.value)
   } catch (err) {
-    deleteLessonError.value = err instanceof Error ? err.message : 'Failed to delete lesson'
+    deleteLessonError.value = err instanceof Error ? err.message : t('Failed to delete lesson')
   }
 }
 </script>
@@ -342,7 +347,7 @@ async function handleDeleteLesson() {
           class="inline-flex items-center gap-1.5 text-xs text-sqa-text-secondary hover:text-primary no-underline transition-colors"
         >
           <ArrowLeft class="h-3.5 w-3.5" />
-          Back to Course
+          {{ t('Back to Course') }}
         </RouterLink>
         <Skeleton variant="card" />
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
@@ -365,10 +370,10 @@ async function handleDeleteLesson() {
           class="inline-flex items-center gap-1.5 text-xs text-sqa-text-secondary hover:text-primary no-underline transition-colors"
         >
           <ArrowLeft class="h-3.5 w-3.5" />
-          Back to Course
+          {{ t('Back to Course') }}
         </RouterLink>
-        <Alert variant="danger" title="Course not found">
-          {{ error instanceof Error ? error.message : 'Unable to load this lesson.' }}
+        <Alert variant="danger" :title="t('Course not found')">
+          {{ error instanceof Error ? error.message : t('Unable to load this lesson.') }}
         </Alert>
       </div>
     </PageShell>
@@ -384,15 +389,15 @@ async function handleDeleteLesson() {
           {{ course.title }}
         </RouterLink>
         <EmptyState
-          title="Lesson not found"
-          description="This lesson may have been removed or renamed."
+          :title="t('Lesson not found')"
+          :description="t('This lesson may have been removed or renamed.')"
         >
           <RouterLink
             :to="courseBackTo"
             class="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-subtle bg-surface-card px-4 text-xs font-medium text-primary no-underline transition-colors hover:bg-surface-hover"
           >
             <ArrowLeft class="h-3.5 w-3.5" />
-            Back to {{ course.title }}
+            {{ t('Back to {title}', { title: course.title }) }}
           </RouterLink>
         </EmptyState>
       </div>
@@ -403,7 +408,7 @@ async function handleDeleteLesson() {
       v-else
       :back-to="courseBackTo"
       :back-label="course.title"
-      :host-name="course.owner_name || 'Instructor'"
+      :host-name="course.owner_name || t('Instructor')"
       :host-avatar="course.owner_avatar"
       :author-to="authorTo"
       :title="activeLesson.title"
@@ -422,10 +427,10 @@ async function handleDeleteLesson() {
           <span>
             {{
               completeMutation.isPending.value
-                ? 'Saving...'
+                ? t('Saving...')
                 : isActiveCompleted
-                  ? 'Completed'
-                  : 'Mark as complete'
+                  ? t('Completed')
+                  : t('Mark as complete')
             }}
           </span>
         </Button>
@@ -444,7 +449,7 @@ async function handleDeleteLesson() {
             variant="secondary"
             size="icon"
             class="h-9 w-9"
-            aria-label="Lesson actions"
+            :aria-label="t('Lesson actions')"
             aria-haspopup="menu"
             :aria-expanded="isAdminMenuOpen"
             @click.stop="toggleAdminMenu"
@@ -480,7 +485,7 @@ async function handleDeleteLesson() {
       </template>
 
       <template #default>
-        <Alert v-if="actionError" variant="danger" title="Could not update progress" class="mb-6">
+        <Alert v-if="actionError" variant="danger" :title="t('Could not update progress')" class="mb-6">
           {{ actionError }}
         </Alert>
 
@@ -502,7 +507,7 @@ async function handleDeleteLesson() {
           class="mt-8 border-t border-white/[0.08] pt-5"
         >
           <h2 class="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
-            Attached Resources
+            {{ t('Attached Resources') }}
           </h2>
           <div class="flex flex-wrap gap-2">
             <EntityLink
@@ -540,7 +545,7 @@ async function handleDeleteLesson() {
             class="inline-flex h-9 items-center gap-1.5 rounded-full border border-subtle bg-transparent px-4 text-xs font-medium text-primary no-underline transition-colors hover:bg-surface-hover"
           >
             <ChevronLeft class="h-3.5 w-3.5" />
-            <span>Previous</span>
+            <span>{{ t('Previous') }}</span>
           </RouterLink>
           <span
             v-else
@@ -548,12 +553,12 @@ async function handleDeleteLesson() {
             class="inline-flex h-9 items-center gap-1.5 rounded-full border border-subtle px-4 text-xs font-medium text-muted opacity-40 pointer-events-none select-none"
           >
             <ChevronLeft class="h-3.5 w-3.5" />
-            <span>Previous</span>
+            <span>{{ t('Previous') }}</span>
           </span>
 
           <div class="flex flex-wrap items-center justify-center gap-3">
             <span class="text-xs text-sqa-text-muted font-sans tabular-nums">
-              {{ completedCount }} / {{ progressTotal }} completed
+              {{ t('{completed} / {total} completed', { completed: completedCount, total: progressTotal }) }}
             </span>
             <Button
               v-if="authUser"
@@ -567,10 +572,10 @@ async function handleDeleteLesson() {
               <span>
                 {{
                   completeMutation.isPending.value
-                    ? 'Saving...'
+                    ? t('Saving...')
                     : isActiveCompleted
-                      ? 'Completed'
-                      : 'Mark as complete'
+                      ? t('Completed')
+                      : t('Mark as complete')
                 }}
               </span>
             </Button>
@@ -589,7 +594,7 @@ async function handleDeleteLesson() {
             :to="lessonPath(nextLesson)"
             class="inline-flex h-9 items-center gap-1.5 rounded-full border border-subtle bg-transparent px-4 text-xs font-medium text-primary no-underline transition-colors hover:bg-surface-hover"
           >
-            <span>Next</span>
+            <span>{{ t('Next') }}</span>
             <ChevronRight class="h-3.5 w-3.5" />
           </RouterLink>
           <span
@@ -597,7 +602,7 @@ async function handleDeleteLesson() {
             aria-disabled="true"
             class="inline-flex h-9 items-center gap-1.5 rounded-full border border-subtle px-4 text-xs font-medium text-muted opacity-40 pointer-events-none select-none"
           >
-            <span>Next</span>
+            <span>{{ t('Next') }}</span>
             <ChevronRight class="h-3.5 w-3.5" />
           </span>
         </footer>
@@ -607,14 +612,14 @@ async function handleDeleteLesson() {
         <div>
           <div class="mb-3">
             <div class="text-[13px] font-semibold text-white font-sans tabular-nums">
-              Lessons · {{ lessons.length }}
+              {{ t('Lessons · {count}', { count: lessons.length }) }}
             </div>
             <div class="mt-0.5 text-[12px] text-sqa-text-muted font-sans tabular-nums">
-              {{ completedCount }} of {{ lessons.length }} completed
+              {{ t('{completed} of {total} completed', { completed: completedCount, total: lessons.length }) }}
             </div>
           </div>
 
-          <nav aria-label="Course lessons" class="relative border-l border-white/[0.12] space-y-0.5">
+          <nav :aria-label="t('Course lessons')" class="relative border-l border-white/[0.12] space-y-0.5">
             <RouterLink
               v-for="(lesson, index) in lessons"
               :key="lesson.id"
@@ -635,7 +640,7 @@ async function handleDeleteLesson() {
                 <CheckCircle2
                   v-if="isLessonCompleted(lesson)"
                   class="h-4 w-4 text-success shrink-0 mt-0.5"
-                  aria-label="Completed"
+                  :aria-label="t('Completed')"
                 />
                 <span
                   v-else
@@ -656,7 +661,7 @@ async function handleDeleteLesson() {
                       v-if="(lesson.quiz_count ?? lesson.quiz_questions?.length ?? 0) > 0"
                       class="h-3.5 w-3.5 shrink-0"
                     />
-                    <span v-if="lesson.duration_minutes">{{ lesson.duration_minutes }} min</span>
+                    <span v-if="lesson.duration_minutes">{{ t('{minutes} min', { minutes: lesson.duration_minutes }) }}</span>
                   </div>
                 </div>
               </div>
@@ -682,12 +687,13 @@ async function handleDeleteLesson() {
     <!-- Delete Lesson Confirmation Modal -->
     <Modal
       :open="isDeleteLessonOpen"
-      title="Delete Lesson"
+      :title="t('Delete Lesson')"
       size="sm"
       @close="isDeleteLessonOpen = false"
     >
       <p class="m-0 text-sm text-secondary">
-        Are you sure you want to delete <strong class="text-primary">{{ activeLesson?.title }}</strong>?
+        {{ t('Are you sure you want to delete') }}
+        <strong class="text-primary">{{ activeLesson?.title }}</strong>?
       </p>
       <Alert v-if="deleteLessonError" variant="danger" class="mt-3">
         {{ deleteLessonError }}
@@ -695,7 +701,7 @@ async function handleDeleteLesson() {
 
       <template #footer>
         <Button variant="secondary" size="sm" @click="isDeleteLessonOpen = false">
-          Cancel
+          {{ t('Cancel') }}
         </Button>
         <Button
           variant="danger"
@@ -703,7 +709,7 @@ async function handleDeleteLesson() {
           :disabled="deleteLessonMutation.isPending.value"
           @click="handleDeleteLesson"
         >
-          {{ deleteLessonMutation.isPending.value ? 'Deleting...' : 'Delete Lesson' }}
+          {{ deleteLessonMutation.isPending.value ? t('Deleting...') : t('Delete Lesson') }}
         </Button>
       </template>
     </Modal>

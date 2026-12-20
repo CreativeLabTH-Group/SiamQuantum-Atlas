@@ -38,13 +38,6 @@ const activeFilters = computed<AnalyticsFilters>(() => ({
 const { data: stats, isPending: statsPending, isError: statsError, refetch: refetchStats } = useStatsSummaryQuery(activeFilters)
 const { data: coverage, isPending: coveragePending, isError: coverageError, refetch: refetchCoverage } = useCorpusCoverageQuery(activeFilters)
 
-const platformNames: Record<string, string> = {
-  youtube: 'YouTube',
-  gdelt: 'GDELT',
-  manual_seed: 'Manual Seed',
-  web: 'Web',
-}
-
 const platformColors: Record<string, string> = {
   youtube: 'var(--sqa-text-primary)',
   gdelt: 'var(--sqa-success)',
@@ -59,7 +52,18 @@ function segmentWidth(count: number, total: number): string {
 }
 
 function platformName(platform: string) {
-  return t(platformNames[platform] ?? platform)
+  switch (platform.toLowerCase()) {
+    case 'youtube':
+      return t('YouTube')
+    case 'gdelt':
+      return t('GDELT')
+    case 'manual_seed':
+      return t('Manual Seed')
+    case 'web':
+      return t('Web')
+    default:
+      return platform
+  }
 }
 
 const years = computed(() => coverage.value?.years ?? [])
@@ -129,21 +133,20 @@ function domainColor(index: number) {
   return domainColors[index % domainColors.length]
 }
 
-const domainLabels: Record<string, string> = {
-  quantum_computing: 'Quantum Computing',
-  quantum_fundamentals: 'Quantum Fundamentals',
-  quantum_education: 'Quantum Education',
-  quantum_policy_industry: 'Policy & Industry',
-  quantum_communication: 'Communication & Security',
-  quantum_materials: 'Materials & Sensing',
-  quantum_sensing: 'Quantum Sensing',
-}
+const domainOptions = [
+  'quantum_computing',
+  'quantum_fundamentals',
+  'quantum_education',
+  'quantum_policy_industry',
+  'quantum_communication',
+  'quantum_materials',
+  'quantum_sensing',
+]
 
-const domainOptions = Object.keys(domainLabels)
 const platformFilterOptions = computed(() => [
   { value: 'all', label: t('All platforms') },
-  { value: 'youtube', label: 'YouTube' },
-  { value: 'gdelt', label: 'GDELT' },
+  { value: 'youtube', label: t('YouTube') },
+  { value: 'gdelt', label: t('GDELT') },
   { value: 'manual_seed', label: t('Manual Seed') },
   { value: 'web', label: t('Web') },
 ])
@@ -157,7 +160,26 @@ const yearFilterOptions = computed(() => [
 ])
 
 function domainName(domain: string) {
-  return t(domainLabels[domain] ?? domain.replace(/_/g, ' '))
+  switch (domain) {
+    case 'quantum_computing':
+      return t('Quantum Computing')
+    case 'quantum_fundamentals':
+      return t('Quantum Fundamentals')
+    case 'quantum_education':
+      return t('Quantum Education')
+    case 'quantum_policy_industry':
+      return t('Policy & Industry')
+    case 'quantum_communication':
+      return t('Communication & Security')
+    case 'quantum_materials':
+      return t('Materials & Sensing')
+    case 'quantum_sensing':
+      return t('Quantum Sensing')
+    case 'not_applicable':
+      return t('Not applicable')
+    default:
+      return domain.replace(/_/g, ' ')
+  }
 }
 
 function domainWidth(count: number) {

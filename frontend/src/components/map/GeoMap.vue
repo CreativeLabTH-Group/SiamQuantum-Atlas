@@ -10,7 +10,7 @@ const props = withDefaults(
   }>(),
   {
     selectedId: null,
-    height: 480,
+    height: '100%',
   }
 )
 
@@ -22,18 +22,31 @@ const emit = defineEmits<{
 const mapContainer = ref<HTMLDivElement | null>(null)
 let mapInstance: any = null
 let markersLayer: any = null
+let resizeObserver: ResizeObserver | null = null
+let resizeFrame = 0
+let disposed = false
+
+function invalidateMapSize() {
+  if (resizeFrame) return
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = 0
+    if (!disposed) mapInstance?.invalidateSize()
+  })
+}
 
 async function initMap() {
   if (!mapContainer.value) return
 
   const L = (await import('leaflet')).default
+  const container = mapContainer.value
+  if (!container || disposed) return
 
   if (mapInstance) {
     mapInstance.remove()
   }
 
   // Centered on Thailand
-  mapInstance = L.map(mapContainer.value, {
+  mapInstance = L.map(container, {
     zoomControl: false,
     attributionControl: false,
   }).setView([14.5, 100.5], 6)
@@ -50,6 +63,10 @@ async function initMap() {
   mapInstance.on('zoomend', () => renderMarkers(L))
 
   renderMarkers(L)
+
+  resizeObserver?.disconnect()
+  resizeObserver = new ResizeObserver(invalidateMapSize)
+  resizeObserver.observe(container)
 }
 
 function spreadLatLng(lat: number, lng: number, index: number) {
@@ -143,6 +160,7 @@ watch(
   () => props.points,
   async () => {
     const L = (await import('leaflet')).default
+    if (disposed) return
     renderMarkers(L)
   },
   { deep: true }
@@ -150,23 +168,26 @@ watch(
 
 onMounted(() => {
   initMap()
-  setTimeout(() => {
-    if (mapInstance) mapInstance.invalidateSize()
-  }, 200)
 })
 
 onUnmounted(() => {
+  disposed = true
+  if (resizeFrame) cancelAnimationFrame(resizeFrame)
+  resizeObserver?.disconnect()
+  resizeObserver = null
   if (mapInstance) {
     mapInstance.remove()
+    mapInstance = null
   }
+  markersLayer = null
 })
 </script>
 
 <template>
-  <div class="relative w-full h-full rounded-md border border-subtle overflow-hidden bg-page">
+  <div class="relative h-full min-h-0 w-full min-w-0 overflow-hidden rounded-md border border-subtle bg-page">
     <div
       ref="mapContainer"
-      class="w-full h-full z-0"
+      class="z-0 h-full min-h-0 w-full min-w-0 overflow-hidden"
       :style="{ height: typeof height === 'number' ? `${height}px` : height }"
     />
   </div>
@@ -179,5 +200,8 @@ onUnmounted(() => {
 }
 .leaflet-container {
   background-color: var(--sqa-canvas) !important;
+  overflow: hidden;
+  max-width: 100%;
+  max-height: 100%;
 }
 </style>

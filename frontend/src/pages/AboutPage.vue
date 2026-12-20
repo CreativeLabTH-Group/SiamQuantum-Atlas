@@ -6,90 +6,51 @@ import PageHeroBanner from '@/components/ui/PageHeroBanner.vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { useStatsSummaryQuery } from '@/api/queries'
-import { lang } from '@/composables/useLocale'
+import { t } from '@/composables/useLocale'
 
 const { data: stats, isPending: statsPending } = useStatsSummaryQuery()
-const isThai = computed(() => lang.value === 'th')
 const yearRange = computed(() => {
   const range = stats.value?.year_range
   return range ? `${range[0]}—${range[1]}` : '—'
 })
 
-const copy = computed(() =>
-  isThai.value
-      ? {
-        title: 'แผนที่ภูมิทัศน์ควอนตัมไทย',
-        titleLines: ['แผนที่ภูมิทัศน์', 'ควอนตัมไทย'],
-        secondary: 'เข้าสู่ Dashboard',
-        stats: {
-          sources: 'แหล่งข้อมูล',
-          triplets: 'ชุด SRO',
-          sites: 'พิกัดภูมิศาสตร์',
-          span: 'ช่วงข้อมูล',
-        },
-        principlesTitle: 'ทำไมเราสร้าง Atlas นี้',
-        principlesLead:
-          'ข้อมูลควอนตัมของไทยกระจายอยู่ตามสื่อ มหาวิทยาลัย หน่วยงานรัฐ และวิดีโอออนไลน์ การมองภาพรวมจึงต้องเริ่มจากการเก็บข้อมูลอย่างเป็นระบบและรักษาร่องรอยที่มา',
-        principles: [
-          {
-            title: 'Provenance first',
-            description: 'ทุกข้อความและความสัมพันธ์เชื่อมกลับไปยังแหล่งข้อมูลต้นทางที่ตรวจสอบได้',
-          },
-          {
-            title: 'Thai context',
-            description: 'ออกแบบสำหรับสถานที่ สถาบัน และบริบทของระบบนิเวศควอนตัมไทยโดยเฉพาะ',
-          },
-          {
-            title: 'Multiple lenses',
-            description: 'มองได้ทั้งแผนที่ เครือข่าย แนวโน้ม และคลังข้อมูล จาก corpus เดียวกัน',
-          },
-        ],
-        methodTitle: 'จากแหล่งข้อมูล สู่สัญญาณ',
-        steps: [
-          { title: 'Collect', description: 'รวบรวมข่าว งานวิจัย วิดีโอ และประกาศจากช่องทางที่หลากหลาย' },
-          { title: 'Extract', description: 'สกัดความสัมพันธ์แบบ subject–relation–object และจัดหมวดหมู่โดเมน' },
-          { title: 'Explore', description: 'สำรวจผ่านแผนที่ เครือข่าย สถิติ และคลังข้อมูล พร้อมหลักฐานต้นทาง' },
-        ],
-        ctaTitle: 'เริ่มจากแหล่งข้อมูล',
-        ctaLead: 'เปิด Atlas แล้วเลือกมุมมองที่คุณต้องการ',
-      }
-    : {
-        title: 'A living map of Thai quantum intelligence',
-        titleLines: ['A living map of Thai', 'quantum intelligence'],
-        secondary: 'Enter Dashboard',
-        stats: {
-          sources: 'Sources',
-          triplets: 'SRO sets',
-          sites: 'Geolocated sites',
-          span: 'Time span',
-        },
-        principlesTitle: 'Why we built this Atlas',
-        principlesLead:
-          'Thai quantum signals are scattered across media, universities, government, and video. Seeing the bigger picture starts with structured collection and a traceable record of where every signal came from.',
-        principles: [
-          {
-            title: 'Provenance first',
-            description: 'Every claim and relationship links back to a source you can inspect.',
-          },
-          {
-            title: 'Thai context',
-            description: 'Built around the places, institutions, and dynamics of the Thai quantum ecosystem.',
-          },
-          {
-            title: 'Multiple lenses',
-            description: 'Move between maps, networks, trends, and the source library from one corpus.',
-          },
-        ],
-        methodTitle: 'From source to signal',
-        steps: [
-          { title: 'Collect', description: 'Gather news, research, videos, and announcements across channels.' },
-          { title: 'Extract', description: 'Extract subject–relation–object triplets and classify quantum domains.' },
-          { title: 'Explore', description: 'Move through maps, networks, trends, and the source library with evidence intact.' },
-        ],
-        ctaTitle: 'Start with the source.',
-        ctaLead: 'Open the Atlas and choose the lens you need.',
-      }
-)
+const copy = computed(() => ({
+  title: t('A living map of Thai quantum intelligence'),
+  titleLines: [t('A living map of Thai'), t('quantum intelligence')],
+  secondary: t('Enter Dashboard'),
+  stats: {
+    sources: t('Sources'),
+    triplets: t('SRO sets'),
+    sites: t('Geolocated sites'),
+    span: t('Time span'),
+  },
+  principlesTitle: t('Why we built this Atlas'),
+  principlesLead: t(
+    'Thai quantum signals are scattered across media, universities, government, and video. Seeing the bigger picture starts with structured collection and a traceable record of where every signal came from.'
+  ),
+  principles: [
+    {
+      title: t('Provenance first'),
+      description: t('Every claim and relationship links back to a source you can inspect.'),
+    },
+    {
+      title: t('Thai context'),
+      description: t('Built around the places, institutions, and dynamics of the Thai quantum ecosystem.'),
+    },
+    {
+      title: t('Multiple lenses'),
+      description: t('Move between maps, networks, trends, and the source library from one corpus.'),
+    },
+  ],
+  methodTitle: t('From source to signal'),
+  steps: [
+    { title: t('Collect'), description: t('Gather news, research, videos, and announcements across channels.') },
+    { title: t('Extract'), description: t('Extract subject–relation–object triplets and classify quantum domains.') },
+    { title: t('Explore'), description: t('Move through maps, networks, trends, and the source library with evidence intact.') },
+  ],
+  ctaTitle: t('Start with the source.'),
+  ctaLead: t('Open the Atlas and choose the lens you need.'),
+}))
 </script>
 
 <template>
@@ -162,7 +123,7 @@ const copy = computed(() =>
       <Card :title="copy.methodTitle">
         <template #header-right>
           <router-link to="/database" class="text-xs font-medium text-accent no-underline transition-colors hover:text-accent-hover">
-            {{ isThai ? 'เปิดคลังข้อมูล' : 'Browse source library' }} ↗
+            {{ t('Browse source library') }} ↗
           </router-link>
         </template>
         <div class="grid gap-4 md:grid-cols-3">
@@ -189,9 +150,9 @@ const copy = computed(() =>
       </Card>
 
       <p class="px-2 flex flex-wrap justify-center gap-x-3 text-xs text-muted m-0">
-        <span>Boundaries: Natural Earth</span>
-        <span>GeoThai / OCHA COD-AB (CC BY 3.0 IGO)</span>
-        <span>Cat model: Vuena (CC0)</span>
+        <span>{{ t('Boundaries: Natural Earth') }}</span>
+        <span>{{ t('GeoThai / OCHA COD-AB (CC BY 3.0 IGO)') }}</span>
+        <span>{{ t('Cat model: Vuena (CC0)') }}</span>
       </p>
     </div>
   </PageShell>

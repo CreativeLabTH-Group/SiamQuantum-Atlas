@@ -32,7 +32,8 @@ import TopNavbar from '@/components/TopNavbar.vue'
 import SearchOverlay from '@/components/SearchOverlay.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { t } from '@/composables/useLocale'
+import { lang, t } from '@/composables/useLocale'
+import { updateDocumentTitle } from '@/lib/pageTitle'
 
 const SIDEBAR_STORAGE_KEY = 'sqa_sidebar_expanded'
 const SIDEBAR_MORE_STORAGE_KEY = 'sqa_sidebar_more_open'
@@ -53,15 +54,15 @@ const router = useRouter()
 const { data: currentUser } = useAuthUserQuery()
 
 // Profile state passed to TopNavbar
-const profileName = ref('Guest Researcher')
-const profileRole = ref('Not signed in')
+const profileNameRaw = ref('')
+const profileRoleRaw = ref('')
 const profileAvatar = ref('')
 
 function loadProfile() {
   const user = currentUser.value
   if (!user) {
-    profileName.value = 'Guest Researcher'
-    profileRole.value = 'Not signed in'
+    profileNameRaw.value = ''
+    profileRoleRaw.value = ''
     profileAvatar.value = ''
     return
   }
@@ -76,11 +77,24 @@ function loadProfile() {
     }
   }
 
-  const name = data.displayName || user.display_name || user.email?.split('@')[0] || 'Researcher'
-  profileName.value = name
-  profileRole.value = data.role || (user.role === 'admin' ? 'Administrator' : user.role) || 'Researcher'
+  profileNameRaw.value = data.displayName || user.display_name || user.email?.split('@')[0] || ''
+  profileRoleRaw.value = data.role || (user.role === 'admin' ? 'Administrator' : user.role) || 'Researcher'
   profileAvatar.value = user.avatar_url || data.avatarUrl || ''
 }
+
+const profileName = computed(() => {
+  if (!currentUser.value) return t('Guest Researcher')
+  return profileNameRaw.value || t('Researcher')
+})
+
+const profileRole = computed(() => {
+  if (!currentUser.value) return t('Not signed in')
+  const role = profileRoleRaw.value
+  if (!role || role === 'Researcher' || role === 'user') return t('Researcher')
+  if (role === 'Administrator' || role === 'admin') return t('Administrator')
+  if (role === 'Guest Researcher') return t('Guest Researcher')
+  return role
+})
 
 watch(currentUser, loadProfile, { immediate: true })
 
@@ -186,6 +200,8 @@ const isDetailRoute = computed(
     route.name === 'benchmark-detail' ||
     route.name === 'dataset-detail' ||
     route.name === 'model-detail' ||
+    route.name === 'notebook-detail' ||
+    route.name === 'team-detail' ||
     route.name === 'course-detail' ||
     route.name === 'course-lesson' ||
     route.name === 'user-profile' ||
@@ -353,6 +369,10 @@ function onEscape(event: KeyboardEvent) {
   }
 }
 
+watch([() => route.name, lang], ([name]) => {
+  updateDocumentTitle(name)
+}, { immediate: true })
+
 watch(() => route.path, (path) => {
   isSearchOverlayOpen.value = false
   closeMoreMenu()
@@ -362,15 +382,15 @@ watch(() => route.path, (path) => {
   isMainScrolled.value = (mainRef.value?.scrollTop ?? 0) > 4
 }, { immediate: true })
 
-const primaryNavItems: Array<{ name: string; path: string; icon: Component }> = [
-  { name: 'Home', path: '/home', icon: Home },
-  { name: 'Competitions', path: '/competitions', icon: Flag },
-  { name: 'Datasets', path: '/datasets', icon: Folder },
-  { name: 'Models', path: '/models', icon: Box },
-  { name: 'Notebooks', path: '/notebooks', icon: BookOpen },
-  { name: 'Courses', path: '/courses', icon: GraduationCap },
-  { name: 'Benchmarks', path: '/benchmarks', icon: Trophy },
-]
+const primaryNavItems = computed<Array<{ label: string; path: string; icon: Component }>>(() => [
+  { label: t('Home'), path: '/home', icon: Home },
+  { label: t('Competitions'), path: '/competitions', icon: Flag },
+  { label: t('Datasets'), path: '/datasets', icon: Folder },
+  { label: t('Models'), path: '/models', icon: Box },
+  { label: t('Notebooks'), path: '/notebooks', icon: BookOpen },
+  { label: t('Courses'), path: '/courses', icon: GraduationCap },
+  { label: t('Benchmarks'), path: '/benchmarks', icon: Trophy },
+])
 
 function isPrimaryNavActive(path: string): boolean {
   if (route.path === path) return true
@@ -384,31 +404,31 @@ function isPrimaryNavActive(path: string): boolean {
   )
 }
 
-const moreNavItems: Array<{ name: string; path: string; icon: Component }> = [
-  { name: 'Database', path: '/database', icon: Database },
-  { name: 'Analytics', path: '/dashboard', icon: LineChart },
-  { name: 'Map', path: '/atlas', icon: Globe },
-  { name: 'Rankings', path: '/rankings', icon: Award },
-  { name: 'Teams', path: '/teams', icon: Users },
-]
+const moreNavItems = computed<Array<{ label: string; path: string; icon: Component }>>(() => [
+  { label: t('Database'), path: '/database', icon: Database },
+  { label: t('Analytics'), path: '/dashboard', icon: LineChart },
+  { label: t('Map'), path: '/atlas', icon: Globe },
+  { label: t('Rankings'), path: '/rankings', icon: Award },
+  { label: t('Teams'), path: '/teams', icon: Users },
+])
 
-const aboutNavItems = computed<Array<{ name: string; path: string; icon: Component }>>(() => {
-  const items: Array<{ name: string; path: string; icon: Component }> = [
-    { name: 'About', path: '/about', icon: Info },
+const aboutNavItems = computed<Array<{ label: string; path: string; icon: Component }>>(() => {
+  const items: Array<{ label: string; path: string; icon: Component }> = [
+    { label: t('About'), path: '/about', icon: Info },
   ]
   if (isAdmin.value) {
-    items.push({ name: 'Admin Panel', path: '/admin', icon: ShieldCheck })
+    items.push({ label: t('Admin Panel'), path: '/admin', icon: ShieldCheck })
   }
   return items
 })
 
-const yourWorkNavItems: Array<{ name: string; path: string }> = [
-  { name: 'My Datasets', path: '/datasets?mine=1' },
-  { name: 'My Models', path: '/models?mine=1' },
-  { name: 'My Notebooks', path: '/notebooks?mine=1' },
-  { name: 'My Submissions', path: '/profile' },
-  { name: 'API Tokens', path: '/settings/api-tokens' },
-]
+const yourWorkNavItems = computed<Array<{ label: string; path: string }>>(() => [
+  { label: t('My Datasets'), path: '/datasets?mine=1' },
+  { label: t('My Models'), path: '/models?mine=1' },
+  { label: t('My Notebooks'), path: '/notebooks?mine=1' },
+  { label: t('My Submissions'), path: '/profile' },
+  { label: t('API Tokens'), path: '/settings/api-tokens' },
+])
 
 function isYourWorkItemActive(path: string): boolean {
   if (path.includes('?')) {
@@ -418,7 +438,7 @@ function isYourWorkItemActive(path: string): boolean {
 }
 
 const isMoreActive = computed(() =>
-  moreNavItems.some((item) => route.path === item.path || route.path.startsWith(`${item.path}/`))
+  moreNavItems.value.some((item) => route.path === item.path || route.path.startsWith(`${item.path}/`))
 )
 
 const isDocumentationActive = computed(
@@ -460,13 +480,13 @@ watch(
             class="relative pt-4 pb-2 px-3 flex items-center justify-center shrink-0"
           >
             <AppTooltip
-              content="Collapse sidebar"
+              :content="t('Collapse sidebar')"
               side="bottom"
             >
               <button
                 type="button"
-                class="absolute top-3 right-3 z-20 w-9 h-9 rounded-full flex items-center justify-center hover:bg-white/[0.06] text-sqa-text-secondary hover:text-sqa-text-primary transition-colors cursor-pointer border-0 bg-transparent"
-                aria-label="Collapse sidebar"
+                class="absolute top-3 right-3 z-20 w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/[0.06] text-sqa-text-secondary hover:text-sqa-text-primary transition-colors cursor-pointer border-0 bg-transparent"
+                :aria-label="t('Collapse sidebar')"
                 :aria-expanded="expandedView"
                 @click="toggleSidebar"
               >
@@ -477,11 +497,11 @@ watch(
             <RouterLink
               to="/home"
               class="group flex items-center justify-center no-underline"
-              aria-label="SiamQuantum Atlas"
+              :aria-label="t('SiamQuantum Atlas')"
             >
               <img
                 src="/SQAlogo.png"
-                alt="SiamQuantum Atlas"
+                :alt="t('SiamQuantum Atlas')"
                 class="h-[136px] w-[136px] object-contain transition-opacity duration-150 group-hover:opacity-90"
               />
             </RouterLink>
@@ -491,13 +511,13 @@ watch(
             class="h-16 flex items-center justify-center shrink-0"
           >
             <AppTooltip
-              content="Expand sidebar"
+              :content="t('Expand sidebar')"
               side="right"
             >
               <button
                 type="button"
                 class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/[0.06] text-sqa-text-secondary hover:text-sqa-text-primary transition-colors cursor-pointer border-0 bg-transparent"
-                aria-label="Expand sidebar"
+                :aria-label="t('Expand sidebar')"
                 :aria-expanded="expandedView"
                 @click="toggleSidebar"
               >
@@ -539,13 +559,13 @@ watch(
           <!-- Navigation Stack (independent scroll) -->
           <nav
             class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col gap-0.5 px-2 pb-4 no-scrollbar"
-            aria-label="Main navigation"
+            :aria-label="t('Main navigation')"
           >
             <!-- Group 1: Main -->
             <AppTooltip
               v-for="item in primaryNavItems"
               :key="item.path"
-              :content="!expandedView ? t(item.name) : ''"
+              :content="!expandedView ? item.label : ''"
               side="right"
             >
               <RouterLink
@@ -561,7 +581,7 @@ watch(
                 ]"
               >
                 <component :is="item.icon" class="w-5 h-5 shrink-0" />
-                <span v-if="expandedView" class="truncate whitespace-nowrap">{{ t(item.name) }}</span>
+                <span v-if="expandedView" class="truncate whitespace-nowrap">{{ item.label }}</span>
               </RouterLink>
             </AppTooltip>
 
@@ -615,7 +635,7 @@ watch(
                       : 'text-sqa-text-secondary hover:bg-white/[0.05] hover:text-sqa-text-primary'
                   "
                 >
-                  <span class="truncate whitespace-nowrap">{{ t(item.name) }}</span>
+                  <span class="truncate whitespace-nowrap">{{ item.label }}</span>
                 </RouterLink>
               </div>
             </div>
@@ -626,7 +646,7 @@ watch(
             <AppTooltip
               v-for="item in aboutNavItems"
               :key="item.path"
-              :content="!expandedView ? t(item.name) : ''"
+              :content="!expandedView ? item.label : ''"
               side="right"
             >
               <RouterLink
@@ -642,7 +662,7 @@ watch(
                 ]"
               >
                 <component :is="item.icon" class="w-5 h-5 shrink-0" />
-                <span v-if="expandedView" class="truncate whitespace-nowrap">{{ t(item.name) }}</span>
+                <span v-if="expandedView" class="truncate whitespace-nowrap">{{ item.label }}</span>
               </RouterLink>
             </AppTooltip>
 
@@ -688,7 +708,7 @@ watch(
                 >
                   <RouterLink
                     v-for="item in yourWorkNavItems"
-                    :key="item.name"
+                    :key="item.path"
                     :to="item.path"
                     class="pl-11 pr-3 h-9 rounded-full text-[13.5px] mx-1 flex items-center transition-colors no-underline"
                     :class="
@@ -697,7 +717,7 @@ watch(
                         : 'text-sqa-text-secondary hover:bg-white/[0.05] hover:text-sqa-text-primary'
                     "
                   >
-                    <span class="truncate whitespace-nowrap">{{ t(item.name) }}</span>
+                    <span class="truncate whitespace-nowrap">{{ item.label }}</span>
                   </RouterLink>
                 </div>
               </div>
@@ -800,18 +820,18 @@ watch(
             class="fixed inset-y-0 left-0 z-50 flex w-[256px] flex-col bg-sidebar border-r border-subtle select-none md:hidden"
             role="dialog"
             aria-modal="true"
-            aria-label="Mobile navigation"
+            :aria-label="t('Mobile navigation')"
           >
             <div class="relative pt-4 pb-2 px-3 flex items-center justify-center shrink-0">
               <RouterLink
                 to="/home"
                 class="flex items-center justify-center no-underline"
-                aria-label="SiamQuantum Atlas"
+                :aria-label="t('SiamQuantum Atlas')"
                 @click="closeMobileDrawer"
               >
                 <img
                   src="/SQAlogo.png"
-                  alt="SiamQuantum Atlas"
+                  :alt="t('SiamQuantum Atlas')"
                   class="h-[112px] w-[112px] object-contain"
                 />
               </RouterLink>
@@ -844,7 +864,7 @@ watch(
             <!-- Drawer Navigation -->
             <nav
               class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col gap-0.5 px-2 pb-4 no-scrollbar"
-              aria-label="Mobile main navigation"
+              :aria-label="t('Mobile main navigation')"
             >
               <RouterLink
                 v-for="item in primaryNavItems"
@@ -859,7 +879,7 @@ watch(
                 @click="closeMobileDrawer"
               >
                 <component :is="item.icon" class="w-5 h-5 shrink-0" />
-                <span class="truncate whitespace-nowrap">{{ t(item.name) }}</span>
+                <span class="truncate whitespace-nowrap">{{ item.label }}</span>
               </RouterLink>
 
               <hr class="my-3 mx-4 border-subtle" />
@@ -897,7 +917,7 @@ watch(
                   "
                   @click="closeMobileDrawer"
                 >
-                  <span class="truncate whitespace-nowrap">{{ t(item.name) }}</span>
+                  <span class="truncate whitespace-nowrap">{{ item.label }}</span>
                 </RouterLink>
               </div>
 
@@ -916,7 +936,7 @@ watch(
                 @click="closeMobileDrawer"
               >
                 <component :is="item.icon" class="w-5 h-5 shrink-0" />
-                <span class="truncate whitespace-nowrap">{{ t(item.name) }}</span>
+                <span class="truncate whitespace-nowrap">{{ item.label }}</span>
               </RouterLink>
 
               <template v-if="currentUser">
@@ -940,7 +960,7 @@ watch(
                 <div v-if="isYourWorkExpanded" class="mt-0.5 flex flex-col gap-0.5">
                   <RouterLink
                     v-for="item in yourWorkNavItems"
-                    :key="`mobile-work-${item.name}`"
+                    :key="`mobile-work-${item.path}`"
                     :to="item.path"
                     class="pl-11 pr-3 h-9 rounded-full text-[13.5px] mx-1 flex items-center transition-colors no-underline"
                     :class="
@@ -950,7 +970,7 @@ watch(
                     "
                     @click="closeMobileDrawer"
                   >
-                    <span class="truncate whitespace-nowrap">{{ t(item.name) }}</span>
+                    <span class="truncate whitespace-nowrap">{{ item.label }}</span>
                   </RouterLink>
                 </div>
               </template>
@@ -1016,6 +1036,7 @@ watch(
           :is-scrolled="isMainScrolled"
           @open-profile="handleOpenProfile"
           @open-drawer="openMobileDrawer"
+          @open-search="openSearchOverlay()"
           @click="handleTopNavbarSearchTrigger"
           @focusin="handleTopNavbarSearchTrigger"
         />
@@ -1026,13 +1047,9 @@ watch(
           :class="[
             route.path === '/atlas' || route.path === '/map' || route.path === '/network'
               ? 'p-0 overflow-hidden'
-              : route.path === '/database'
-                ? 'overflow-y-auto px-0 pt-5 pb-6 md:p-7 md:pl-10'
-                : route.path === '/profile'
-                  ? 'overflow-y-auto px-4 pt-5 pb-6 md:p-7 lg:overflow-hidden md:pl-10'
-                  : isDetailRoute
-                    ? 'overflow-y-auto p-0'
-                    : 'overflow-y-auto px-4 pt-5 pb-6 md:p-7 md:pl-10'
+              : isDetailRoute || route.path === '/search'
+                ? 'overflow-y-auto p-0'
+                : 'overflow-y-auto pt-5 pb-6'
           ]"
         >
           <router-view />
@@ -1145,7 +1162,7 @@ watch(
               <div
                 class="w-52 rounded-sqa-md border border-subtle bg-surface-elevated p-1.5 shadow-overlay"
                 role="menu"
-                aria-label="Competition options"
+                :aria-label="t('Competition options')"
               >
                 <button
                   v-if="isAdmin"
@@ -1197,7 +1214,7 @@ watch(
               <div
                 class="w-52 rounded-sqa-md border border-subtle bg-surface-elevated p-1.5 shadow-overlay"
                 role="menu"
-                aria-label="Benchmark options"
+                :aria-label="t('Benchmark options')"
               >
                 <button
                   type="button"
@@ -1230,7 +1247,7 @@ watch(
           class="fixed z-[1200] w-56 rounded-sqa-md border border-subtle bg-surface-elevated p-1.5 shadow-overlay"
           :style="{ top: `${moreMenuPos.top}px`, left: `${moreMenuPos.left}px` }"
           role="menu"
-          aria-label="More destinations"
+          :aria-label="t('More destinations')"
         >
           <RouterLink
             v-for="item in moreNavItems"
@@ -1249,7 +1266,7 @@ watch(
               :is="item.icon"
               class="w-4 h-4 shrink-0"
             />
-            <span class="truncate">{{ t(item.name) }}</span>
+            <span class="truncate">{{ item.label }}</span>
           </RouterLink>
         </div>
       </Teleport>
@@ -1266,7 +1283,7 @@ watch(
         >
           <RouterLink
             v-for="item in yourWorkNavItems"
-            :key="item.name"
+            :key="item.path"
             :to="item.path"
             role="menuitem"
             class="flex items-center rounded-full px-3 py-2 text-[14px] font-medium transition-colors no-underline"
@@ -1277,7 +1294,7 @@ watch(
             "
             @click="closeYourWorkMenu"
           >
-            <span class="truncate">{{ t(item.name) }}</span>
+            <span class="truncate">{{ item.label }}</span>
           </RouterLink>
         </div>
       </Teleport>

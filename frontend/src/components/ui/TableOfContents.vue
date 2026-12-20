@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronsDownUp, ChevronsUpDown } from 'lucide-vue-next'
+import { t } from '@/composables/useLocale'
 
 export interface TocItem {
   id: string
@@ -169,14 +170,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <nav ref="navRef" aria-label="Table of Contents" class="sticky top-32 self-start w-full">
+  <nav ref="navRef" :aria-label="t('Table of Contents')" class="sticky top-32 self-start w-full">
     <div class="flex items-center justify-between mb-3">
-      <span class="text-[13px] font-semibold text-white">Table of Contents</span>
+      <span class="text-[13px] font-semibold text-white">{{ t('Table of Contents') }}</span>
       <button
         v-if="collapsible"
         type="button"
-        :aria-label="allCollapsed ? 'Expand all sections' : 'Collapse all sections'"
-        :title="allCollapsed ? 'Expand all sections' : 'Collapse all sections'"
+        :aria-label="allCollapsed ? t('Expand all sections') : t('Collapse all sections')"
+        :title="allCollapsed ? t('Expand all sections') : t('Collapse all sections')"
         class="w-6 h-6 rounded flex items-center justify-center bg-transparent border-0 hover:bg-white/[0.06] text-sqa-text-muted hover:text-white transition-colors duration-150 cursor-pointer"
         @click="emit('toggle-all')"
       >

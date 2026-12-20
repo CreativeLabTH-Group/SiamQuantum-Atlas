@@ -20,13 +20,51 @@ import {
   DOMAIN_ORDER,
   aggregateGeoClusters,
   countryLabel,
-  domainLabel,
   filterGeoItems,
   nearestPlaceLabel,
-  platformLabel,
   type GeoCluster,
   type GeoFilters,
 } from '@/lib/geo'
+
+function platformName(platform?: string | null): string {
+  if (!platform) return ''
+  switch (platform.toLowerCase()) {
+    case 'youtube':
+      return t('YouTube')
+    case 'gdelt':
+      return t('GDELT')
+    case 'manual_seed':
+      return t('Manual Seed')
+    case 'web':
+      return t('Web')
+    default:
+      return platform.replace(/_/g, ' ')
+  }
+}
+
+function domainName(domain?: string | null): string {
+  if (!domain) return ''
+  switch (domain) {
+    case 'quantum_computing':
+      return t('Quantum Computing')
+    case 'quantum_fundamentals':
+      return t('Quantum Fundamentals')
+    case 'quantum_education':
+      return t('Quantum Education')
+    case 'quantum_policy_industry':
+      return t('Policy & Industry')
+    case 'quantum_communication':
+      return t('Communication & Security')
+    case 'quantum_materials':
+      return t('Materials & Sensing')
+    case 'quantum_sensing':
+      return t('Quantum Sensing')
+    case 'not_applicable':
+      return t('Not applicable')
+    default:
+      return domain.replace(/_/g, ' ')
+  }
+}
 
 type AtlasMode = 'globe' | 'network'
 
@@ -102,8 +140,8 @@ const sourceFocusTags = computed(() => {
   const item = selectedSource.value
   if (!item) return []
   return [
-    item.quantum_domain ? t(domainLabel(item.quantum_domain)) : t('Unclassified'),
-    platformLabel(item.platform).toUpperCase(),
+    item.quantum_domain ? domainName(item.quantum_domain) : t('Unclassified'),
+    platformName(item.platform).toUpperCase(),
     item.city ?? item.region ?? item.channel_country ?? '',
     item.isp ?? item.asn_org ?? '',
   ].filter((value, index, values) => value && values.indexOf(value) === index)
@@ -192,7 +230,7 @@ function sourceLocation(item: GeoItem) {
 }
 
 function sourceDomain(item: GeoItem) {
-  return item.quantum_domain ? t(domainLabel(item.quantum_domain)) : t('Unclassified')
+  return item.quantum_domain ? domainName(item.quantum_domain) : t('Unclassified')
 }
 
 function onGeoPointSelect(item: GeoItem) {
@@ -253,13 +291,13 @@ watch(mode, () => {
 </script>
 
 <template>
-  <div class="flex h-full w-full flex-col overflow-hidden bg-page text-primary">
-    <div class="shrink-0 px-4 pt-3 md:px-7 md:pt-4">
-      <div class="flex items-center justify-end pb-2">
-        <div class="flex w-full items-center gap-1 overflow-hidden atlas-ci-bar rounded-full p-1 sm:w-auto">
+  <div class="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-page text-primary">
+    <div class="min-w-0 shrink-0 px-4 pt-3 md:px-7 md:pt-4">
+      <div class="flex min-w-0 items-center justify-end pb-2">
+        <div class="flex w-full min-w-0 max-w-full items-center gap-1 overflow-hidden atlas-ci-bar rounded-full p-1 sm:w-auto">
           <button
             type="button"
-            class="min-h-[36px] flex-1 justify-center rounded-full px-4 py-1.5 text-sm font-medium transition-colors sm:flex-none cursor-pointer"
+            class="min-h-[36px] min-w-0 flex-1 justify-center rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:flex-none sm:px-4 cursor-pointer"
             :class="isGlobe ? 'bg-accent text-white' : 'text-secondary hover:text-primary hover:bg-surface-hover'"
             @click="setMode('globe')"
           >
@@ -267,7 +305,7 @@ watch(mode, () => {
           </button>
           <button
             type="button"
-            class="min-h-[36px] flex-1 justify-center rounded-full px-4 py-1.5 text-sm font-medium transition-colors sm:flex-none cursor-pointer"
+            class="min-h-[36px] min-w-0 flex-1 justify-center rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:flex-none sm:px-4 cursor-pointer"
             :class="!isGlobe ? 'bg-accent text-white' : 'text-secondary hover:text-primary hover:bg-surface-hover'"
             @click="setMode('network')"
           >
@@ -277,8 +315,8 @@ watch(mode, () => {
       </div>
     </div>
 
-    <div class="relative flex-1 min-h-0 w-full overflow-hidden">
-      <div v-if="geoPending" class="h-full w-full bg-page p-4 md:p-7" aria-busy="true">
+    <div class="relative min-h-0 min-w-0 w-full flex-1 overflow-hidden">
+      <div v-if="geoPending" class="h-full min-h-0 w-full min-w-0 overflow-hidden bg-page p-4 md:p-7" aria-busy="true">
         <div class="relative h-full w-full overflow-hidden rounded-md border border-subtle bg-surface">
           <div class="absolute inset-0 flex items-center justify-center">
             <Skeleton variant="circle" width="w-[min(55vh,55vw)]" height="h-[min(55vh,55vw)]" />
@@ -320,7 +358,7 @@ watch(mode, () => {
           </div>
 
           <aside
-            class="pointer-events-auto absolute left-5 right-5 top-4 w-auto max-w-none atlas-ci-panel rounded-md p-4 text-primary md:left-7 md:right-auto md:top-5 md:max-w-[19rem] lg:ml-6"
+            class="pointer-events-auto absolute left-4 right-4 top-4 max-h-[calc(100%-2rem)] w-auto max-w-none overflow-y-auto atlas-ci-panel rounded-md p-4 text-primary md:left-4 md:right-auto md:top-4 md:max-w-[min(42%,19rem)] lg:left-7 lg:top-5 lg:ml-6 lg:max-h-[calc(100%-2.5rem)]"
             :class="filtersOpen ? 'block' : 'hidden lg:block'"
           >
           <div class="flex items-center justify-between gap-3">
@@ -342,7 +380,7 @@ watch(mode, () => {
               v-model="filters.query"
               type="search"
               :placeholder="t('Search sources, cities, channels...')"
-              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
             />
           </label>
 
@@ -355,7 +393,7 @@ watch(mode, () => {
                 <UiSelectContent>
                   <UiSelectItem value="all" class="text-sm">{{ t('All platforms') }}</UiSelectItem>
                   <UiSelectItem v-for="platform in platforms" :key="platform" :value="platform" class="text-sm">
-                    {{ t(platformLabel(platform)) }}
+                    {{ platformName(platform) }}
                   </UiSelectItem>
                 </UiSelectContent>
               </UiSelect>
@@ -369,7 +407,7 @@ watch(mode, () => {
                 <UiSelectContent>
                   <UiSelectItem value="all" class="text-sm">{{ t('All domains') }}</UiSelectItem>
                   <UiSelectItem v-for="domain in domains" :key="domain" :value="domain" class="text-sm">
-                    {{ t(domainLabel(domain)) }}
+                    {{ domainName(domain) }}
                   </UiSelectItem>
                 </UiSelectContent>
               </UiSelect>
@@ -393,21 +431,21 @@ watch(mode, () => {
 
         <section
           ref="panelRef"
-          class="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+92px)] left-4 right-4 z-30 max-h-[42%] flex-col overflow-hidden atlas-ci-panel rounded-md text-primary md:bottom-auto md:right-7 md:left-auto md:top-5 md:max-h-[calc(100%-2.5rem)] md:w-[22rem]"
+          class="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-4 right-4 z-30 min-w-0 max-h-[42%] flex-col overflow-hidden atlas-ci-panel rounded-md text-primary md:bottom-auto md:left-auto md:right-4 md:top-4 md:max-h-[calc(100%-2rem)] md:w-[min(46%,22rem)] lg:right-7 lg:top-5 lg:max-h-[calc(100%-2.5rem)] lg:w-[22rem]"
           :class="selectedCluster ? 'flex' : 'hidden md:flex'"
         >
           <template v-if="selectedCluster && selectedSource">
-            <div class="flex items-center justify-between gap-2 border-b border-subtle px-3 py-2.5">
+            <div class="flex shrink-0 items-center justify-between gap-2 border-b border-subtle px-3 py-2.5">
               <button
                 type="button"
-                class="rounded-full px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                class="min-w-0 truncate rounded-full px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                 @click="clearSelectedSource"
               >
                 ← {{ t('Back to sources') }}
               </button>
               <button
                 type="button"
-                class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-subtle bg-surface-hover text-xs text-secondary transition-colors hover:text-primary cursor-pointer"
+                class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border border-subtle bg-surface-hover text-xs text-secondary transition-colors hover:text-primary cursor-pointer"
                 :aria-label="t('Close')"
                 @click="clearSelection"
               >
@@ -415,9 +453,9 @@ watch(mode, () => {
               </button>
             </div>
 
-            <div class="no-scrollbar scrollbar-hide min-h-0 flex-1 overflow-y-auto p-4">
-              <h2 class="m-0 text-base font-semibold leading-snug text-primary">{{ selectedSource.title }}</h2>
-              <p class="mt-1.5 text-xs text-muted">{{ sourceLocationLabel }}</p>
+            <div class="no-scrollbar scrollbar-hide min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
+              <h2 class="m-0 break-words text-base font-semibold leading-snug text-primary">{{ selectedSource.title }}</h2>
+              <p class="mt-1.5 break-words text-xs text-muted">{{ sourceLocationLabel }}</p>
 
               <div
                 v-if="selectedSource.is_approximate"
@@ -428,11 +466,11 @@ watch(mode, () => {
 
               <section class="mt-4">
                 <p class="text-xs font-medium text-secondary m-0">{{ t('Domain Focus') }}</p>
-                <div class="mt-2 flex flex-wrap gap-1.5">
+                <div class="mt-2 flex min-w-0 flex-wrap gap-1.5">
                   <span
                     v-for="tag in sourceFocusTags"
                     :key="tag"
-                    class="rounded-sm px-2 py-0.5 text-xs font-medium"
+                    class="min-w-0 max-w-full break-words rounded-sm px-2 py-0.5 text-xs font-medium"
                     :class="tag.toUpperCase() === 'YOUTUBE' ? 'bg-danger/15 text-danger border border-danger/30' : 'bg-page border border-subtle text-secondary'"
                   >
                     {{ tag }}
@@ -443,14 +481,14 @@ watch(mode, () => {
               <section class="mt-4">
                 <p class="text-xs font-medium text-secondary m-0">{{ t('Live Telemetry') }}</p>
                 <div class="mt-2 grid grid-cols-3 gap-2">
-                  <div class="flex aspect-square items-center justify-center rounded-sm border border-subtle bg-page px-2.5 py-2 text-center">
-                    <p class="text-xs font-semibold text-primary m-0">{{ sourceCode }}</p>
+                  <div class="flex aspect-square min-w-0 items-center justify-center rounded-sm border border-subtle bg-page px-2.5 py-2 text-center">
+                    <p class="m-0 break-words text-xs font-semibold text-primary">{{ sourceCode }}</p>
                   </div>
-                  <div class="flex aspect-square items-center justify-center rounded-sm border border-subtle bg-page px-2.5 py-2 text-center">
-                    <p class="text-xs font-semibold text-primary tabular-nums m-0">{{ selectedSource.published_year ?? '—' }}</p>
+                  <div class="flex aspect-square min-w-0 items-center justify-center rounded-sm border border-subtle bg-page px-2.5 py-2 text-center">
+                    <p class="m-0 break-words text-xs font-semibold text-primary tabular-nums">{{ selectedSource.published_year ?? '—' }}</p>
                   </div>
-                  <div class="flex aspect-square items-center justify-center rounded-sm border border-subtle bg-page px-2.5 py-2 text-center">
-                    <p class="text-xs font-semibold text-success m-0">{{ sourceFetchedAgo }}</p>
+                  <div class="flex aspect-square min-w-0 items-center justify-center rounded-sm border border-subtle bg-page px-2.5 py-2 text-center">
+                    <p class="m-0 break-words text-xs font-semibold text-success">{{ sourceFetchedAgo }}</p>
                   </div>
                 </div>
               </section>
@@ -460,13 +498,13 @@ watch(mode, () => {
                   :href="selectedSource.url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex min-h-[36px] items-center justify-center rounded-sm bg-accent px-2.5 py-2 text-center text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover"
+                  class="inline-flex min-h-[36px] min-w-0 items-center justify-center break-words rounded-sm bg-accent px-2.5 py-2 text-center text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover"
                 >
                   {{ t('Open Source') }}
                 </a>
                 <router-link
                   :to="{ path: '/database', query: { q: selectedSource.title } }"
-                  class="inline-flex min-h-[36px] items-center justify-center rounded-sm border border-subtle bg-surface px-2.5 py-2 text-center text-xs font-medium text-primary no-underline transition-colors hover:bg-surface-hover"
+                  class="inline-flex min-h-[36px] min-w-0 items-center justify-center break-words rounded-sm border border-subtle bg-surface px-2.5 py-2 text-center text-xs font-medium text-primary no-underline transition-colors hover:bg-surface-hover"
                 >
                   {{ t('View Library') }}
                 </router-link>
@@ -475,12 +513,12 @@ watch(mode, () => {
           </template>
 
           <template v-else-if="selectedCluster">
-            <div class="flex items-start justify-between gap-3 border-b border-subtle p-4">
-              <div class="min-w-0">
-                <div class="flex min-w-0 items-baseline gap-2">
-                  <h2 class="m-0 min-w-0 truncate text-base font-semibold text-primary">{{ selectedCluster.label }}</h2>
+            <div class="flex shrink-0 items-start justify-between gap-3 border-b border-subtle p-4">
+              <div class="min-w-0 flex-1">
+                <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <h2 class="m-0 min-w-0 max-w-full truncate text-base font-semibold text-primary">{{ selectedCluster.label }}</h2>
                   <AppTooltip :content="t('Total sources in this cluster')" side="bottom">
-                    <p class="shrink-0 cursor-help whitespace-nowrap text-xs text-muted m-0 tabular-nums">
+                    <p class="m-0 min-w-0 max-w-full cursor-help break-words text-right text-xs leading-snug text-muted tabular-nums">
                       {{ selectedCluster.items.length }} {{ selectedCluster.items.length === 1 ? t('source') : t('sources') }}
                       <span v-if="selectedCluster.exact && selectedCluster.approximateCount" class="ml-2">
                         {{ selectedCluster.approximateCount }} {{ t('approximate') }}
@@ -490,14 +528,14 @@ watch(mode, () => {
                 </div>
                 <p
                   v-if="selectedCluster.approximateCount === selectedCluster.items.length"
-                  class="mt-2 rounded-sm border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-xs leading-relaxed text-amber-200 m-0"
+                  class="mt-2 break-words rounded-sm border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-xs leading-relaxed text-amber-200 m-0"
                 >
                   {{ t('All sources in this cluster share the same country centroid.') }}
                 </p>
               </div>
               <button
                 type="button"
-                class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-subtle bg-surface-hover text-xs text-secondary transition-colors hover:text-primary cursor-pointer"
+                class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border border-subtle bg-surface-hover text-xs text-secondary transition-colors hover:text-primary cursor-pointer"
                 :aria-label="t('Close')"
                 @click="clearSelection"
               >
@@ -505,26 +543,26 @@ watch(mode, () => {
               </button>
             </div>
 
-            <div class="no-scrollbar scrollbar-hide min-h-0 flex-1 overflow-y-auto p-3">
+            <div class="no-scrollbar scrollbar-hide min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3">
               <div class="space-y-2">
                 <button
                   v-for="item in selectedItems"
                   :key="item.source_id"
                   type="button"
-                  class="group flex w-full items-start gap-2 rounded-md border border-subtle bg-page p-3 text-left transition-colors hover:bg-surface-hover cursor-pointer"
+                  class="group flex w-full min-w-0 items-start gap-2 rounded-md border border-subtle bg-page p-3 text-left transition-colors hover:bg-surface-hover cursor-pointer"
                   @click="selectSource(item)"
                 >
                   <span class="min-w-0 flex-1">
-                    <span class="line-clamp-2 block text-sm font-medium leading-snug text-primary">{{ item.title }}</span>
-                    <span class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                    <span class="line-clamp-2 block break-words text-sm font-medium leading-snug text-primary">{{ item.title }}</span>
+                    <span class="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted">
                       <span
-                        class="rounded-sm px-1.5 py-0.5 font-medium"
+                        class="min-w-0 max-w-full break-words rounded-sm px-1.5 py-0.5 font-medium"
                         :class="item.platform.toLowerCase() === 'youtube' ? 'bg-danger/15 text-danger' : 'bg-surface text-secondary border border-subtle'"
                       >
-                        {{ t(platformLabel(item.platform)) }}
+                        {{ platformName(item.platform) }}
                       </span>
                       <span class="tabular-nums">{{ item.published_year ?? '—' }}</span>
-                      <span class="truncate">{{ sourceLocation(item) }}</span>
+                      <span class="min-w-0 max-w-full truncate">{{ sourceLocation(item) }}</span>
                       <AppTooltip
                         v-if="item.is_approximate"
                         :content="t('Country-level location only')"
@@ -541,10 +579,10 @@ watch(mode, () => {
           </template>
 
           <template v-else>
-            <div class="no-scrollbar scrollbar-hide min-h-0 flex-1 overflow-y-auto p-3">
-              <div class="mb-2 flex items-center justify-between px-1">
-                <div class="flex items-center gap-2">
-                  <p class="text-xs font-semibold text-secondary m-0">{{ t('Source clusters') }}</p>
+            <div class="no-scrollbar scrollbar-hide min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3">
+              <div class="mb-2 flex min-w-0 items-center justify-between px-1">
+                <div class="flex min-w-0 items-center gap-2">
+                  <p class="min-w-0 break-words text-xs font-semibold text-secondary m-0">{{ t('Source clusters') }}</p>
                   <AppTooltip :content="t('Click a cluster to inspect its sources.')" side="bottom">
                     <button
                       type="button"
@@ -567,12 +605,12 @@ watch(mode, () => {
                   v-for="cluster in clusters"
                   :key="cluster.key"
                   type="button"
-                  class="flex w-full items-center gap-3 rounded-md border border-subtle bg-page p-3 text-left transition-colors hover:bg-surface-hover cursor-pointer"
+                  class="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-subtle bg-page p-3 text-left transition-colors hover:bg-surface-hover cursor-pointer"
                   @click="selectCluster(cluster)"
                 >
-                  <span class="min-w-0 flex-1 truncate text-sm font-medium text-primary">{{ cluster.label }}</span>
-                  <span class="flex flex-shrink-0 items-center gap-2 text-xs text-muted tabular-nums">
-                    <span class="whitespace-nowrap">
+                  <span class="min-w-[6rem] flex-1 truncate text-sm font-medium text-primary">{{ cluster.label }}</span>
+                  <span class="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted tabular-nums">
+                    <span class="max-w-full break-words">
                       {{ cluster.items.length }} {{ cluster.items.length === 1 ? t('source') : t('sources') }}
                       <span v-if="cluster.approximateCount" class="ml-2">{{ cluster.approximateCount }} {{ t('approximate') }}</span>
                     </span>
@@ -580,14 +618,14 @@ watch(mode, () => {
                 </button>
               </div>
 
-              <div v-else class="flex flex-col items-center justify-center px-4 py-10 text-center">
+              <div v-else class="flex min-w-0 flex-col items-center justify-center px-4 py-10 text-center">
                 <span class="flex h-10 w-10 items-center justify-center rounded-md bg-accent-tint text-accent">
                   <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8">
                     <circle cx="12" cy="10" r="3" />
                     <path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" />
                   </svg>
                 </span>
-                <p class="mt-3 text-sm font-medium text-secondary m-0">{{ t('No source clusters match these filters') }}</p>
+                <p class="mt-3 break-words text-sm font-medium text-secondary m-0">{{ t('No source clusters match these filters') }}</p>
               </div>
             </div>
           </template>
@@ -604,8 +642,8 @@ watch(mode, () => {
         </div>
 
         <div
-          class="pointer-events-auto absolute right-4 z-40 flex flex-col items-end gap-2 md:hidden"
-          :class="selectedCluster ? 'bottom-[calc(42%+calc(env(safe-area-inset-bottom)+92px)+0.75rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+92px)]'"
+          class="pointer-events-auto absolute right-4 z-40 flex max-w-[calc(100%-2rem)] flex-col items-end gap-2 md:hidden"
+          :class="selectedCluster ? 'bottom-[calc(42%+env(safe-area-inset-bottom)+1.75rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]'"
         >
           <div class="flex items-center gap-1 atlas-ci-panel rounded-full p-1">
             <button
@@ -621,10 +659,10 @@ watch(mode, () => {
 
         <div
           v-if="isError"
-          class="pointer-events-auto absolute left-1/2 top-1/2 z-40 w-[min(90vw,26rem)] -translate-x-1/2 -translate-y-1/2 rounded-md border border-danger/30 bg-surface p-5 text-center shadow-popover"
+          class="pointer-events-auto absolute left-1/2 top-1/2 z-40 w-[min(90%,26rem)] -translate-x-1/2 -translate-y-1/2 rounded-md border border-danger/30 bg-surface p-5 text-center shadow-popover"
         >
-          <p class="text-sm font-semibold text-primary m-0">{{ t('Could not load geospatial sources') }}</p>
-          <p class="mt-1 text-xs text-secondary m-0">{{ error?.message }}</p>
+          <p class="m-0 break-words text-sm font-semibold text-primary">{{ t('Could not load geospatial sources') }}</p>
+          <p class="mt-1 break-words text-xs text-secondary m-0">{{ error?.message }}</p>
           <button
             type="button"
             class="mt-4 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover cursor-pointer"

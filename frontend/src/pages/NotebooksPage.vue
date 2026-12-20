@@ -21,6 +21,7 @@ import { CardGridSkeleton, SectionHeader } from '@/components/ui'
 import Alert from '@/components/ui/Alert.vue'
 import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import Modal from '@/components/ui/Modal.vue'
 import PageHeroBanner from '@/components/ui/PageHeroBanner.vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import { t } from '@/composables/useLocale'
@@ -97,12 +98,12 @@ function clearFilters() {
   clearMine()
 }
 
-const languageOptions: Array<{ value: 'all' | 'python' | 'qasm' | 'typescript'; label: string }> = [
-  { value: 'all', label: 'All Languages' },
-  { value: 'python', label: 'Python' },
-  { value: 'qasm', label: 'OpenQASM' },
-  { value: 'typescript', label: 'TypeScript' },
-]
+const languageOptions = computed<Array<{ value: 'all' | 'python' | 'qasm' | 'typescript'; label: string }>>(() => [
+  { value: 'all', label: t('All Languages') },
+  { value: 'python', label: t('Python') },
+  { value: 'qasm', label: t('OpenQASM') },
+  { value: 'typescript', label: t('TypeScript') },
+])
 
 function notebookLink(nb: NotebookItem) {
   return {
@@ -258,7 +259,7 @@ async function handleCreateSubmit() {
             v-if="authUser"
             variant="primary"
             size="md"
-            class="rounded-full"
+            class="w-full justify-center rounded-full sm:w-auto"
             @click="openCreateModal"
           >
             <Plus class="w-4 h-4" />
@@ -268,7 +269,7 @@ async function handleCreateSubmit() {
             v-else
             variant="primary"
             size="md"
-            class="rounded-full"
+            class="w-full justify-center rounded-full sm:w-auto"
             @click="router.push({ path: '/login', query: { redirect: '/notebooks?create=1' } })"
           >
             <Plus class="w-4 h-4" />
@@ -278,7 +279,7 @@ async function handleCreateSubmit() {
             v-if="authUser"
             variant="secondary"
             size="md"
-            class="rounded-full"
+            class="w-full justify-center rounded-full sm:w-auto"
             @click="router.push(authUser.handle ? `/u/${encodeURIComponent(authUser.handle)}?tab=notebooks` : '/profile')"
           >
             {{ t('Your Work') }}
@@ -291,7 +292,7 @@ async function handleCreateSubmit() {
           <span>{{ t('Please sign in to publish a new notebook.') }}</span>
           <RouterLink
             :to="{ path: '/login', query: { redirect: signInRedirect } }"
-            class="inline-flex h-8 items-center rounded-full bg-accent px-3 text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover"
+            class="inline-flex h-10 min-h-10 items-center rounded-full bg-accent px-4 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
           >
             {{ t('Sign in') }}
           </RouterLink>
@@ -310,7 +311,7 @@ async function handleCreateSubmit() {
             type="search"
             :placeholder="t('Search notebooks by title, summary, or code...')"
             :aria-label="t('Search notebooks')"
-            class="w-full h-11 rounded-full border border-subtle bg-surface-card pl-11 pr-4 text-[14px] text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
+            class="w-full h-11 rounded-full border border-subtle bg-surface-card pl-11 pr-4 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none min-h-10"
           />
         </div>
 
@@ -318,7 +319,7 @@ async function handleCreateSubmit() {
           <button
             v-if="isMine"
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-full border border-accent bg-accent/15 px-3.5 py-1.5 text-[13px] font-medium text-accent transition-colors hover:bg-accent/25 cursor-pointer"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-accent bg-accent/15 px-3.5 py-1.5 text-[13px] font-medium text-accent transition-colors hover:bg-accent/25 cursor-pointer"
             @click="clearMine"
           >
             {{ t('Your Work') }}
@@ -329,7 +330,7 @@ async function handleCreateSubmit() {
             v-for="opt in languageOptions"
             :key="opt.value"
             type="button"
-            class="rounded-full px-3.5 py-1.5 text-[13px] border transition-colors cursor-pointer"
+            class="inline-flex min-h-10 items-center rounded-full px-3.5 py-1.5 text-[13px] border transition-colors cursor-pointer"
             :class="
               selectedLanguage === opt.value
                 ? 'border-accent bg-accent/15 text-accent font-medium'
@@ -337,13 +338,13 @@ async function handleCreateSubmit() {
             "
             @click="selectedLanguage = opt.value"
           >
-            {{ t(opt.label) }}
+            {{ opt.label }}
           </button>
 
           <select
             v-model="selectedStatus"
             :aria-label="t('Filter by status')"
-            class="rounded-full border border-subtle bg-surface-card px-3.5 py-1.5 text-[13px] text-sqa-text-secondary hover:text-sqa-text-primary transition-colors focus:border-accent focus:outline-none cursor-pointer"
+            class="h-10 min-h-10 max-w-full rounded-full border border-subtle bg-surface-card px-3.5 py-1.5 text-base md:text-sm text-sqa-text-secondary hover:text-sqa-text-primary transition-colors focus:border-accent focus:outline-none cursor-pointer"
           >
             <option value="all">{{ t('All Statuses') }}</option>
             <option value="completed">{{ t('Completed') }}</option>
@@ -354,7 +355,7 @@ async function handleCreateSubmit() {
           <select
             v-model="sortBy"
             :aria-label="t('Sort notebooks')"
-            class="rounded-full border border-subtle bg-surface-card px-3.5 py-1.5 text-[13px] text-sqa-text-secondary hover:text-sqa-text-primary transition-colors focus:border-accent focus:outline-none cursor-pointer"
+            class="h-10 min-h-10 max-w-full rounded-full border border-subtle bg-surface-card px-3.5 py-1.5 text-base md:text-sm text-sqa-text-secondary hover:text-sqa-text-primary transition-colors focus:border-accent focus:outline-none cursor-pointer"
           >
             <option value="recent">{{ t('Recently Updated') }}</option>
             <option value="title">{{ t('Title A–Z') }}</option>
@@ -363,7 +364,7 @@ async function handleCreateSubmit() {
           <button
             v-if="hasActiveFilters"
             type="button"
-            class="rounded-full border border-subtle bg-transparent px-3.5 py-1.5 text-[13px] text-sqa-text-muted hover:bg-surface-hover hover:text-sqa-text-primary transition-colors cursor-pointer"
+            class="inline-flex min-h-10 items-center rounded-full border border-subtle bg-transparent px-3.5 py-1.5 text-[13px] text-sqa-text-muted hover:bg-surface-hover hover:text-sqa-text-primary transition-colors cursor-pointer"
             @click="clearFilters"
           >
             {{ t('Clear filters') }}
@@ -383,8 +384,8 @@ async function handleCreateSubmit() {
 
         <Alert v-if="isError" variant="danger" :title="t('Failed to load notebooks')" class="mb-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
-            <Button variant="secondary" size="sm" @click="() => refetch()">{{ t('Retry') }}</Button>
+            <span>{{ error instanceof Error ? error.message : t('Unknown error') }}</span>
+            <Button variant="secondary" size="sm" class="min-h-10" @click="() => refetch()">{{ t('Retry') }}</Button>
           </div>
         </Alert>
 
@@ -403,180 +404,167 @@ async function handleCreateSubmit() {
     </div>
 
     <!-- Create Notebook Modal -->
-    <Teleport to="body">
-      <div
-        v-if="isCreateOpen"
-        class="fixed inset-0 z-[1500] flex items-center justify-center bg-black/75 p-4"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="t('Create Notebook')"
-        @click.self="closeCreateModal"
-      >
-        <div class="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-subtle bg-surface-card p-6 text-primary shadow-popover">
-          <div class="mb-5 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5">
-              <BookOpen class="h-5 w-5 text-white" />
-              <h2 class="m-0 text-xl font-medium tracking-tight">{{ t('Create Notebook') }}</h2>
+    <Modal
+      :open="isCreateOpen"
+      :title="t('Create Notebook')"
+      size="lg"
+      @close="closeCreateModal"
+    >
+      <template #header>
+        <div class="flex items-center gap-2.5">
+          <BookOpen class="h-5 w-5 shrink-0 text-white" />
+          <h2 class="m-0 text-lg font-medium tracking-tight sm:text-xl">{{ t('Create Notebook') }}</h2>
+        </div>
+      </template>
+
+      <Alert v-if="formError" variant="danger" class="mb-4">
+        {{ formError }}
+      </Alert>
+
+      <form id="create-notebook-form" class="space-y-4" @submit.prevent="handleCreateSubmit">
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-subtle bg-page px-3.5 py-2.5">
+          <div class="min-w-0">
+            <div class="text-xs font-medium text-secondary">{{ t('Import .ipynb (optional)') }}</div>
+            <div class="text-[11px] text-muted truncate">
+              {{ importNotice ? t('Imported: {name}', { name: importNotice }) : t('Populates code, and title/language if empty') }}
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Close"
-              @click="closeCreateModal"
+          </div>
+          <input
+            ref="ipynbInputRef"
+            type="file"
+            accept=".ipynb,application/x-ipynb+json,application/json"
+            class="hidden"
+            @change="handleIpynbImport"
+          />
+          <Button type="button" variant="secondary" size="sm" class="min-h-10" @click="triggerIpynbImport">
+            <Upload class="h-3.5 w-3.5" />
+            {{ t('Choose .ipynb') }}
+          </Button>
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-secondary">
+            {{ t('Title') }} *
+          </label>
+          <input
+            v-model="formTitle"
+            type="text"
+            required
+            maxlength="200"
+            :placeholder="t('e.g. Bell State Fidelity Sweep')"
+            class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-secondary">
+            {{ t('Summary') }}
+          </label>
+          <input
+            v-model="formSummary"
+            type="text"
+            maxlength="500"
+            :placeholder="t('Brief description of the experiment or analysis')"
+            class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-secondary">
+              {{ t('Language') }}
+            </label>
+            <select
+              v-model="formLanguage"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+              @change="languageTouched = true"
             >
-              <X class="h-4 w-4" />
-            </Button>
+              <option value="python">{{ t('Python') }}</option>
+              <option value="qasm">{{ t('OpenQASM') }}</option>
+              <option value="typescript">{{ t('TypeScript') }}</option>
+            </select>
           </div>
 
-          <Alert v-if="formError" variant="danger" class="mb-4">
-            {{ formError }}
-          </Alert>
-
-          <form class="space-y-4" @submit.prevent="handleCreateSubmit">
-            <div class="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-subtle bg-page px-3.5 py-2.5">
-              <div class="min-w-0">
-                <div class="text-xs font-medium text-secondary">{{ t('Import .ipynb (optional)') }}</div>
-                <div class="text-[11px] text-muted truncate">
-                  {{ importNotice ? `${t('Imported')}: ${importNotice}` : t('Populates code, and title/language if empty') }}
-                </div>
-              </div>
-              <input
-                ref="ipynbInputRef"
-                type="file"
-                accept=".ipynb,application/x-ipynb+json,application/json"
-                class="hidden"
-                @change="handleIpynbImport"
-              />
-              <Button type="button" variant="secondary" size="sm" @click="triggerIpynbImport">
-                <Upload class="h-3.5 w-3.5" />
-                {{ t('Choose .ipynb') }}
-              </Button>
-            </div>
-
-            <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">
-                {{ t('Title') }} *
-              </label>
-              <input
-                v-model="formTitle"
-                type="text"
-                required
-                maxlength="200"
-                :placeholder="t('e.g. Bell State Fidelity Sweep')"
-                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">
-                {{ t('Summary') }}
-              </label>
-              <input
-                v-model="formSummary"
-                type="text"
-                maxlength="500"
-                :placeholder="t('Brief description of the experiment or analysis')"
-                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ t('Language') }}
-                </label>
-                <select
-                  v-model="formLanguage"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                  @change="languageTouched = true"
-                >
-                  <option value="python">Python</option>
-                  <option value="qasm">OpenQASM</option>
-                  <option value="typescript">TypeScript</option>
-                </select>
-              </div>
-
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ t('Visibility') }}
-                </label>
-                <select
-                  v-model="formVisibility"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                >
-                  <option value="public">{{ t('Public') }}</option>
-                  <option value="private">{{ t('Private') }}</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ t('Attach Dataset (optional)') }}
-                </label>
-                <select
-                  v-model="formDatasetId"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                >
-                  <option value="">{{ t('None') }}</option>
-                  <option
-                    v-for="ds in datasetsData?.items ?? []"
-                    :key="ds.id"
-                    :value="String(ds.id)"
-                  >
-                    {{ ds.title }} (#{{ ds.id }})
-                  </option>
-                </select>
-              </div>
-
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ t('Attach Benchmark (optional)') }}
-                </label>
-                <select
-                  v-model="formBenchmarkId"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                >
-                  <option value="">{{ t('None') }}</option>
-                  <option
-                    v-for="bm in benchmarksData?.items ?? []"
-                    :key="bm.id"
-                    :value="String(bm.id)"
-                  >
-                    {{ bm.title }} (#{{ bm.id }})
-                  </option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">
-                {{ t('Code Content') }} *
-              </label>
-              <textarea
-                v-model="formCodeContent"
-                rows="10"
-                required
-                class="w-full rounded-sm border border-subtle bg-page p-3.5 font-mono text-xs text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-
-            <div class="flex items-center justify-end gap-3 pt-2">
-              <Button variant="secondary" @click="closeCreateModal">
-                {{ t('Cancel') }}
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                :disabled="createMutation.isPending.value"
-              >
-                {{ createMutation.isPending.value ? t('Creating...') : t('Create Notebook') }}
-              </Button>
-            </div>
-          </form>
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-secondary">
+              {{ t('Visibility') }}
+            </label>
+            <select
+              v-model="formVisibility"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="public">{{ t('Public') }}</option>
+              <option value="private">{{ t('Private') }}</option>
+            </select>
+          </div>
         </div>
-      </div>
-    </Teleport>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-secondary">
+              {{ t('Attach Dataset (optional)') }}
+            </label>
+            <select
+              v-model="formDatasetId"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="">{{ t('None') }}</option>
+              <option
+                v-for="ds in datasetsData?.items ?? []"
+                :key="ds.id"
+                :value="String(ds.id)"
+              >
+                {{ ds.title }} (#{{ ds.id }})
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-secondary">
+              {{ t('Attach Benchmark (optional)') }}
+            </label>
+            <select
+              v-model="formBenchmarkId"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="">{{ t('None') }}</option>
+              <option
+                v-for="bm in benchmarksData?.items ?? []"
+                :key="bm.id"
+                :value="String(bm.id)"
+              >
+                {{ bm.title }} (#{{ bm.id }})
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-secondary">
+            {{ t('Code Content') }} *
+          </label>
+          <textarea
+            v-model="formCodeContent"
+            rows="10"
+            required
+            class="w-full rounded-sm border border-subtle bg-page p-3.5 font-mono text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+      </form>
+
+      <template #footer>
+        <Button variant="secondary" type="button" @click="closeCreateModal">
+          {{ t('Cancel') }}
+        </Button>
+        <Button
+          type="submit"
+          form="create-notebook-form"
+          variant="primary"
+          :disabled="createMutation.isPending.value"
+        >
+          {{ createMutation.isPending.value ? t('Creating...') : t('Create Notebook') }}
+        </Button>
+      </template>
+    </Modal>
   </PageShell>
 </template>

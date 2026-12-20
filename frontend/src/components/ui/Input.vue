@@ -38,8 +38,8 @@ const generatedId = useId()
 const inputId = computed(() => props.id || generatedId)
 
 const sizeClasses = {
-  sm: 'h-8 px-2.5 text-xs',
-  md: 'h-9 px-3 text-[14px]',
+  sm: 'h-10 md:h-8 px-2.5 text-base md:text-xs',
+  md: 'h-10 md:h-9 px-3 text-base md:text-sm',
   lg: 'h-11 px-3.5 text-base',
 } as const
 

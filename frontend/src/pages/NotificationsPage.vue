@@ -17,6 +17,8 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
+import { t } from '@/composables/useLocale'
+import { formatDateTime } from '@/lib/format'
 
 const { data: authUser, isPending: isAuthPending } = useAuthUserQuery()
 const isSignedIn = computed(() => Boolean(authUser.value?.id))
@@ -43,18 +45,6 @@ function kindVariant(kind: string): 'neutral' | 'primary' | 'success' | 'warning
   if (normalized.includes('warn') || normalized.includes('review')) return 'warning'
   if (normalized.includes('reject') || normalized.includes('error')) return 'danger'
   return 'primary'
-}
-
-function formatTimestamp(iso: string) {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
 }
 
 function markAsRead(id: number) {
@@ -95,12 +85,12 @@ function resolveNotificationLink(item: NotificationItem): string | null {
 <template>
   <PageShell>
     <PageHeader
-      title="Notifications"
-      description="Updates on your medals, benchmark placements, and submission reviews."
+      :title="t('Notifications')"
+      :description="t('Updates on your medals, benchmark placements, and submission reviews.')"
     >
       <template v-if="isSignedIn" #actions>
         <Badge :variant="unreadCount > 0 ? 'warning' : 'neutral'" :dot="unreadCount > 0">
-          {{ unreadCount }} unread
+          {{ t('{n} unread', { n: unreadCount }) }}
         </Badge>
         <Button
           v-if="unreadCount > 0"
@@ -110,7 +100,7 @@ function resolveNotificationLink(item: NotificationItem): string | null {
           @click="markAllAsRead()"
         >
           <CheckCheck class="h-3.5 w-3.5" />
-          {{ markAllReadMutation.isPending.value ? 'Marking...' : 'Mark all read' }}
+          {{ markAllReadMutation.isPending.value ? t('Marking...') : t('Mark all read') }}
         </Button>
       </template>
     </PageHeader>
@@ -120,9 +110,9 @@ function resolveNotificationLink(item: NotificationItem): string | null {
         <Skeleton variant="card" />
       </div>
 
-      <Card v-else-if="!isSignedIn" title="Sign in required" subtitle="Access your personal notifications">
-        <Alert variant="info" title="Guest session">
-          Sign in to view your medal awards, benchmark updates, and review notifications.
+      <Card v-else-if="!isSignedIn" :title="t('Sign in required')" :subtitle="t('Access your personal notifications')">
+        <Alert variant="info" :title="t('Guest session')">
+          {{ t('Sign in to view your medal awards, benchmark updates, and review notifications.') }}
         </Alert>
 
         <div class="pt-2">
@@ -131,35 +121,35 @@ function resolveNotificationLink(item: NotificationItem): string | null {
             class="inline-flex h-9 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
           >
             <LogIn class="h-4 w-4" />
-            Sign In
+            {{ t('Sign In') }}
           </RouterLink>
         </div>
       </Card>
 
       <template v-else>
-        <Alert v-if="isError" variant="danger" title="Failed to load notifications">
+        <Alert v-if="isError" variant="danger" :title="t('Failed to load notifications')">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
-            <Button variant="secondary" size="sm" @click="() => refetch()">Retry</Button>
+            <span>{{ error instanceof Error ? error.message : t('Unknown error') }}</span>
+            <Button variant="secondary" size="sm" @click="() => refetch()">{{ t('Retry') }}</Button>
           </div>
         </Alert>
 
-        <Alert v-if="markReadMutation.isError.value || markAllReadMutation.isError.value" variant="danger" title="Failed to update notification">
+        <Alert v-if="markReadMutation.isError.value || markAllReadMutation.isError.value" variant="danger" :title="t('Failed to update notification')">
           {{
             (markAllReadMutation.error.value instanceof Error
               ? markAllReadMutation.error.value.message
               : markReadMutation.error.value instanceof Error
                 ? markReadMutation.error.value.message
-                : 'Unknown error')
+                : t('Unknown error'))
           }}
         </Alert>
 
-        <Card title="Inbox" subtitle="Recent account activity">
+        <Card :title="t('Inbox')" :subtitle="t('Recent account activity')">
           <div v-if="isNotificationsPending" class="space-y-3">
             <Skeleton v-for="n in 4" :key="n" variant="card" />
           </div>
 
-          <EmptyState v-else-if="notifications.length === 0" title="No Notifications Yet" />
+          <EmptyState v-else-if="notifications.length === 0" :title="t('No Notifications Yet')" />
 
           <div v-else class="divide-y divide-subtle">
             <div
@@ -173,11 +163,11 @@ function resolveNotificationLink(item: NotificationItem): string | null {
                   <span
                     v-if="item.is_read === 0"
                     class="h-2 w-2 rounded-full bg-accent"
-                    aria-label="Unread notification"
+                    :aria-label="t('Unread notification')"
                   />
                   <Badge :variant="kindVariant(item.kind)">{{ item.kind }}</Badge>
                   <span class="text-xs text-muted tabular-nums">
-                    {{ formatTimestamp(item.created_at) }}
+                    {{ formatDateTime(item.created_at) }}
                   </span>
                 </div>
 
@@ -194,7 +184,7 @@ function resolveNotificationLink(item: NotificationItem): string | null {
                   :to="resolveNotificationLink(item)!"
                   class="inline-block text-xs font-medium text-accent hover:underline no-underline"
                 >
-                  Open details
+                  {{ t('Open details') }}
                 </RouterLink>
               </div>
 
@@ -207,9 +197,9 @@ function resolveNotificationLink(item: NotificationItem): string | null {
                   @click="markAsRead(item.id)"
                 >
                   <Check class="h-3.5 w-3.5" />
-                  Mark Read
+                  {{ t('Mark Read') }}
                 </Button>
-                <Badge v-else variant="neutral">Read</Badge>
+                <Badge v-else variant="neutral">{{ t('Read') }}</Badge>
               </div>
             </div>
           </div>

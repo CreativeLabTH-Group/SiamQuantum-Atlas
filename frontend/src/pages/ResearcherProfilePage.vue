@@ -31,6 +31,7 @@ import HexBadge, { type HexBadgeVariant } from '@/components/ui/HexBadge.vue'
 import MarkdownRenderer from '@/components/ui/MarkdownRenderer.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { t } from '@/composables/useLocale'
+import { formatDate } from '@/lib/format'
 
 type ProfileTabId =
   | 'about'
@@ -71,7 +72,26 @@ const organization = computed(
 const focus = computed(() => data.value?.focus ?? data.value?.researcher.focus ?? null)
 const bio = computed(() => data.value?.bio ?? null)
 const joinedAt = computed(() => data.value?.joined_at ?? data.value?.researcher.created_at ?? '')
-const lastSeenBucket = computed(() => data.value?.last_seen_bucket ?? 'a while ago')
+function localizeLastSeen(value: string | null | undefined): string {
+  switch ((value ?? '').trim()) {
+    case 'today':
+      return t('today')
+    case 'yesterday':
+      return t('yesterday')
+    case 'this week':
+      return t('this week')
+    case 'this month':
+      return t('this month')
+    case 'a while ago':
+      return t('a while ago')
+    case 'recently':
+      return t('recently')
+    default:
+      return value?.trim() || t('a while ago')
+  }
+}
+
+const lastSeenBucket = computed(() => localizeLastSeen(data.value?.last_seen_bucket))
 const isMe = computed(() => Boolean(data.value?.is_me))
 const isFollowing = computed(() => Boolean(data.value?.is_following))
 const followersCount = computed(() => data.value?.followers_count ?? 0)
@@ -102,17 +122,17 @@ const initials = computed(() => {
 })
 
 const joinedAgo = computed(() => {
-  if (!joinedAt.value) return 'recently'
+  if (!joinedAt.value) return t('recently')
   const ts = Date.parse(joinedAt.value)
-  if (Number.isNaN(ts)) return 'recently'
+  if (Number.isNaN(ts)) return t('recently')
   const diffDays = Math.max(0, Math.floor((Date.now() - ts) / 86_400_000))
-  if (diffDays === 0) return 'today'
-  if (diffDays === 1) return 'yesterday'
-  if (diffDays < 30) return `${diffDays} days ago`
+  if (diffDays === 0) return t('today')
+  if (diffDays === 1) return t('yesterday')
+  if (diffDays < 30) return t('{n} days ago', { n: diffDays })
   const months = Math.floor(diffDays / 30)
-  if (months < 12) return months === 1 ? '1 month ago' : `${months} months ago`
+  if (months < 12) return months === 1 ? t('1 month ago') : t('{n} months ago', { n: months })
   const years = Math.floor(diffDays / 365)
-  return years === 1 ? '1 year ago' : `${years} years ago`
+  return years === 1 ? t('1 year ago') : t('{n} years ago', { n: years })
 })
 
 const counts = computed(() => ({
@@ -280,36 +300,41 @@ function switchToWork() {
       class="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-10 py-6"
     >
       <Alert variant="danger" :title="t('Researcher not found')">
-        {{ error instanceof Error ? error.message : 'Profile unavailable' }}
+        {{ error instanceof Error ? error.message : t('Profile unavailable') }}
       </Alert>
     </div>
 
     <template v-else>
       <div class="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-10 pt-6 pb-6">
-        <div v-if="isMe" class="flex items-center justify-between gap-4 mb-4">
-          <Button variant="primary" size="md" @click="router.push('/settings/profile')">
-            <Pencil class="h-4 w-4" />
-            <span>{{ t('Edit your public profile') }}</span>
+        <div v-if="isMe" class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <Button
+            variant="primary"
+            size="md"
+            class="min-w-0 max-w-full"
+            @click="router.push('/settings/profile')"
+          >
+            <Pencil class="h-4 w-4 shrink-0" />
+            <span class="min-w-0 break-words">{{ t('Edit your public profile') }}</span>
           </Button>
 
-          <div class="hidden sm:flex items-center gap-5 text-sm font-medium text-sqa-text-secondary">
+          <div class="hidden min-w-0 sm:flex sm:flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium text-sqa-text-secondary">
             <RouterLink
               to="/settings/profile"
-              class="inline-flex items-center gap-1.5 hover:text-white transition-colors"
+              class="inline-flex min-h-10 items-center gap-1.5 hover:text-white transition-colors"
             >
               <Settings class="h-4 w-4" />
               <span>{{ t('Settings') }}</span>
             </RouterLink>
             <RouterLink
               to="/settings/api-tokens"
-              class="inline-flex items-center gap-1.5 hover:text-white transition-colors"
+              class="inline-flex min-h-10 items-center gap-1.5 hover:text-white transition-colors"
             >
               <KeyRound class="h-4 w-4" />
               <span>{{ t('API Tokens') }}</span>
             </RouterLink>
             <button
               type="button"
-              class="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-sm font-medium text-sqa-text-secondary hover:text-white transition-colors cursor-pointer"
+              class="inline-flex min-h-10 items-center gap-1.5 bg-transparent border-0 p-0 text-sm font-medium text-sqa-text-secondary hover:text-white transition-colors cursor-pointer"
               @click="switchToWork"
             >
               <Briefcase class="h-4 w-4" />
@@ -317,7 +342,7 @@ function switchToWork() {
             </button>
             <button
               type="button"
-              class="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-sm font-medium text-sqa-text-secondary hover:text-white transition-colors cursor-pointer"
+              class="inline-flex min-h-10 items-center gap-1.5 bg-transparent border-0 p-0 text-sm font-medium text-sqa-text-secondary hover:text-white transition-colors cursor-pointer"
               @click="scrollToBadges"
             >
               <Award class="h-4 w-4" />
@@ -340,7 +365,7 @@ function switchToWork() {
             >
               <RouterLink
                 to="/settings/profile"
-                class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-primary hover:bg-surface-hover"
+                class="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm text-primary hover:bg-surface-hover"
                 @click="mobileMenuOpen = false"
               >
                 <Settings class="h-4 w-4" />
@@ -348,7 +373,7 @@ function switchToWork() {
               </RouterLink>
               <RouterLink
                 to="/settings/api-tokens"
-                class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-primary hover:bg-surface-hover"
+                class="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm text-primary hover:bg-surface-hover"
                 @click="mobileMenuOpen = false"
               >
                 <KeyRound class="h-4 w-4" />
@@ -356,7 +381,7 @@ function switchToWork() {
               </RouterLink>
               <button
                 type="button"
-                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-primary hover:bg-surface-hover bg-transparent border-0 text-left cursor-pointer"
+                class="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-primary hover:bg-surface-hover bg-transparent border-0 text-left cursor-pointer"
                 @click="switchToWork"
               >
                 <Briefcase class="h-4 w-4" />
@@ -364,7 +389,7 @@ function switchToWork() {
               </button>
               <button
                 type="button"
-                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-primary hover:bg-surface-hover bg-transparent border-0 text-left cursor-pointer"
+                class="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-primary hover:bg-surface-hover bg-transparent border-0 text-left cursor-pointer"
                 @click="scrollToBadges"
               >
                 <Award class="h-4 w-4" />
@@ -375,7 +400,7 @@ function switchToWork() {
         </div>
 
         <section
-          class="relative rounded-2xl border border-subtle overflow-hidden min-h-[220px] bg-gradient-to-br from-surface-card via-surface to-accent/10"
+          class="relative rounded-2xl border border-subtle overflow-hidden min-h-[180px] sm:min-h-[220px] bg-gradient-to-br from-surface-card via-surface to-accent/10"
         >
           <div
             aria-hidden="true"
@@ -394,10 +419,10 @@ function switchToWork() {
           </div>
 
           <div
-            class="relative px-6 py-8 sm:px-10 sm:py-10 flex flex-col sm:flex-row items-start sm:items-center gap-6 sm:gap-12"
+            class="relative px-5 py-6 sm:px-10 sm:py-10 flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-12"
           >
             <div
-              class="w-24 h-24 sm:w-[150px] sm:h-[150px] rounded-full ring-4 ring-white/15 p-1 bg-surface-card shrink-0 overflow-hidden"
+              class="w-20 h-20 sm:w-[150px] sm:h-[150px] rounded-full ring-4 ring-white/15 p-1 bg-surface-card shrink-0 overflow-hidden"
             >
               <img
                 v-if="avatarUrl"
@@ -413,31 +438,31 @@ function switchToWork() {
               </div>
             </div>
 
-            <div class="min-w-0 space-y-2">
-              <p v-if="profileHandle" class="text-[14px] text-sqa-text-secondary m-0">
+            <div class="min-w-0 max-w-full space-y-2">
+              <p v-if="profileHandle" class="text-[14px] text-sqa-text-secondary m-0 break-all">
                 @{{ profileHandle }}
               </p>
-              <h1 class="text-[28px] sm:text-[36px] font-semibold tracking-tight text-white leading-tight m-0">
+              <h1 class="text-[28px] sm:text-[36px] font-semibold tracking-tight text-white leading-tight m-0 break-words">
                 {{ displayName }}
               </h1>
               <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-sqa-text-secondary pt-1">
-                <span class="inline-flex items-center gap-1.5">
-                  <Calendar class="h-3.5 w-3.5 text-sqa-text-muted" />
-                  <span>Joined {{ joinedAgo }} · last seen {{ lastSeenBucket }}</span>
+                <span class="inline-flex min-w-0 items-center gap-1.5">
+                  <Calendar class="h-3.5 w-3.5 shrink-0 text-sqa-text-muted" />
+                  <span class="min-w-0 break-words">{{ t('Joined {joined} · last seen {lastSeen}', { joined: joinedAgo, lastSeen: lastSeenBucket }) }}</span>
                 </span>
-                <span v-if="organization || focus" class="inline-flex items-center gap-1.5">
-                  <Building2 class="h-3.5 w-3.5 text-sqa-text-muted" />
-                  <span>{{ [organization, focus].filter(Boolean).join(' · ') }}</span>
+                <span v-if="organization || focus" class="inline-flex min-w-0 items-center gap-1.5">
+                  <Building2 class="h-3.5 w-3.5 shrink-0 text-sqa-text-muted" />
+                  <span class="min-w-0 break-words">{{ [organization, focus].filter(Boolean).join(' · ') }}</span>
                 </span>
                 <AppTooltip v-if="safeWebsiteUrl" :content="safeWebsiteUrl">
                   <a
                     :href="safeWebsiteUrl"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1 text-sqa-text-secondary hover:text-white transition-colors"
+                    class="inline-flex h-10 w-10 items-center justify-center rounded-full text-sqa-text-secondary hover:text-white transition-colors"
                     :aria-label="t('Website')"
                   >
-                    <ExternalLink class="h-3.5 w-3.5" />
+                    <ExternalLink class="h-4 w-4" />
                   </a>
                 </AppTooltip>
               </div>
@@ -448,14 +473,14 @@ function switchToWork() {
 
       <nav class="sticky top-0 z-20 w-full bg-page border-b border-white/[0.10]">
         <div class="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-10">
-          <div role="tablist" :aria-label="t('Profile sections')" class="flex items-center gap-7 overflow-x-auto no-scrollbar">
+          <div role="tablist" :aria-label="t('Profile sections')" class="flex items-center gap-4 overflow-x-auto no-scrollbar sm:gap-7">
             <button
               v-for="tab in visibleTabs"
               :key="tab.id"
               type="button"
               role="tab"
               :aria-selected="activeTab === tab.id"
-              class="relative pb-3.5 pt-2 text-[14px] leading-5 whitespace-nowrap transition-colors duration-150 cursor-pointer flex items-center gap-1.5 bg-transparent border-0"
+              class="relative min-h-10 shrink-0 pb-3.5 pt-2 text-[14px] leading-5 whitespace-nowrap transition-colors duration-150 cursor-pointer flex items-center gap-1.5 bg-transparent border-0"
               :class="
                 activeTab === tab.id
                   ? 'font-semibold text-white'
@@ -480,7 +505,7 @@ function switchToWork() {
       </nav>
 
       <div class="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-10 py-8 pb-14">
-        <div v-if="activeTab === 'about'" class="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-10">
+        <div v-if="activeTab === 'about'" class="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-8 lg:gap-10">
           <div class="min-w-0">
             <section>
               <h2 class="text-[22px] font-semibold text-white m-0 mb-3">{{ t('Bio') }}</h2>
@@ -534,14 +559,14 @@ function switchToWork() {
                 <div
                   v-for="item in recentActivity"
                   :key="item.key"
-                  class="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                  class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
                 >
                   <div class="min-w-0 flex items-center gap-2">
                     <EntityLink :kind="item.kind" :entity="item.entity" />
                   </div>
                   <div class="shrink-0 flex items-center gap-3 text-xs text-sqa-text-muted tabular-nums">
                     <span v-if="item.meta" class="hidden sm:inline">{{ item.meta }}</span>
-                    <span>{{ new Date(item.timestamp).toLocaleDateString() }}</span>
+                    <span>{{ formatDate(item.timestamp) }}</span>
                   </div>
                 </div>
               </div>
@@ -549,7 +574,7 @@ function switchToWork() {
             </section>
           </div>
 
-          <aside class="space-y-5">
+          <aside class="min-w-0 space-y-5">
             <div v-if="!isMe" class="flex flex-col gap-3">
               <Button
                 :variant="isFollowing ? 'outline' : 'primary'"
@@ -582,7 +607,7 @@ function switchToWork() {
               </AppTooltip>
             </div>
 
-            <div class="flex items-center gap-6 text-sm text-sqa-text-secondary">
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-sqa-text-secondary">
               <div>
                 <span class="font-semibold text-white tabular-nums">{{ followersCount }}</span>
                 <span class="ml-1.5">{{ t('Followers') }}</span>

@@ -35,7 +35,8 @@ import PageShell from '@/components/ui/PageShell.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import Tabs from '@/components/ui/Tabs.vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { lang, t } from '@/composables/useLocale'
+import { t } from '@/composables/useLocale'
+import { formatDate, formatDateTime } from '@/lib/format'
 import { THAI_PROVINCES } from '@/lib/provinces'
 import { getTagVariant } from '@/lib/tagStyle'
 
@@ -152,12 +153,12 @@ const { data: apiCategories } = useCategoriesQuery()
 const errorMessage = computed(() => messageOf(submissionsError.value))
 const adminCount = computed(() => (adminUsers.value ?? []).filter((user) => user.role === 'admin').length)
 
-const statusOptions = [
-  { value: 'all', label: 'All Statuses' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'approved', label: 'Approved' },
-  { value: 'rejected', label: 'Rejected' },
-]
+const statusOptions = computed(() => [
+  { value: 'all', label: t('All Statuses') },
+  { value: 'pending', label: t('Pending') },
+  { value: 'approved', label: t('Approved') },
+  { value: 'rejected', label: t('Rejected') },
+])
 
 const categories = computed(() => {
   const names = new Set<string>()
@@ -216,27 +217,151 @@ function messageOf(error: unknown): string {
   return error instanceof Error && error.message ? error.message : t('Unknown error')
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'Pending',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  hidden: 'Hidden',
-  flagged: 'Flagged',
-  active: 'Active',
-  closed: 'Closed',
-  draft: 'Draft',
-  scored: 'Scored',
-  disqualified: 'Disqualified',
-  queued: 'Queued',
-  completed: 'Completed',
-  processing: 'Processing',
-  failed: 'Failed',
+function localizeStatus(value?: string | null): string {
+  switch ((value || 'pending').toLowerCase()) {
+    case 'pending':
+      return t('Pending')
+    case 'approved':
+      return t('Approved')
+    case 'rejected':
+      return t('Rejected')
+    case 'hidden':
+      return t('Hidden')
+    case 'flagged':
+      return t('Flagged')
+    case 'active':
+      return t('Active')
+    case 'closed':
+      return t('Closed')
+    case 'draft':
+      return t('Draft')
+    case 'scored':
+      return t('Scored')
+    case 'disqualified':
+      return t('Disqualified')
+    case 'queued':
+      return t('Queued')
+    case 'completed':
+      return t('Completed')
+    case 'processing':
+      return t('Processing')
+    case 'failed':
+      return t('Failed')
+    default:
+      return value || '—'
+  }
 }
 
-function statusLabel(value?: string | null) {
-  const normalized = (value || 'pending').toLowerCase()
-  const label = STATUS_LABELS[normalized]
-  return label ? t(label) : value || '—'
+function localizeCategory(value: string): string {
+  switch (value.trim()) {
+    case 'Quantum Computing':
+      return t('Quantum Computing')
+    case 'Research':
+      return t('Research')
+    case 'News':
+      return t('News')
+    case 'Research Paper':
+      return t('Research Paper')
+    case 'Paper':
+      return t('Paper')
+    case 'Article':
+      return t('Article')
+    case 'Video':
+      return t('Video')
+    case 'Lecture':
+      return t('Lecture')
+    case 'Publication':
+      return t('Publication')
+    case 'University':
+      return t('University')
+    case 'Event':
+      return t('Event')
+    default:
+      return value
+  }
+}
+
+function localizeDomain(value: string): string {
+  switch (value.trim()) {
+    case 'general':
+    case 'General':
+      return t('General')
+    case 'error-correction':
+      return t('Error Correction')
+    case 'quantum-chemistry':
+      return t('Quantum Chemistry')
+    case 'quantum-communication':
+      return t('Quantum Communication')
+    case 'quantum-computing':
+      return t('Quantum Computing')
+    case 'quantum-education':
+      return t('Quantum Education')
+    case 'quantum-machine-learning':
+      return t('Quantum Machine Learning')
+    case 'quantum-optimization':
+      return t('Quantum Optimization')
+    case 'quantum-sensing':
+      return t('Quantum Sensing')
+    case 'quantum-simulation':
+      return t('Quantum Simulation')
+    case 'not_applicable':
+      return t('Not applicable')
+    default:
+      return value
+  }
+}
+
+function localizeFramework(value: string): string {
+  switch (value.trim().toLowerCase()) {
+    case 'qiskit':
+      return t('qiskit')
+    case 'pennylane':
+      return t('pennylane')
+    case 'cirq':
+      return t('cirq')
+    case 'pytorch':
+      return t('pytorch')
+    case 'tensorflow':
+      return t('tensorflow')
+    case 'jax':
+      return t('jax')
+    case 'onnx':
+      return t('onnx')
+    default:
+      return value
+  }
+}
+
+function localizeLanguage(value: string): string {
+  switch (value.trim().toLowerCase()) {
+    case 'python':
+      return t('Python')
+    case 'qasm':
+      return t('OpenQASM')
+    case 'typescript':
+      return t('TypeScript')
+    default:
+      return value
+  }
+}
+
+function localizeMetric(value: string): string {
+  switch (value.trim().toLowerCase()) {
+    case 'accuracy':
+      return t('Accuracy')
+    case 'f1':
+      return t('F1 Score')
+    case 'rmse':
+      return t('RMSE')
+    case 'fidelity':
+      return t('Fidelity')
+    case 'gate_count':
+      return t('Gate Count')
+    case 'score':
+      return t('Score')
+    default:
+      return value
+  }
 }
 
 function statusVariant(value?: string | null): 'success' | 'warning' | 'danger' | 'neutral' {
@@ -257,28 +382,6 @@ function roleLabel(value?: string | null) {
   if (value === 'admin') return t('Admin')
   if (value === 'user') return t('User')
   return value || '—'
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  const locale = lang.value === 'th' ? 'th-TH' : 'en-GB'
-  return date.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })
-}
-
-function formatDateTime(value?: string | null) {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  const locale = lang.value === 'th' ? 'th-TH' : 'en-GB'
-  return date.toLocaleString(locale, {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
 }
 
 async function patchSubmission(item: AdminSubmission, patch: Record<string, unknown>) {
@@ -364,7 +467,15 @@ async function triggerFetch() {
     const data = json.data ?? {}
     const inserted = data.inserted ?? 0
     const errors: string[] = Array.isArray(data.errors) ? data.errors : []
-    const summary = `${t('Fetched')} ${inserted} ${t('new sources')}, ${t('found')} ${data.fetched ?? 0}, YouTube ${data.youtube ?? 0}, GDELT ${data.gdelt ?? 0}, Web ${data.web ?? 0}, ${t('duplicates')} ${data.skipped ?? 0}, ${t('AI filtered')} ${data.filtered ?? 0}`
+    const summary = t('Fetched {inserted} new sources, found {fetched}, YouTube {youtube}, GDELT {gdelt}, Web {web}, duplicates {skipped}, AI filtered {filtered}', {
+      inserted,
+      fetched: data.fetched ?? 0,
+      youtube: data.youtube ?? 0,
+      gdelt: data.gdelt ?? 0,
+      web: data.web ?? 0,
+      skipped: data.skipped ?? 0,
+      filtered: data.filtered ?? 0,
+    })
     if (!inserted && errors.length) {
       fetchError.value = `${summary} — ${errors.join('; ')}`
     } else {
@@ -394,7 +505,11 @@ async function importCorpus() {
       throw new Error(json?.error?.message || t('Import failed'))
     }
     const counts = json.data?.tables ?? {}
-    importMessage.value = `${t('Imported')} ${json.data?.imported ?? 0} ${t('records')}, ${t('sources')} ${counts.sources ?? 0}, ${t('triplets')} ${counts.triplets ?? 0}`
+    importMessage.value = t('Imported {imported} records, sources {sources}, triplets {triplets}', {
+      imported: json.data?.imported ?? 0,
+      sources: counts.sources ?? 0,
+      triplets: counts.triplets ?? 0,
+    })
   } catch (err: unknown) {
     importError.value = err instanceof Error && err.message ? err.message : t('Import failed')
   } finally {
@@ -417,7 +532,7 @@ async function importCorpus() {
             size="sm"
             :disabled="isImporting"
             @click="importCorpus"
-          >
+           class="min-h-10">
             <Upload class="h-3.5 w-3.5" />
             {{ isImporting ? t('Importing...') : t('Import old corpus') }}
           </Button>
@@ -427,7 +542,7 @@ async function importCorpus() {
             size="sm"
             :disabled="isFetchingData"
             @click="triggerFetch"
-          >
+           class="min-h-10">
             <RefreshCw class="h-3.5 w-3.5" :class="isFetchingData ? 'animate-spin' : ''" />
             {{ isFetchingData ? t('Fetching...') : t('Fetch Now') }}
           </Button>
@@ -456,7 +571,7 @@ async function importCorpus() {
           {{ t('Only accounts with the admin role can review submitted research.') }}
         </p>
         <RouterLink to="/dashboard" class="inline-block no-underline">
-          <Button variant="outline" size="sm">{{ t('Go to Dashboard') }}</Button>
+          <Button variant="outline" size="sm" class="min-h-10">{{ t('Go to Dashboard') }}</Button>
         </RouterLink>
       </div>
 
@@ -472,26 +587,26 @@ async function importCorpus() {
           {{ actionError }}
         </Alert>
 
-        <section v-if="activeTab === 'submissions'" aria-label="Submissions moderation">
+        <section v-if="activeTab === 'submissions'" :aria-label="t('Submissions moderation')">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
             <div class="flex flex-wrap items-center gap-2.5">
               <Select v-model="status">
                 <SelectTrigger
-                  class="h-9 w-auto min-w-[148px] rounded-full border border-subtle bg-surface-card px-3.5 text-[13px] font-sans text-primary hover:bg-surface-hover"
+                  class="h-10 w-auto min-w-[148px] max-w-full rounded-full border border-subtle bg-surface-card px-3.5 text-base md:text-sm font-sans text-primary hover:bg-surface-hover"
                   :aria-label="t('Status')"
                 >
                   <SelectValue :placeholder="t('All Statuses')" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem v-for="option in statusOptions" :key="option.value" :value="option.value">
-                    {{ t(option.label) }}
+                    {{ option.label }}
                   </SelectItem>
                 </SelectContent>
               </Select>
 
               <Select v-model="category">
                 <SelectTrigger
-                  class="h-9 w-auto min-w-[180px] rounded-full border border-subtle bg-surface-card px-3.5 text-[13px] font-sans text-primary hover:bg-surface-hover"
+                  class="h-10 w-auto min-w-[180px] max-w-full rounded-full border border-subtle bg-surface-card px-3.5 text-base md:text-sm font-sans text-primary hover:bg-surface-hover"
                   :aria-label="t('Category')"
                 >
                   <SelectValue :placeholder="t('All Categories')" />
@@ -499,7 +614,7 @@ async function importCorpus() {
                 <SelectContent>
                   <SelectItem value="all">{{ t('All Categories') }}</SelectItem>
                   <SelectItem v-for="item in categories" :key="item" :value="item">
-                    {{ t(item) }}
+                    {{ localizeCategory(item) }}
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -510,7 +625,7 @@ async function importCorpus() {
               size="sm"
               :disabled="isSubmissionsFetching"
               @click="refetchSubmissions()"
-            >
+             class="min-h-10">
               <RefreshCw class="h-3.5 w-3.5" :class="isSubmissionsFetching ? 'animate-spin' : ''" />
               {{ isSubmissionsFetching ? t('Refreshing...') : t('Refresh') }}
             </Button>
@@ -549,10 +664,10 @@ async function importCorpus() {
                     <span class="max-w-[180px] truncate">{{ item.submitted_by }}</span>
                   </template>
                   <Badge :variant="statusVariant(item.status)" size="sm">
-                    {{ statusLabel(item.status) }}
+                    {{ localizeStatus(item.status) }}
                   </Badge>
                   <Badge v-if="item.analysis_status" :variant="statusVariant(item.analysis_status)" size="sm">
-                    {{ statusLabel(item.analysis_status) }}
+                    {{ localizeStatus(item.analysis_status) }}
                   </Badge>
                 </div>
 
@@ -562,26 +677,26 @@ async function importCorpus() {
 
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <Badge :variant="getTagVariant(item.category || 'uncategorized')" size="sm">
-                    {{ item.category ? t(item.category) : t('Uncategorized') }}
+                    {{ item.category ? localizeCategory(item.category) : t('Uncategorized') }}
                   </Badge>
                   <a
                     v-if="item.source_url"
                     :href="item.source_url"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex max-w-[260px] items-center gap-1 whitespace-nowrap text-xs font-medium text-accent no-underline transition-colors hover:underline"
+                    class="inline-flex min-h-10 max-w-[260px] items-center gap-1 whitespace-nowrap text-xs font-medium text-accent no-underline transition-colors hover:underline"
                   >
                     <span class="truncate">{{ t('Open Source') }}</span>
                     <ExternalLink class="h-3.5 w-3.5 shrink-0" />
                   </a>
-                  <div class="flex items-center gap-2 whitespace-nowrap">
+                  <div class="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                     <span class="text-xs font-medium text-secondary">{{ t('Province') }}</span>
                     <Select
                       :model-value="item.province_code ?? 'none'"
                       @update:model-value="(value) => updateProvince(item, String(value))"
                     >
                       <SelectTrigger
-                        class="h-9 w-[240px] min-w-[200px] max-w-full whitespace-nowrap overflow-hidden rounded-full border border-subtle bg-surface-card px-3.5 text-xs [&>span]:min-w-0 [&>span]:block [&>span]:truncate [&>span]:whitespace-nowrap"
+                        class="h-10 w-full min-w-0 max-w-full overflow-hidden rounded-full border border-subtle bg-surface-card px-3.5 text-base md:text-sm whitespace-nowrap [&>span]:min-w-0 [&>span]:block [&>span]:truncate [&>span]:whitespace-nowrap sm:w-[240px] sm:min-w-[200px]"
                         :aria-label="t('Province')"
                       >
                         <SelectValue :placeholder="t('Not specified (country-level)')" />
@@ -604,7 +719,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isUpdatingSubmission"
                   @click="patchSubmission(item, { status: 'approved' })"
-                >
+                 class="min-h-10">
                   {{ t('Approve') }}
                 </Button>
                 <Button
@@ -613,7 +728,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isUpdatingSubmission"
                   @click="patchSubmission(item, { status: 'rejected' })"
-                >
+                 class="min-h-10">
                   {{ t('Reject') }}
                 </Button>
                 <Button
@@ -622,7 +737,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isUpdatingSubmission"
                   @click="patchSubmission(item, { analysis_status: 'completed' })"
-                >
+                 class="min-h-10">
                   {{ t('Mark Completed') }}
                 </Button>
                 <Button
@@ -631,7 +746,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isUpdatingSubmission"
                   @click="patchSubmission(item, { analysis_status: 'processing' })"
-                >
+                 class="min-h-10">
                   {{ t('Set Processing') }}
                 </Button>
               </div>
@@ -639,12 +754,12 @@ async function importCorpus() {
           </div>
         </section>
 
-        <section v-else-if="activeTab === 'datasets'" aria-label="Datasets moderation">
+        <section v-else-if="activeTab === 'datasets'" :aria-label="t('Datasets moderation')">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
             <span class="text-xs text-sqa-text-muted tabular-nums">
               {{ adminDatasets?.length ?? 0 }} {{ t('records') }}
             </span>
-            <Button variant="outline" size="sm" :disabled="isDatasetsFetching" @click="refetchDatasets()">
+            <Button variant="outline" size="sm" :disabled="isDatasetsFetching" @click="refetchDatasets()" class="min-h-10">
               <RefreshCw class="h-3.5 w-3.5" :class="isDatasetsFetching ? 'animate-spin' : ''" />
               {{ isDatasetsFetching ? t('Refreshing...') : t('Refresh') }}
             </Button>
@@ -677,7 +792,7 @@ async function importCorpus() {
                   <span aria-hidden="true">·</span>
                   <span class="max-w-[220px] truncate font-mono">/{{ ds.slug }}</span>
                   <Badge :variant="statusVariant(ds.moderation_status)" size="sm">
-                    {{ statusLabel(ds.moderation_status) }}
+                    {{ localizeStatus(ds.moderation_status) }}
                   </Badge>
                   <Badge :variant="getTagVariant(String(ds.visibility || ''))" size="sm">
                     {{ visibilityLabel(ds.visibility) }}
@@ -689,7 +804,7 @@ async function importCorpus() {
                 <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
                   <span v-if="ds.owner_name" class="max-w-[220px] truncate">{{ ds.owner_name }}</span>
                   <Badge v-if="ds.domain" :variant="getTagVariant(String(ds.domain))" size="sm">
-                    {{ t(String(ds.domain)) }}
+                    {{ localizeDomain(String(ds.domain)) }}
                   </Badge>
                 </div>
               </div>
@@ -699,7 +814,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isModeratingDataset"
                   @click="handleModerateDataset(ds.id, { moderation_status: 'approved', visibility: 'public' })"
-                >
+                 class="min-h-10">
                   {{ t('Approve') }}
                 </Button>
                 <Button
@@ -707,7 +822,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isModeratingDataset"
                   @click="handleModerateDataset(ds.id, { moderation_status: 'hidden' })"
-                >
+                 class="min-h-10">
                   {{ t('Hide') }}
                 </Button>
                 <Button
@@ -715,7 +830,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isModeratingDataset"
                   @click="handleModerateDataset(ds.id, { moderation_status: 'rejected' })"
-                >
+                 class="min-h-10">
                   {{ t('Reject') }}
                 </Button>
               </div>
@@ -723,12 +838,12 @@ async function importCorpus() {
           </div>
         </section>
 
-        <section v-else-if="activeTab === 'models'" aria-label="Models moderation">
+        <section v-else-if="activeTab === 'models'" :aria-label="t('Models moderation')">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
             <span class="text-xs text-sqa-text-muted tabular-nums">
               {{ adminModels?.length ?? 0 }} {{ t('records') }}
             </span>
-            <Button variant="outline" size="sm" :disabled="isModelsFetching" @click="refetchModels()">
+            <Button variant="outline" size="sm" :disabled="isModelsFetching" @click="refetchModels()" class="min-h-10">
               <RefreshCw class="h-3.5 w-3.5" :class="isModelsFetching ? 'animate-spin' : ''" />
               {{ isModelsFetching ? t('Refreshing...') : t('Refresh') }}
             </Button>
@@ -761,7 +876,7 @@ async function importCorpus() {
                   <span aria-hidden="true">·</span>
                   <span class="max-w-[220px] truncate font-mono">/{{ m.slug }}</span>
                   <Badge :variant="statusVariant(m.moderation_status || 'pending')" size="sm">
-                    {{ statusLabel(m.moderation_status || 'pending') }}
+                    {{ localizeStatus(m.moderation_status || 'pending') }}
                   </Badge>
                   <Badge :variant="getTagVariant(String(m.visibility || ''))" size="sm">
                     {{ visibilityLabel(m.visibility) }}
@@ -773,7 +888,7 @@ async function importCorpus() {
                 <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
                   <span v-if="m.owner_name" class="max-w-[220px] truncate">{{ m.owner_name }}</span>
                   <Badge v-if="m.framework" :variant="getTagVariant(String(m.framework))" size="sm">
-                    {{ t(String(m.framework)) }}
+                    {{ localizeFramework(String(m.framework)) }}
                   </Badge>
                 </div>
               </div>
@@ -783,7 +898,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isModeratingModel"
                   @click="handleModerateModel(m.id, 'approved')"
-                >
+                 class="min-h-10">
                   {{ t('Approve') }}
                 </Button>
                 <Button
@@ -791,7 +906,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isModeratingModel"
                   @click="handleModerateModel(m.id, 'flagged')"
-                >
+                 class="min-h-10">
                   {{ t('Flag') }}
                 </Button>
                 <Button
@@ -799,7 +914,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isModeratingModel"
                   @click="handleModerateModel(m.id, 'rejected')"
-                >
+                 class="min-h-10">
                   {{ t('Reject') }}
                 </Button>
               </div>
@@ -807,12 +922,12 @@ async function importCorpus() {
           </div>
         </section>
 
-        <section v-else-if="activeTab === 'notebooks'" aria-label="Notebooks moderation">
+        <section v-else-if="activeTab === 'notebooks'" :aria-label="t('Notebooks moderation')">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
             <span class="text-xs text-sqa-text-muted tabular-nums">
               {{ adminNotebooks?.length ?? 0 }} {{ t('records') }}
             </span>
-            <Button variant="outline" size="sm" :disabled="isNotebooksFetching" @click="refetchNotebooks()">
+            <Button variant="outline" size="sm" :disabled="isNotebooksFetching" @click="refetchNotebooks()" class="min-h-10">
               <RefreshCw class="h-3.5 w-3.5" :class="isNotebooksFetching ? 'animate-spin' : ''" />
               {{ isNotebooksFetching ? t('Refreshing...') : t('Refresh') }}
             </Button>
@@ -845,7 +960,7 @@ async function importCorpus() {
                   <span aria-hidden="true">·</span>
                   <span class="max-w-[220px] truncate font-mono">/{{ nb.slug }}</span>
                   <Badge :variant="statusVariant(nb.moderation_status || 'pending')" size="sm">
-                    {{ statusLabel(nb.moderation_status || 'pending') }}
+                    {{ localizeStatus(nb.moderation_status || 'pending') }}
                   </Badge>
                   <Badge :variant="getTagVariant(String(nb.visibility || ''))" size="sm">
                     {{ visibilityLabel(nb.visibility) }}
@@ -857,7 +972,7 @@ async function importCorpus() {
                 <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
                   <span v-if="nb.owner_name" class="max-w-[220px] truncate">{{ nb.owner_name }}</span>
                   <Badge v-if="nb.language" :variant="getTagVariant(String(nb.language))" size="sm">
-                    {{ t(String(nb.language)) }}
+                    {{ localizeLanguage(String(nb.language)) }}
                   </Badge>
                 </div>
               </div>
@@ -867,7 +982,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isModeratingNotebook"
                   @click="handleModerateNotebook(nb.id, 'approved')"
-                >
+                 class="min-h-10">
                   {{ t('Approve') }}
                 </Button>
                 <Button
@@ -875,7 +990,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isModeratingNotebook"
                   @click="handleModerateNotebook(nb.id, 'flagged')"
-                >
+                 class="min-h-10">
                   {{ t('Flag') }}
                 </Button>
                 <Button
@@ -883,7 +998,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isModeratingNotebook"
                   @click="handleModerateNotebook(nb.id, 'rejected')"
-                >
+                 class="min-h-10">
                   {{ t('Reject') }}
                 </Button>
               </div>
@@ -891,12 +1006,12 @@ async function importCorpus() {
           </div>
         </section>
 
-        <section v-else-if="activeTab === 'benchmarks'" aria-label="Benchmarks moderation">
+        <section v-else-if="activeTab === 'benchmarks'" :aria-label="t('Benchmarks moderation')">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
             <span class="text-xs text-sqa-text-muted tabular-nums">
               {{ adminBenchmarks?.length ?? 0 }} {{ t('records') }}
             </span>
-            <Button variant="outline" size="sm" :disabled="isBenchmarksFetching" @click="refetchBenchmarks()">
+            <Button variant="outline" size="sm" :disabled="isBenchmarksFetching" @click="refetchBenchmarks()" class="min-h-10">
               <RefreshCw class="h-3.5 w-3.5" :class="isBenchmarksFetching ? 'animate-spin' : ''" />
               {{ isBenchmarksFetching ? t('Refreshing...') : t('Refresh') }}
             </Button>
@@ -929,7 +1044,7 @@ async function importCorpus() {
                   <span aria-hidden="true">·</span>
                   <span class="max-w-[220px] truncate font-mono">/{{ bm.slug }}</span>
                   <Badge :variant="statusVariant(bm.status)" size="sm">
-                    {{ statusLabel(bm.status) }}
+                    {{ localizeStatus(bm.status) }}
                   </Badge>
                 </div>
                 <h2 class="m-0 break-words text-[16px] font-semibold leading-snug text-sqa-text-primary">
@@ -937,7 +1052,7 @@ async function importCorpus() {
                 </h2>
                 <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
                   <Badge v-if="bm.metric_name" :variant="getTagVariant(String(bm.metric_name))" size="sm">
-                    {{ t(String(bm.metric_name)) }}
+                    {{ localizeMetric(String(bm.metric_name)) }}
                   </Badge>
                   <span class="tabular-nums text-sqa-text-muted">
                     {{ bm.submission_count ?? 0 }} {{ t('submissions') }}
@@ -950,7 +1065,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isUpdatingBenchmark"
                   @click="handleUpdateBenchmark(bm.id, 'active')"
-                >
+                 class="min-h-10">
                   {{ t('Activate') }}
                 </Button>
                 <Button
@@ -958,7 +1073,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isUpdatingBenchmark"
                   @click="handleUpdateBenchmark(bm.id, 'closed')"
-                >
+                 class="min-h-10">
                   {{ t('Close') }}
                 </Button>
               </div>
@@ -966,12 +1081,12 @@ async function importCorpus() {
           </div>
         </section>
 
-        <section v-else-if="activeTab === 'benchSubmissions'" aria-label="Benchmark scores moderation">
+        <section v-else-if="activeTab === 'benchSubmissions'" :aria-label="t('Benchmark scores moderation')">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
             <span class="text-xs text-sqa-text-muted tabular-nums">
               {{ adminBenchSubs?.length ?? 0 }} {{ t('records') }}
             </span>
-            <Button variant="outline" size="sm" :disabled="isBenchSubsFetching" @click="refetchBenchSubs()">
+            <Button variant="outline" size="sm" :disabled="isBenchSubsFetching" @click="refetchBenchSubs()" class="min-h-10">
               <RefreshCw class="h-3.5 w-3.5" :class="isBenchSubsFetching ? 'animate-spin' : ''" />
               {{ isBenchSubsFetching ? t('Refreshing...') : t('Refresh') }}
             </Button>
@@ -1006,7 +1121,7 @@ async function importCorpus() {
                     <span class="max-w-[180px] truncate">{{ sub.user_name }}</span>
                   </template>
                   <Badge :variant="statusVariant(sub.status)" size="sm">
-                    {{ statusLabel(sub.status) }}
+                    {{ localizeStatus(sub.status) }}
                   </Badge>
                 </div>
                 <h2 class="m-0 break-words text-[16px] font-semibold leading-snug text-sqa-text-primary">
@@ -1026,7 +1141,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isModeratingBenchSub"
                   @click="handleModerateBenchSub(sub.id, 'disqualified')"
-                >
+                 class="min-h-10">
                   {{ t('Invalidate') }}
                 </Button>
                 <Button
@@ -1034,7 +1149,7 @@ async function importCorpus() {
                   size="sm"
                   :disabled="isModeratingBenchSub"
                   @click="handleModerateBenchSub(sub.id, 'scored')"
-                >
+                 class="min-h-10">
                   {{ t('Restore') }}
                 </Button>
               </div>
@@ -1042,24 +1157,24 @@ async function importCorpus() {
           </div>
         </section>
 
-        <section v-else-if="activeTab === 'access'" aria-label="Access control">
+        <section v-else-if="activeTab === 'access'" :aria-label="t('Access control')">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
-            <div class="flex flex-wrap items-center gap-3">
-              <div class="relative">
+            <div class="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+              <div class="relative w-full min-w-0 sm:w-72">
                 <Search class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sqa-text-muted" />
                 <input
                   v-model="userSearch"
                   type="text"
                   :placeholder="t('Search users by email or name...')"
                   :aria-label="t('Search users by email or name...')"
-                  class="h-9 w-full rounded-full border border-subtle bg-surface-card pl-9 pr-3.5 text-[13px] text-primary placeholder:text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent sm:w-72"
+                  class="h-10 w-full rounded-full border border-subtle bg-surface-card pl-9 pr-3.5 text-base md:text-sm text-primary placeholder:text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
               <span class="text-xs text-sqa-text-muted tabular-nums">
                 {{ adminUsers?.length ?? 0 }} {{ t('users') }} · {{ adminCount }} {{ t('admins') }}
               </span>
             </div>
-            <Button variant="outline" size="sm" :disabled="isUsersFetching" @click="refetchUsers()">
+            <Button variant="outline" size="sm" :disabled="isUsersFetching" @click="refetchUsers()" class="min-h-10">
               <RefreshCw class="h-3.5 w-3.5" :class="isUsersFetching ? 'animate-spin' : ''" />
               {{ isUsersFetching ? t('Refreshing...') : t('Refresh') }}
             </Button>
@@ -1088,10 +1203,10 @@ async function importCorpus() {
               class="flex flex-col gap-2 py-5 transition-colors hover:bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between"
             >
               <div class="min-w-0 space-y-1">
-                <h2 class="m-0 truncate text-[16px] font-semibold leading-snug text-sqa-text-primary">
+                <h2 class="m-0 break-words text-[16px] font-semibold leading-snug text-sqa-text-primary">
                   {{ user.display_name || user.email }}
                 </h2>
-                <p class="m-0 truncate text-[12px] text-sqa-text-muted">{{ user.email }}</p>
+                <p class="m-0 break-all text-[12px] text-sqa-text-muted">{{ user.email }}</p>
               </div>
               <div class="flex shrink-0 flex-wrap items-center gap-2">
                 <Badge :variant="getTagVariant(String(user.role || ''))" size="sm">
@@ -1105,12 +1220,12 @@ async function importCorpus() {
           </div>
         </section>
 
-        <section v-else-if="activeTab === 'audit'" aria-label="Audit log">
+        <section v-else-if="activeTab === 'audit'" :aria-label="t('Audit log')">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
             <span class="text-xs text-sqa-text-muted tabular-nums">
               {{ auditLog?.length ?? 0 }} {{ t('records') }}
             </span>
-            <Button variant="outline" size="sm" :disabled="isAuditFetching" @click="refetchAudit()">
+            <Button variant="outline" size="sm" :disabled="isAuditFetching" @click="refetchAudit()" class="min-h-10">
               <RefreshCw class="h-3.5 w-3.5" :class="isAuditFetching ? 'animate-spin' : ''" />
               {{ isAuditFetching ? t('Refreshing...') : t('Refresh') }}
             </Button>

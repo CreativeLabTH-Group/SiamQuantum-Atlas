@@ -13,12 +13,12 @@ import { t } from '@/composables/useLocale'
 
 const HANDLE_RE = /^[a-z0-9_-]{3,30}$/
 
-const BANNER_VARIANTS = [
-  { id: 'default', label: 'Default', previewClass: 'bg-gradient-to-br from-surface-card via-surface to-accent/15' },
-  { id: 'aurora', label: 'Aurora', previewClass: 'bg-gradient-to-br from-surface-card via-accent/20 to-emerald-500/15' },
-  { id: 'quantum', label: 'Quantum', previewClass: 'bg-gradient-to-br from-surface-card via-indigo-500/20 to-accent/15' },
-  { id: 'midnight', label: 'Midnight', previewClass: 'bg-gradient-to-br from-page via-surface to-surface-hover' },
-] as const
+const bannerVariants = computed(() => [
+  { id: 'default', label: t('Default'), previewClass: 'bg-gradient-to-br from-surface-card via-surface to-accent/15' },
+  { id: 'aurora', label: t('Aurora'), previewClass: 'bg-gradient-to-br from-surface-card via-accent/20 to-emerald-500/15' },
+  { id: 'quantum', label: t('Quantum'), previewClass: 'bg-gradient-to-br from-surface-card via-indigo-500/20 to-accent/15' },
+  { id: 'midnight', label: t('Midnight'), previewClass: 'bg-gradient-to-br from-page via-surface to-surface-hover' },
+])
 
 const queryClient = useQueryClient()
 const { data: authUser, isPending: isAuthPending } = useAuthUserQuery()
@@ -227,9 +227,9 @@ async function deleteAccount() {
       </Alert>
 
       <Alert v-if="saveSuccess" variant="success" :title="t('Profile updated')">
-        <div class="flex items-center justify-between gap-3">
-          <span>{{ t('Your public profile has been updated.') }}</span>
-          <Button type="button" variant="ghost" size="sm" @click="saveSuccess = false">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span class="min-w-0 break-words">{{ t('Your public profile has been updated.') }}</span>
+          <Button type="button" variant="ghost" size="sm" class="min-h-10" @click="saveSuccess = false">
             {{ t('Dismiss') }}
           </Button>
         </div>
@@ -251,7 +251,7 @@ async function deleteAccount() {
                   size="sm"
                   :disabled="isUploadingAvatar"
                   @click="avatarInput?.click()"
-                >
+                 class="min-h-10">
                   <Upload class="w-3.5 h-3.5" />
                   <span>{{ isUploadingAvatar ? t('Uploading...') : t('Upload photo') }}</span>
                 </Button>
@@ -262,7 +262,7 @@ async function deleteAccount() {
                   size="sm"
                   :disabled="isUploadingAvatar"
                   @click="resetAvatarPreset"
-                >
+                 class="min-h-10">
                   <RotateCcw class="w-3.5 h-3.5" />
                   <span>{{ t('Use default avatar') }}</span>
                 </Button>
@@ -284,7 +284,7 @@ async function deleteAccount() {
             <Input
               v-model="form.handle"
               :label="t('Handle')"
-              placeholder="researcher_name"
+              :placeholder="t('researcher_name')"
               required
               :error="handleError"
               :hint="t('Lowercase letters, numbers, _ or - (3–30 chars).')"
@@ -309,7 +309,7 @@ async function deleteAccount() {
               rows="4"
               maxlength="1000"
               :placeholder="t('Describe your research interests, background, and current work.')"
-              class="w-full px-3.5 py-2.5 rounded-lg bg-page border border-subtle text-sm text-primary placeholder:text-muted focus:outline-none focus:border-accent transition-colors resize-y"
+              class="w-full min-h-[112px] px-3.5 py-2.5 rounded-lg bg-page border border-subtle text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:border-accent transition-colors resize-y"
             />
             <p class="text-xs text-muted m-0">{{ form.bio.length }} / 1000</p>
           </div>
@@ -343,23 +343,23 @@ async function deleteAccount() {
             </span>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <button
-                v-for="variant in BANNER_VARIANTS"
+                v-for="variant in bannerVariants"
                 :key="variant.id"
                 type="button"
                 @click="form.bannerVariant = variant.id"
-                class="group flex flex-col items-start gap-2 rounded-xl border p-2.5 text-left transition-colors cursor-pointer bg-page"
+                class="group flex min-h-10 w-full min-w-0 flex-col items-start gap-2 rounded-xl border p-2.5 text-left transition-colors cursor-pointer bg-page"
                 :class="form.bannerVariant === variant.id ? 'border-accent' : 'border-subtle hover:border-primary/30'"
               >
                 <div class="h-10 w-full rounded-lg border border-subtle" :class="variant.previewClass" />
                 <div class="flex w-full items-center justify-between gap-1 text-xs font-medium text-primary">
-                  <span>{{ t(variant.label) }}</span>
-                  <Check v-if="form.bannerVariant === variant.id" class="w-3.5 h-3.5 text-accent" />
+                  <span class="min-w-0 break-words">{{ variant.label }}</span>
+                  <Check v-if="form.bannerVariant === variant.id" class="h-3.5 w-3.5 shrink-0 text-accent" />
                 </div>
               </button>
             </div>
           </div>
 
-          <div class="flex items-center justify-end gap-3 pt-2 border-t border-subtle">
+          <div class="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-subtle">
             <Button type="submit" variant="primary" :disabled="isSaving">
               {{ isSaving ? t('Saving...') : t('Save Profile') }}
             </Button>
@@ -370,15 +370,15 @@ async function deleteAccount() {
       <!-- Account Section -->
       <Card :title="t('Account')">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div class="space-y-1">
+          <div class="space-y-1 min-w-0">
             <p class="text-sm font-medium text-primary m-0">{{ t('Delete Account') }}</p>
-            <p class="text-xs text-secondary m-0">
+            <p class="text-xs text-secondary m-0 break-words">
               {{ t('Permanently remove your account and profile data. This action cannot be undone.') }}
             </p>
-            <p v-if="deleteError" class="text-xs text-danger m-0 pt-1">{{ deleteError }}</p>
+            <p v-if="deleteError" class="text-xs text-danger m-0 pt-1 break-words">{{ deleteError }}</p>
           </div>
 
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-2">
             <template v-if="isDeleteConfirmOpen">
               <Button
                 type="button"
@@ -386,7 +386,7 @@ async function deleteAccount() {
                 size="sm"
                 :disabled="isDeletingAccount"
                 @click="isDeleteConfirmOpen = false"
-              >
+               class="min-h-10">
                 {{ t('Cancel') }}
               </Button>
               <Button
@@ -395,7 +395,7 @@ async function deleteAccount() {
                 size="sm"
                 :disabled="isDeletingAccount"
                 @click="deleteAccount"
-              >
+               class="min-h-10">
                 <Trash2 class="w-3.5 h-3.5" />
                 <span>{{ isDeletingAccount ? t('Deleting...') : t('Confirm Delete') }}</span>
               </Button>
@@ -406,7 +406,7 @@ async function deleteAccount() {
               variant="danger"
               size="sm"
               @click="isDeleteConfirmOpen = true"
-            >
+             class="min-h-10">
               <Trash2 class="w-3.5 h-3.5" />
               <span>{{ t('Delete Account') }}</span>
             </Button>

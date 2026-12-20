@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { ArrowRight } from 'lucide-vue-next'
+import { t } from '@/composables/useLocale'
 import Badge from './Badge.vue'
 import EntityLink from './EntityLink.vue'
 import type { EntityLinkKind, EntityLinkRef, RelatedListItem } from './index'
@@ -26,7 +27,7 @@ const props = withDefaults(
     kind: 'dataset',
     count: undefined,
     seeAllTo: undefined,
-    seeAllLabel: 'See all',
+    seeAllLabel: undefined,
     showIcon: true,
     first: false,
     emptyText: undefined,
@@ -91,7 +92,7 @@ const resolvedCount = computed<number>(() => props.count ?? props.items.length)
         :to="seeAllTo"
         class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-sqa-text-secondary hover:text-white hover:bg-white/[0.06] transition-colors duration-150 no-underline shrink-0"
       >
-        <span>{{ seeAllLabel }}</span>
+        <span>{{ seeAllLabel ?? t('See all') }}</span>
         <ArrowRight class="w-3.5 h-3.5" aria-hidden="true" />
       </RouterLink>
     </div>

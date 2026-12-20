@@ -22,6 +22,7 @@ import {
 import { searchDocs } from '@/lib/docs'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { lang, t } from '@/composables/useLocale'
+import { formatDate } from '@/lib/format'
 
 interface CategoryResult {
   items: any[]
@@ -117,7 +118,7 @@ function normalizePerson(raw: any) {
   const u = raw?.user ?? raw ?? {}
   return {
     id: u.id ?? raw?.id ?? '',
-    display_name: u.display_name || u.username || raw?.display_name || raw?.username || 'Researcher',
+    display_name: u.display_name || u.username || raw?.display_name || raw?.username || t('Researcher'),
     username: u.username || raw?.username || '',
     affiliation: u.organization || u.affiliation || u.institution || raw?.organization || raw?.affiliation || raw?.institution || '',
     avatar_url: u.avatar_url || raw?.avatar_url || '/default-avatar.svg',
@@ -125,11 +126,11 @@ function normalizePerson(raw: any) {
   }
 }
 
-function formatDate(iso?: string | null): string {
+function formatResultDate(iso?: string | null): string {
   if (!iso) return ''
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatDate(date, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 function getAvatar(item: any): string {
@@ -153,19 +154,19 @@ function datasetMeta(item: any): string {
   const parts = [
     item?.owner?.display_name || item?.owner_name,
     item?.domain,
-    formatDate(item?.updated_at || item?.created_at),
+    formatResultDate(item?.updated_at || item?.created_at),
   ].filter(Boolean)
-  return parts.join(' · ') || 'Dataset'
+  return parts.join(' · ') || t('Dataset')
 }
 
 function benchmarkMeta(item: any): string {
   const parts = [
     item?.owner?.display_name || item?.owner_name,
     item?.task_type,
-    item?.metric_name ? `Metric: ${item.metric_name}` : '',
-    formatDate(item?.updated_at || item?.created_at),
+    item?.metric_name ? `${t('Metric')}: ${item.metric_name}` : '',
+    formatResultDate(item?.updated_at || item?.created_at),
   ].filter(Boolean)
-  return parts.join(' · ') || 'Benchmark'
+  return parts.join(' · ') || t('Benchmark')
 }
 
 function modelMeta(item: any): string {
@@ -173,18 +174,18 @@ function modelMeta(item: any): string {
     item?.owner_name || item?.owner?.display_name,
     item?.framework,
     item?.task_type,
-    formatDate(item?.updated_at || item?.created_at),
+    formatResultDate(item?.updated_at || item?.created_at),
   ].filter(Boolean)
-  return parts.join(' · ') || 'Model'
+  return parts.join(' · ') || t('Model')
 }
 
 function notebookMeta(item: any): string {
   const parts = [
     item?.owner_name || item?.owner?.display_name,
     item?.language,
-    formatDate(item?.updated_at || item?.created_at),
+    formatResultDate(item?.updated_at || item?.created_at),
   ].filter(Boolean)
-  return parts.join(' · ') || 'Notebook'
+  return parts.join(' · ') || t('Notebook')
 }
 
 function withOwnerQuery(path: string, item: any): string {
@@ -197,16 +198,16 @@ function courseMeta(item: any): string {
   const parts = [
     item?.owner_name || item?.owner?.display_name,
     item?.level,
-    typeof item?.lesson_count === 'number' ? `${item.lesson_count} lessons` : '',
-    formatDate(item?.updated_at || item?.created_at),
+    typeof item?.lesson_count === 'number' ? `${item.lesson_count} ${item.lesson_count === 1 ? t('lesson') : t('lessons')}` : '',
+    formatResultDate(item?.updated_at || item?.created_at),
   ].filter(Boolean)
-  return parts.join(' · ') || 'Course'
+  return parts.join(' · ') || t('Course')
 }
 
 function teamMeta(item: any): string {
   const parts = [
     typeof item?.member_count === 'number' ? `${item.member_count} ${t('members')}` : '',
-    formatDate(item?.created_at),
+    formatResultDate(item?.created_at),
   ].filter(Boolean)
   return parts.join(' · ') || t('Team')
 }
@@ -216,7 +217,7 @@ function personMeta(item: any): string {
     item.username ? `@${item.username}` : '',
     item.affiliation,
   ].filter(Boolean)
-  return parts.join(' · ') || 'Researcher'
+  return parts.join(' · ') || t('Researcher')
 }
 
 async function fetchSearchResults(q: string) {
@@ -323,7 +324,7 @@ const sections = computed(() => {
   const list = [
     {
       key: 'datasets',
-      label: 'Datasets',
+      label: t('Datasets'),
       icon: Database,
       viewAllTo: '/datasets',
       total: results.value.datasets.total,
@@ -337,7 +338,7 @@ const sections = computed(() => {
     },
     {
       key: 'benchmarks',
-      label: 'Benchmarks',
+      label: t('Benchmarks'),
       icon: Trophy,
       viewAllTo: '/benchmarks',
       total: results.value.benchmarks.total,
@@ -351,7 +352,7 @@ const sections = computed(() => {
     },
     {
       key: 'models',
-      label: 'Models',
+      label: t('Models'),
       icon: Boxes,
       viewAllTo: '/models',
       total: results.value.models.total,
@@ -365,7 +366,7 @@ const sections = computed(() => {
     },
     {
       key: 'notebooks',
-      label: 'Notebooks',
+      label: t('Notebooks'),
       icon: BookOpen,
       viewAllTo: '/notebooks',
       total: results.value.notebooks.total,
@@ -379,7 +380,7 @@ const sections = computed(() => {
     },
     {
       key: 'courses',
-      label: 'Courses',
+      label: t('Courses'),
       icon: GraduationCap,
       viewAllTo: '/courses',
       total: courseItems.value.length,
@@ -407,7 +408,7 @@ const sections = computed(() => {
     },
     {
       key: 'people',
-      label: 'People',
+      label: t('People'),
       icon: Users,
       viewAllTo: '/rankings',
       total: peopleItems.value.length,
@@ -525,41 +526,41 @@ onUnmounted(() => {
     v-if="isVisible"
     :class="
       mode === 'overlay'
-        ? 'fixed inset-0 z-50 bg-[#0D0907] overflow-y-auto'
-        : 'min-h-screen bg-[#0D0907]'
+        ? 'fixed inset-0 z-50 bg-page text-primary overflow-y-auto'
+        : 'min-h-screen bg-page text-primary'
     "
     role="dialog"
     :aria-modal="mode === 'overlay' ? 'true' : undefined"
-    aria-label="Search SiamQuantum Atlas"
+    :aria-label="t('Search SiamQuantum Atlas')"
     @keydown.esc="handleEsc"
   >
     <!-- Sticky Search Header -->
-    <header class="sticky top-0 z-10 bg-[#0D0907] border-b border-white">
-      <div class="mx-auto flex h-14 max-w-4xl items-center gap-3 px-4">
+    <header class="sticky top-0 z-10 bg-page border-b border-subtle">
+      <div class="mx-auto flex h-14 max-w-4xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-10">
         <button
           type="button"
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#F0F5FA] hover:bg-[#0F1B2E] transition-colors"
-          aria-label="Back"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-primary hover:bg-surface-hover transition-colors cursor-pointer"
+          :aria-label="t('Back')"
           @click="handleBack"
         >
-          <ArrowLeft class="w-5 h-5 text-[#F0F5FA]" />
+          <ArrowLeft class="w-5 h-5 text-primary" />
         </button>
 
         <input
           ref="inputRef"
           v-model="query"
           type="text"
-          class="w-full bg-transparent text-[16px] text-[#F0F5FA] placeholder:text-[#9AB0CE]/60 focus:outline-none"
-          placeholder="Search datasets, models, benchmarks, notebooks, courses, or people..."
-          aria-label="Search datasets, models, benchmarks, notebooks, courses, or people"
+          class="min-w-0 flex-1 bg-transparent text-base md:text-sm text-primary placeholder:text-muted focus:outline-none min-h-10"
+          :placeholder="t('Search datasets, models, benchmarks, notebooks, courses, or people...')"
+          :aria-label="t('Search datasets, models, benchmarks, notebooks, courses, or people')"
           @keydown.enter.prevent="submitSearch()"
         />
 
         <button
           v-if="query.length > 0"
           type="button"
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#9AB0CE] hover:text-[#F0F5FA] hover:bg-[#0F1B2E] transition-colors"
-          aria-label="Clear search"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-muted hover:text-primary hover:bg-surface-hover transition-colors cursor-pointer"
+          :aria-label="t('Clear search')"
           @click="clearInput"
         >
           <X class="w-5 h-5" />
@@ -567,27 +568,27 @@ onUnmounted(() => {
 
         <button
           type="button"
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#F0F5FA] hover:bg-[#0F1B2E] transition-colors"
-          aria-label="Submit search"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-primary hover:bg-surface-hover transition-colors cursor-pointer"
+          :aria-label="t('Submit search')"
           @click="submitSearch()"
         >
-          <Search class="w-5 h-5 text-[#F0F5FA]" />
+          <Search class="w-5 h-5 text-primary" />
         </button>
       </div>
     </header>
 
     <!-- Results Body -->
-    <main class="mx-auto max-w-4xl px-4 pb-16">
+    <main class="mx-auto max-w-4xl px-4 pb-16 sm:px-6 lg:px-10">
       <!-- Instant Query & Autocomplete Rows -->
       <div v-if="trimmedQuery.length > 0">
         <button
           type="button"
-          class="w-full text-left border-b border-white flex items-center gap-3 py-3 px-2 cursor-pointer hover:bg-[#0F1B2E] transition-colors"
+          class="min-h-11 w-full text-left border-b border-subtle flex items-center gap-3 py-3 px-2 cursor-pointer hover:bg-surface-hover transition-colors"
           @click="submitSearch(trimmedQuery)"
         >
-          <Search class="w-4 h-4 shrink-0 text-[#9AB0CE]" />
-          <span class="text-[14px] text-[#F0F5FA] truncate">
-            View all results for "{{ trimmedQuery }}"
+          <Search class="w-4 h-4 shrink-0 text-muted" />
+          <span class="text-[14px] text-primary truncate">
+            {{ t('View all results for "{query}"', { query: trimmedQuery }) }}
           </span>
         </button>
 
@@ -595,11 +596,11 @@ onUnmounted(() => {
           v-for="suggestion in suggestions"
           :key="suggestion"
           type="button"
-          class="w-full text-left border-b border-white flex items-center gap-3 py-3 px-2 cursor-pointer hover:bg-[#0F1B2E] transition-colors"
+          class="min-h-11 w-full text-left border-b border-subtle flex items-center gap-3 py-3 px-2 cursor-pointer hover:bg-surface-hover transition-colors"
           @click="submitSearch(suggestion)"
         >
-          <Search class="w-4 h-4 shrink-0 text-[#9AB0CE]" />
-          <span class="text-[14px] text-[#9AB0CE] truncate">{{ suggestion }}</span>
+          <Search class="w-4 h-4 shrink-0 text-muted" />
+          <span class="text-[14px] text-secondary truncate">{{ suggestion }}</span>
         </button>
       </div>
 
@@ -608,20 +609,20 @@ onUnmounted(() => {
         v-for="section in sections"
         :key="section.key"
       >
-        <div class="flex items-center justify-between pt-6 pb-2 border-b border-white">
-          <div class="flex items-center gap-2.5">
-            <component :is="section.icon" class="w-5 h-5 text-white shrink-0" />
-            <h2 class="text-[15px] font-medium text-[#F0F5FA]">
+        <div class="flex items-center justify-between gap-3 pt-6 pb-2 border-b border-subtle">
+          <div class="flex min-w-0 items-center gap-2.5">
+            <component :is="section.icon" class="w-5 h-5 text-primary shrink-0" />
+            <h2 class="truncate text-[15px] font-medium text-primary m-0">
               {{ section.label }}
             </h2>
           </div>
 
           <RouterLink
             :to="section.viewAllTo"
-            class="text-xs text-[#9AB0CE] underline hover:text-[#329DD2] transition-colors"
+            class="inline-flex min-h-10 shrink-0 items-center text-xs text-secondary underline hover:text-accent transition-colors"
             @click="handleItemNavigate"
           >
-            View all {{ section.total }}
+            {{ t('View all {count}', { count: section.total }) }}
           </RouterLink>
         </div>
 
@@ -630,27 +631,27 @@ onUnmounted(() => {
             v-for="item in section.items"
             :key="item.id"
             :to="item.to"
-            class="border-b border-white py-3 px-2 flex items-center gap-3 hover:bg-[#0F1B2E] no-underline transition-colors"
+            class="min-h-[64px] border-b border-subtle py-3 px-2 flex items-center gap-3 hover:bg-surface-hover no-underline transition-colors"
             @click="handleItemNavigate"
           >
             <img
               v-if="item.avatar"
               :src="item.avatar"
               :alt="item.title"
-              class="w-8 h-8 rounded-full object-cover shrink-0 bg-[#0F1B2E]"
+              class="w-8 h-8 rounded-full object-cover shrink-0 bg-surface-card"
               @error="handleAvatarError"
             />
             <div
               v-else
-              class="w-8 h-8 rounded-full shrink-0 bg-[#0F1B2E] flex items-center justify-center"
+              class="w-8 h-8 rounded-full shrink-0 bg-surface-card flex items-center justify-center"
             >
-              <FileText class="w-4 h-4 text-[#9AB0CE]" />
+              <FileText class="w-4 h-4 text-muted" />
             </div>
             <div class="min-w-0 flex-1">
-              <div class="text-[14px] font-medium text-[#F0F5FA] truncate">
+              <div class="text-[14px] font-medium text-primary truncate">
                 {{ item.title }}
               </div>
-              <div class="text-xs text-[#9AB0CE] truncate">
+              <div class="text-xs text-secondary truncate">
                 {{ item.meta }}
               </div>
             </div>
@@ -664,7 +665,7 @@ onUnmounted(() => {
         aria-busy="true"
         aria-hidden="true"
       >
-        <div v-for="i in 5" :key="i" class="flex items-center gap-3 border-b border-white px-2 pb-4">
+        <div v-for="i in 5" :key="i" class="flex items-center gap-3 border-b border-subtle px-2 pb-4">
           <Skeleton variant="circle" width="w-8" height="h-8" />
           <div class="min-w-0 flex-1 space-y-2">
             <Skeleton height="h-4" width="w-2/3" />
@@ -676,13 +677,13 @@ onUnmounted(() => {
       <!-- Empty / Loading States -->
       <div
         v-if="!hasAnyMatches && !isLoading && !serverLoading && hasLoadedOnce"
-        class="py-12 text-center text-sm text-[#9AB0CE]"
+        class="py-12 text-center text-sm text-secondary"
       >
         <template v-if="trimmedQuery">
-          No matching datasets, models, benchmarks, notebooks, courses, or people found for "{{ trimmedQuery }}".
+          {{ t('No matching datasets, models, benchmarks, notebooks, courses, or people found for "{query}".', { query: trimmedQuery }) }}
         </template>
         <template v-else>
-          Start typing to search datasets, models, benchmarks, notebooks, courses, or people.
+          {{ t('Start typing to search datasets, models, benchmarks, notebooks, courses, or people.') }}
         </template>
       </div>
     </main>

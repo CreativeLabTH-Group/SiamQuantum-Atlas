@@ -22,11 +22,27 @@ const link = computed(() => `/teams/${encodeURIComponent(String(props.team.id))}
 const coverSrc = computed(() => getCoverSrc(props.team))
 const seed = computed(() => props.team.slug || String(props.team.id))
 
-const roleLabel = computed(() => props.team.role?.trim() || '')
+const rawRole = computed(() => props.team.role?.trim() || '')
+const roleLabel = computed(() => {
+  const role = rawRole.value
+  if (!role) return ''
+  switch (role.toLowerCase()) {
+    case 'owner':
+      return t('Owner')
+    case 'admin':
+      return t('Admin')
+    case 'member':
+      return t('Member')
+    case 'editor':
+      return t('Editor')
+    default:
+      return role
+  }
+})
 const roleVariant = computed(() => {
-  if (!roleLabel.value) return 'neutral'
-  if (roleLabel.value.toLowerCase() === 'owner') return 'primary'
-  return getTagVariant(roleLabel.value)
+  if (!rawRole.value) return 'neutral'
+  if (rawRole.value.toLowerCase() === 'owner') return 'primary'
+  return getTagVariant(rawRole.value)
 })
 
 const memberCount = computed(() => {
@@ -78,7 +94,7 @@ const footerDate = computed(() => {
 
         <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
           <span v-if="team.slug" class="font-mono truncate">/{{ team.slug }}</span>
-          <span>ID <span class="font-mono">#{{ team.id }}</span></span>
+          <span>{{ t('ID') }} <span class="font-mono">#{{ team.id }}</span></span>
           <span v-if="team.created_at">{{ t('Created') }} {{ formatGbDate(team.created_at) }}</span>
           <span
             v-if="memberCount !== null"

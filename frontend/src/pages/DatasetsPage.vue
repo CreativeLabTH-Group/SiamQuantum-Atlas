@@ -18,6 +18,7 @@ import Alert from '@/components/ui/Alert.vue'
 import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { CardGridSkeleton, SectionHeader } from '@/components/ui'
+import Modal from '@/components/ui/Modal.vue'
 import PageHeroBanner from '@/components/ui/PageHeroBanner.vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import SearchInput from '@/components/ui/SearchInput.vue'
@@ -115,12 +116,12 @@ const domainOptions = computed(() => {
     }
   }
   if (!map.has('general')) {
-    map.set('general', 'General')
+    map.set('general', t('General'))
   }
   const dynamic = Array.from(map.entries())
     .map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label))
-  return [{ value: 'all', label: 'All Domains' }, ...dynamic]
+  return [{ value: 'all', label: t('All Domains') }, ...dynamic]
 })
 
 const licenseOptions = computed(() => {
@@ -132,7 +133,7 @@ const licenseOptions = computed(() => {
   const dynamic = Array.from(set)
     .sort((a, b) => a.localeCompare(b))
     .map((value) => ({ value, label: value }))
-  return [{ value: 'all', label: 'All Licenses' }, ...dynamic]
+  return [{ value: 'all', label: t('All Licenses') }, ...dynamic]
 })
 
 // Create Dataset Modal
@@ -151,9 +152,9 @@ const createMutation = useCreateDatasetMutation()
 const slugValidationError = computed(() => {
   const raw = formSlug.value.trim()
   if (!raw) return ''
-  if (raw.length > 80) return 'Slug must be 80 characters or fewer.'
+  if (raw.length > 80) return t('Slug must be 80 characters or fewer.')
   if (!SLUG_REGEX.test(raw)) {
-    return 'Slug must use lowercase letters, numbers, and hyphens (e.g. my-quantum-dataset).'
+    return t('Slug must use lowercase letters, numbers, and hyphens (e.g. my-quantum-dataset).')
   }
   return ''
 })
@@ -198,7 +199,7 @@ function resetCreateForm() {
 async function handleCreateSubmit() {
   formError.value = ''
   if (!formTitle.value.trim()) {
-    formError.value = 'Dataset title is required.'
+    formError.value = t('Dataset title is required.')
     return
   }
   if (slugValidationError.value) {
@@ -225,9 +226,9 @@ async function handleCreateSubmit() {
   } catch (err) {
     const e = err as Error & { code?: string; status?: number }
     if (e.code === 'dataset_slug_taken' || e.status === 409) {
-      formError.value = e.message || 'You already have a dataset with this slug. Choose another slug.'
+      formError.value = e.message || t('You already have a dataset with this slug. Choose another slug.')
     } else {
-      formError.value = e.message || 'Failed to create dataset.'
+      formError.value = e.message || t('Failed to create dataset.')
     }
   }
 }
@@ -250,7 +251,7 @@ async function handleCreateSubmit() {
             v-if="currentUser"
             variant="primary"
             size="md"
-            class="rounded-full"
+            class="w-full justify-center rounded-full sm:w-auto"
             @click="openCreateModal"
           >
             <Plus class="w-4 h-4" />
@@ -259,18 +260,18 @@ async function handleCreateSubmit() {
           <router-link
             v-else
             to="/login?redirect=/datasets"
-            class="no-underline"
+            class="block w-full no-underline sm:w-auto"
           >
-            <Button variant="primary" size="md" class="rounded-full">
+            <Button variant="primary" size="md" class="w-full justify-center rounded-full sm:w-auto">
               {{ t('Sign in to publish') }}
             </Button>
           </router-link>
           <router-link
             v-if="currentUser"
             :to="currentUser.handle ? `/u/${encodeURIComponent(currentUser.handle)}?tab=datasets` : '/profile'"
-            class="no-underline"
+            class="block w-full no-underline sm:w-auto"
           >
-            <Button variant="secondary" size="md" class="rounded-full">
+            <Button variant="secondary" size="md" class="w-full justify-center rounded-full sm:w-auto">
               {{ t('Your Work') }}
             </Button>
           </router-link>
@@ -285,7 +286,7 @@ async function handleCreateSubmit() {
             :to="{ path: '/login', query: { redirect: '/datasets?create=1' } }"
             class="no-underline"
           >
-            <Button variant="primary" size="sm">{{ t('Sign in') }}</Button>
+            <Button variant="primary" size="sm" class="min-h-10">{{ t('Sign in') }}</Button>
           </router-link>
         </div>
       </Alert>
@@ -293,7 +294,6 @@ async function handleCreateSubmit() {
       <div>
         <SearchInput
           v-model="searchQuery"
-          class="[&_input]:h-11 [&_input]:rounded-full [&_input]:pl-11 [&_input]:pr-4 [&_input]:text-[14px]"
           :placeholder="t('Search datasets by title or description...')"
           :aria-label="t('Search datasets')"
         />
@@ -302,7 +302,7 @@ async function handleCreateSubmit() {
           <button
             v-if="isMine"
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-full border border-accent bg-accent/15 px-3.5 py-1.5 text-[13px] font-medium text-accent transition-colors hover:bg-accent/25 cursor-pointer"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-accent bg-accent/15 px-3.5 py-1.5 text-[13px] font-medium text-accent transition-colors hover:bg-accent/25 cursor-pointer"
             @click="clearMine"
           >
             {{ t('Your Work') }}
@@ -310,29 +310,29 @@ async function handleCreateSubmit() {
           </button>
 
           <Select v-model="selectedDomain">
-            <SelectTrigger class="h-auto w-auto rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 py-1.5 text-[13px] font-sans text-primary">
+            <SelectTrigger class="h-10 w-auto max-w-full rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 text-base md:text-sm font-sans text-primary">
               <SelectValue :placeholder="t('All Domains')" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem v-for="opt in domainOptions" :key="opt.value" :value="opt.value">
-                {{ t(opt.label) }}
+                {{ opt.label }}
               </SelectItem>
             </SelectContent>
           </Select>
 
           <Select v-model="selectedLicense">
-            <SelectTrigger class="h-auto w-auto rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 py-1.5 text-[13px] font-sans text-primary">
+            <SelectTrigger class="h-10 w-auto max-w-full rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 text-base md:text-sm font-sans text-primary">
               <SelectValue :placeholder="t('All Licenses')" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem v-for="opt in licenseOptions" :key="opt.value" :value="opt.value">
-                {{ t(opt.label) }}
+                {{ opt.label }}
               </SelectItem>
             </SelectContent>
           </Select>
 
           <Select v-model="sortBy">
-            <SelectTrigger class="h-auto w-auto rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 py-1.5 text-[13px] font-sans text-primary">
+            <SelectTrigger class="h-10 w-auto max-w-full rounded-full border border-subtle bg-surface-card hover:bg-surface-hover px-3.5 text-base md:text-sm font-sans text-primary">
               <SelectValue :placeholder="t('Sort by')" />
             </SelectTrigger>
             <SelectContent>
@@ -345,7 +345,7 @@ async function handleCreateSubmit() {
           <button
             v-if="hasActiveFilters"
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-transparent hover:bg-surface-hover px-3.5 py-1.5 text-[13px] text-secondary hover:text-primary transition-colors cursor-pointer"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-subtle bg-transparent hover:bg-surface-hover px-3.5 py-1.5 text-[13px] text-secondary hover:text-primary transition-colors cursor-pointer"
             @click="resetFilters"
           >
             <X class="h-3.5 w-3.5" />
@@ -359,8 +359,8 @@ async function handleCreateSubmit() {
         <!-- Error State -->
         <Alert v-if="isError" variant="danger" class="mb-5" :title="t('Failed to load datasets')">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
-            <Button size="sm" @click="() => refetch()">
+            <span>{{ error instanceof Error ? error.message : t('Unknown error') }}</span>
+            <Button size="sm" class="min-h-10" @click="() => refetch()">
               {{ t('Retry') }}
             </Button>
           </div>
@@ -390,13 +390,14 @@ async function handleCreateSubmit() {
         </div>
 
         <!-- Pagination -->
-        <div v-if="totalPages > 1" class="mt-6 flex items-center justify-between pt-2 text-xs text-secondary tabular-nums">
+        <div v-if="totalPages > 1" class="mt-6 flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-secondary tabular-nums">
           <span>
             {{ t('Page') }} {{ currentPage }} / {{ totalPages }} ({{ totalItems }} {{ t('datasets') }})
           </span>
           <div class="flex items-center gap-2">
             <Button
               size="sm"
+              class="min-h-10"
               :disabled="currentPage <= 1"
               @click="currentPage--"
             >
@@ -404,6 +405,7 @@ async function handleCreateSubmit() {
             </Button>
             <Button
               size="sm"
+              class="min-h-10"
               :disabled="currentPage >= totalPages"
               @click="currentPage++"
             >
@@ -415,174 +417,162 @@ async function handleCreateSubmit() {
     </div>
 
     <!-- Create Dataset Modal -->
-    <Teleport to="body">
-      <div
-        v-if="isCreateOpen"
-        class="fixed inset-0 z-[1500] bg-black/75 flex items-center justify-center p-4"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="t('New Dataset')"
-        @click.self="closeCreateModal"
-      >
-        <div class="relative w-full max-w-xl rounded-lg border border-subtle bg-surface-card p-6 text-primary shadow-popover max-h-[90vh] overflow-y-auto">
-          <div class="flex items-center justify-between gap-3 mb-5">
-            <div class="flex items-center gap-2.5">
-              <Database class="h-5 w-5 text-white" />
-              <h2 class="text-xl font-medium tracking-tight m-0">{{ t('Create Dataset') }}</h2>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Close"
-              @click="closeCreateModal"
-            >
-              <X class="h-4 w-4" />
-            </Button>
+    <Modal
+      :open="isCreateOpen"
+      :title="t('Create Dataset')"
+      size="lg"
+      @close="closeCreateModal"
+    >
+      <template #header>
+        <div class="flex items-center gap-2.5">
+          <Database class="h-5 w-5 shrink-0 text-white" />
+          <h2 class="m-0 text-lg font-medium tracking-tight sm:text-xl">{{ t('Create Dataset') }}</h2>
+        </div>
+      </template>
+
+      <Alert v-if="formError" variant="danger" class="mb-4">
+        {{ formError }}
+      </Alert>
+
+      <form id="create-dataset-form" class="space-y-4" @submit.prevent="handleCreateSubmit">
+        <div>
+          <label class="block text-xs font-medium text-secondary mb-1.5">
+            {{ t('Title') }} *
+          </label>
+          <input
+            v-model="formTitle"
+            type="text"
+            required
+            maxlength="200"
+            :placeholder="t('e.g. Thailand Quantum News Corpus')"
+            class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-secondary mb-1.5">
+            {{ t('Slug (optional)') }}
+          </label>
+          <input
+            v-model="formSlug"
+            type="text"
+            maxlength="80"
+            :placeholder="t('thailand-quantum-news-corpus')"
+            class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm font-mono text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+          <p v-if="slugValidationError" class="mt-1 text-xs text-danger">
+            {{ slugValidationError }}
+          </p>
+          <p v-else class="mt-1 text-xs text-muted">
+            {{ t('Lowercase kebab-case only. Auto-generated from title if omitted.') }}
+          </p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-secondary mb-1.5">
+            {{ t('Summary') }}
+          </label>
+          <input
+            v-model="formSummary"
+            type="text"
+            maxlength="2000"
+            :placeholder="t('Short one-line description of the dataset')"
+            class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-secondary mb-1.5">
+            {{ t('Description') }}
+          </label>
+          <textarea
+            v-model="formDescription"
+            rows="3"
+            maxlength="20000"
+            :placeholder="t('Methodology, provenance, and citation notes...')"
+            class="w-full rounded-sm border border-subtle bg-page p-3.5 text-base md:text-sm text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-secondary mb-1.5">
+              {{ t('Domain') }}
+            </label>
+            <input
+              v-model="formDomain"
+              type="text"
+              list="dataset-domain-options"
+              maxlength="80"
+              :placeholder="t('e.g. general')"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+            <datalist id="dataset-domain-options">
+              <option
+                v-for="opt in domainOptions.filter((o) => o.value !== 'all')"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </option>
+            </datalist>
           </div>
 
-          <Alert v-if="formError" variant="danger" class="mb-4">
-            {{ formError }}
-          </Alert>
-
-          <form @submit.prevent="handleCreateSubmit" class="space-y-4">
-            <div>
-              <label class="block text-xs font-medium text-secondary mb-1.5">
-                {{ t('Title') }} *
-              </label>
-              <input
-                v-model="formTitle"
-                type="text"
-                required
-                maxlength="200"
-                :placeholder="t('e.g. Thailand Quantum News Corpus')"
-                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-medium text-secondary mb-1.5">
-                {{ t('Slug (optional)') }}
-              </label>
-              <input
-                v-model="formSlug"
-                type="text"
-                maxlength="80"
-                placeholder="thailand-quantum-news-corpus"
-                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm font-mono text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-              <p v-if="slugValidationError" class="mt-1 text-xs text-danger">
-                {{ slugValidationError }}
-              </p>
-              <p v-else class="mt-1 text-xs text-muted">
-                {{ t('Lowercase kebab-case only. Auto-generated from title if omitted.') }}
-              </p>
-            </div>
-
-            <div>
-              <label class="block text-xs font-medium text-secondary mb-1.5">
-                {{ t('Summary') }}
-              </label>
-              <input
-                v-model="formSummary"
-                type="text"
-                maxlength="2000"
-                :placeholder="t('Short one-line description of the dataset')"
-                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-medium text-secondary mb-1.5">
-                {{ t('Description') }}
-              </label>
-              <textarea
-                v-model="formDescription"
-                rows="3"
-                maxlength="20000"
-                :placeholder="t('Methodology, provenance, and citation notes...')"
-                class="w-full rounded-sm border border-subtle bg-page p-3.5 text-sm text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-xs font-medium text-secondary mb-1.5">
-                  {{ t('Domain') }}
-                </label>
-                <input
-                  v-model="formDomain"
-                  type="text"
-                  list="dataset-domain-options"
-                  maxlength="80"
-                  :placeholder="t('e.g. general')"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-xs text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-                <datalist id="dataset-domain-options">
-                  <option
-                    v-for="opt in domainOptions.filter((o) => o.value !== 'all')"
-                    :key="opt.value"
-                    :value="opt.value"
-                  >
-                    {{ opt.label }}
-                  </option>
-                </datalist>
-              </div>
-
-              <div>
-                <label class="block text-xs font-medium text-secondary mb-1.5">
-                  {{ t('License') }}
-                </label>
-                <input
-                  v-model="formLicense"
-                  type="text"
-                  list="dataset-license-options"
-                  maxlength="80"
-                  :placeholder="t('e.g. CC-BY-4.0')"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-xs text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-                <datalist id="dataset-license-options">
-                  <option
-                    v-for="opt in licenseOptions.filter((o) => o.value !== 'all')"
-                    :key="opt.value"
-                    :value="opt.value"
-                  >
-                    {{ opt.label }}
-                  </option>
-                </datalist>
-              </div>
-
-              <div>
-                <label class="block text-xs font-medium text-secondary mb-1.5">
-                  {{ t('Visibility') }}
-                </label>
-                <select
-                  v-model="formVisibility"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-xs text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                >
-                  <option value="public">public</option>
-                  <option value="private">private</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="flex items-center justify-end gap-2.5 pt-2">
-              <Button
-                variant="ghost"
-                @click="closeCreateModal"
+          <div>
+            <label class="block text-xs font-medium text-secondary mb-1.5">
+              {{ t('License') }}
+            </label>
+            <input
+              v-model="formLicense"
+              type="text"
+              list="dataset-license-options"
+              maxlength="80"
+              :placeholder="t('e.g. CC-BY-4.0')"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary placeholder-muted focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+            <datalist id="dataset-license-options">
+              <option
+                v-for="opt in licenseOptions.filter((o) => o.value !== 'all')"
+                :key="opt.value"
+                :value="opt.value"
               >
-                {{ t('Cancel') }}
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                :disabled="createMutation.isPending.value || Boolean(slugValidationError)"
-              >
-                {{ createMutation.isPending.value ? t('Creating...') : t('Create Dataset') }}
-              </Button>
-            </div>
-          </form>
+                {{ opt.label }}
+              </option>
+            </datalist>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-secondary mb-1.5">
+              {{ t('Visibility') }}
+            </label>
+            <select
+              v-model="formVisibility"
+              class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="public">{{ t('public') }}</option>
+              <option value="private">{{ t('private') }}</option>
+            </select>
+          </div>
         </div>
-      </div>
-    </Teleport>
+      </form>
+
+      <template #footer>
+        <Button
+          variant="ghost"
+          type="button"
+          @click="closeCreateModal"
+        >
+          {{ t('Cancel') }}
+        </Button>
+        <Button
+          type="submit"
+          form="create-dataset-form"
+          variant="primary"
+          :disabled="createMutation.isPending.value || Boolean(slugValidationError)"
+        >
+          {{ createMutation.isPending.value ? t('Creating...') : t('Create Dataset') }}
+        </Button>
+      </template>
+    </Modal>
   </PageShell>
 </template>

@@ -152,7 +152,7 @@ watch(
             :aria-expanded="showSearchPanel"
             :aria-label="t('Search docs...')"
             :placeholder="t('Search docs...')"
-            class="w-full h-10 pl-9 pr-9 rounded-full border border-subtle bg-surface-card text-[13.5px] text-sqa-text-primary placeholder:text-sqa-text-muted focus:outline-none focus:border-accent transition-colors"
+            class="w-full h-10 pl-9 pr-9 rounded-full border border-subtle bg-surface-card text-[13.5px] text-sqa-text-primary placeholder:text-sqa-text-muted focus:outline-none focus:border-accent transition-colors text-base md:text-sm"
             @focus="isSearchFocused = true"
             @blur="isSearchFocused = false"
             @keydown="handleSearchKeydown"
@@ -208,7 +208,7 @@ watch(
         </div>
       </div>
 
-      <section aria-label="Documentation sections">
+      <section :aria-label="t('Documentation sections')">
         <h2 class="text-[18px] font-semibold text-sqa-text-primary mb-4">
           {{ t('Browse by section') }}
         </h2>

@@ -112,7 +112,7 @@ async function handleGoogleCredential(credential: string) {
 }
 
 const displayName = computed(
-  () => user.value?.display_name || user.value?.email?.split('@')[0] || 'Researcher'
+  () => user.value?.display_name || user.value?.email?.split('@')[0] || t('Researcher')
 )
 
 async function handleForgotSubmit() {
@@ -291,19 +291,19 @@ async function handleLogout() {
       </span>
       <RouterLink
         :to="user.handle ? '/u/' + encodeURIComponent(user.handle) : '/profile'"
-        class="rounded-sm border border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-secondary transition-colors hover:border-accent/40 hover:text-primary"
+        class="inline-flex min-h-10 items-center rounded-sm border border-subtle bg-surface px-3 py-1 text-xs font-medium text-secondary transition-colors hover:border-accent/40 hover:text-primary"
       >
         {{ t('Your profile') }}
       </RouterLink>
       <RouterLink
         to="/settings/profile"
-        class="rounded-sm border border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-secondary transition-colors hover:border-accent/40 hover:text-primary"
+        class="inline-flex min-h-10 items-center rounded-sm border border-subtle bg-surface px-3 py-1 text-xs font-medium text-secondary transition-colors hover:border-accent/40 hover:text-primary"
       >
         {{ t('Settings') }}
       </RouterLink>
       <button
         type="button"
-        class="flex h-8 w-8 items-center justify-center rounded-full border border-subtle bg-surface text-secondary transition-colors hover:border-danger/40 hover:bg-danger/15 hover:text-danger cursor-pointer"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-subtle bg-surface text-secondary transition-colors hover:border-danger/40 hover:bg-danger/15 hover:text-danger cursor-pointer"
         :aria-label="t('Sign Out')"
         :title="t('Sign Out')"
         @click="handleLogout"
@@ -345,19 +345,19 @@ async function handleLogout() {
     <Teleport to="body">
       <div
         v-if="showLoginModal"
-        class="fixed inset-0 z-[3000] flex items-center justify-center bg-black/75 p-4"
+        class="fixed inset-0 z-[3000] flex items-center justify-center overflow-y-auto bg-black/75 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))]"
         @click.self="closeModal"
       >
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="login-modal-title"
-          class="relative grid max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-lg border border-subtle bg-surface text-primary shadow-popover lg:grid-cols-[0.95fr_1.05fr]"
+          class="relative flex max-h-[90dvh] w-full max-w-4xl min-w-0 flex-col overflow-hidden rounded-lg border border-subtle bg-surface text-primary shadow-popover lg:flex-row"
         >
           <button
             type="button"
             :aria-label="t('Close')"
-            class="absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-subtle bg-page text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+            class="absolute right-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-subtle bg-page text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
             @click="closeModal"
           >
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -365,7 +365,7 @@ async function handleLogout() {
             </svg>
           </button>
 
-          <div class="relative hidden h-full min-h-0 flex-col justify-between overflow-hidden border-r border-subtle bg-page p-8 text-primary lg:flex xl:p-10">
+          <div class="relative hidden min-h-0 w-[47%] shrink-0 flex-col justify-between overflow-hidden border-r border-subtle bg-page p-8 text-primary lg:flex xl:p-10">
             <img
               src="/hero-aurora-1200.webp"
               srcset="/hero-aurora-1200.webp 1x, /hero-aurora-2400.webp 2x"
@@ -381,7 +381,7 @@ async function handleLogout() {
             <div class="relative z-10">
               <img
                 src="/SQAlogo.png"
-                alt="SiamQuantum Atlas"
+                :alt="t('SiamQuantum Atlas')"
                 class="h-12 w-auto object-contain"
                 width="1614"
                 height="1030"
@@ -397,11 +397,11 @@ async function handleLogout() {
             </div>
           </div>
 
-          <div class="flex h-full flex-col overflow-y-auto bg-surface p-6 sm:p-9 lg:p-10">
-            <div class="mx-auto my-auto w-full max-w-[360px]">
+          <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-surface p-5 sm:p-9 lg:p-10">
+            <div class="mx-auto my-auto w-full min-w-0 max-w-[360px]">
               <img
                 src="/SQAlogo.png"
-                alt="SiamQuantum Atlas"
+                :alt="t('SiamQuantum Atlas')"
                 class="mb-6 h-10 w-auto object-contain lg:hidden"
                 width="1614"
                 height="1030"
@@ -465,22 +465,22 @@ async function handleLogout() {
                       name="email"
                       autocomplete="email"
                       required
-                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
-                      placeholder="you@company.com"
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                      :placeholder="t('you@company.com')"
                     />
                   </div>
 
                   <Button
                     type="submit"
                     variant="primary"
-                    class="w-full h-10"
+                    class="h-10 w-full min-h-10"
                     :disabled="isLoggingIn"
                   >
                     <span v-if="isLoggingIn" class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                     <span>{{ isLoggingIn ? t('Sending...') : t('Send reset instructions') }}</span>
                   </Button>
 
-                  <div class="space-y-1 pt-1">
+                  <div class="flex flex-col gap-2 pt-1">
                     <Button
                       type="button"
                       variant="ghost"
@@ -510,7 +510,7 @@ async function handleLogout() {
                       name="reset-token"
                       autocomplete="one-time-code"
                       required
-                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                       :placeholder="t('Paste reset token')"
                     />
                   </div>
@@ -525,12 +525,12 @@ async function handleLogout() {
                         autocomplete="new-password"
                         minlength="6"
                         required
-                        class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                        class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-base md:text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                         :placeholder="t('At least 6 characters')"
                       />
                       <button
                         type="button"
-                        class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                        class="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-0 bg-transparent text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                         :aria-label="showPassword ? t('Hide password') : t('Show password')"
                         @click="showPassword = !showPassword"
                       >
@@ -557,12 +557,12 @@ async function handleLogout() {
                         autocomplete="new-password"
                         minlength="6"
                         required
-                        class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                        class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-base md:text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                         :placeholder="t('Re-enter your new password')"
                       />
                       <button
                         type="button"
-                        class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                        class="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-0 bg-transparent text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                         :aria-label="showConfirmPassword ? t('Hide password') : t('Show password')"
                         @click="showConfirmPassword = !showConfirmPassword"
                       >
@@ -582,14 +582,14 @@ async function handleLogout() {
                   <Button
                     type="submit"
                     variant="primary"
-                    class="w-full h-10"
+                    class="h-10 w-full min-h-10"
                     :disabled="isLoggingIn"
                   >
                     <span v-if="isLoggingIn" class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                     <span>{{ isLoggingIn ? t('Updating password...') : t('Reset password') }}</span>
                   </Button>
 
-                  <div class="pt-1">
+                  <div class="flex flex-col gap-2 pt-1">
                     <Button
                       type="button"
                       variant="ghost"
@@ -611,7 +611,7 @@ async function handleLogout() {
                       type="text"
                       name="name"
                       autocomplete="name"
-                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                       :placeholder="t('e.g. Kamol Theeraphat')"
                     />
                   </div>
@@ -623,7 +623,7 @@ async function handleLogout() {
                       type="text"
                       name="username"
                       autocomplete="username"
-                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                       :placeholder="t('e.g. phim_thira')"
                     />
                   </div>
@@ -638,8 +638,8 @@ async function handleLogout() {
                     name="email"
                     autocomplete="email"
                     required
-                    class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
-                    placeholder="you@company.com"
+                    class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                    :placeholder="t('you@company.com')"
                   />
                 </div>
                 <div>
@@ -652,12 +652,12 @@ async function handleLogout() {
                       name="password"
                       :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
                       required
-                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-base md:text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                       :placeholder="t('At least 8 characters')"
                     />
                     <button
                       type="button"
-                      class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                      class="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-0 bg-transparent text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                       :aria-label="showPassword ? t('Hide password') : t('Show password')"
                       @click="showPassword = !showPassword"
                     >
@@ -683,12 +683,12 @@ async function handleLogout() {
                       name="confirm-password"
                       autocomplete="new-password"
                       required
-                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-base md:text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
                       :placeholder="t('Re-enter your password')"
                     />
                     <button
                       type="button"
-                      class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                      class="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-0 bg-transparent text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                       :aria-label="showConfirmPassword ? t('Hide password') : t('Show password')"
                       @click="showConfirmPassword = !showConfirmPassword"
                     >
@@ -706,7 +706,7 @@ async function handleLogout() {
                 </div>
 
                 <div class="flex items-center justify-between gap-3">
-                  <label class="flex cursor-pointer items-center gap-2 text-xs text-secondary">
+                  <label class="flex min-h-10 cursor-pointer items-center gap-2 text-xs text-secondary">
                     <input
                       v-model="rememberEmail"
                       type="checkbox"
@@ -717,7 +717,7 @@ async function handleLogout() {
                   <button
                     v-if="mode === 'login'"
                     type="button"
-                    class="text-xs font-medium text-accent transition-colors hover:text-accent-hover cursor-pointer"
+                    class="inline-flex min-h-10 shrink-0 items-center text-xs font-medium text-accent transition-colors hover:text-accent-hover cursor-pointer"
                     @click="handleForgotPassword"
                   >
                     {{ t('Forgot password?') }}
@@ -734,7 +734,7 @@ async function handleLogout() {
                   <span>{{ isLoggingIn ? t('Signing in...') : mode === 'register' ? t('Sign up free') : t('Sign In') }}</span>
                 </Button>
 
-                <div class="pt-1">
+                <div class="flex flex-col gap-2 pt-1">
                   <Button
                     type="button"
                     variant="ghost"

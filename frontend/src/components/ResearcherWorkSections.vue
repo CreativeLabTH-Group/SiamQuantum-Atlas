@@ -58,14 +58,15 @@ const tabs = computed(() => {
 const internalActive = ref<TabKey>(props.showOverview ? 'overview' : 'datasets')
 const active = computed(() => props.activeTab ?? internalActive.value)
 
-const emptyTitle: Record<string, string> = {
-  datasets: 'No datasets yet.',
-  models: 'No models yet.',
-  notebooks: 'No notebooks yet.',
-  courses: 'No courses yet.',
-  competitions: 'No competitions yet.',
-  teams: 'No teams yet.',
-}
+const emptyTitle = computed<Record<TabKey, string>>(() => ({
+  overview: '',
+  datasets: t('No datasets yet.'),
+  models: t('No models yet.'),
+  notebooks: t('No notebooks yet.'),
+  courses: t('No courses yet.'),
+  competitions: t('No competitions yet.'),
+  teams: t('No teams yet.'),
+}))
 
 const grid = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8'
 </script>

@@ -17,6 +17,7 @@ import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
 import MarkdownRenderer from '@/components/ui/MarkdownRenderer.vue'
+import Modal from '@/components/ui/Modal.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { normalizeVideoUrl } from '@/lib/video'
 import { t } from '@/composables/useLocale'
@@ -74,7 +75,7 @@ const parsedLessonVideo = computed(() => {
 const lessonVideoError = computed(() => {
   const trimmed = lessonForm.video_url.trim()
   if (!trimmed) return ''
-  return parsedLessonVideo.value ? '' : 'Enter a valid https:// YouTube or Vimeo URL.'
+  return parsedLessonVideo.value ? '' : t('Enter a valid https:// YouTube or Vimeo URL.')
 })
 
 const isLessonSaving = computed(
@@ -161,7 +162,7 @@ function closeModal() {
 
 async function handleSaveLesson() {
   if (!props.slug || !lessonForm.title.trim() || !lessonForm.content_md.trim()) {
-    lessonFormError.value = 'Title and markdown content are required.'
+    lessonFormError.value = t('Title and markdown content are required.')
     return
   }
   if (lessonVideoError.value) {
@@ -176,7 +177,7 @@ async function handleSaveLesson() {
     durationMinutes !== null &&
     (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 600)
   ) {
-    lessonFormError.value = 'Duration must be a whole number between 1 and 600 minutes.'
+    lessonFormError.value = t('Duration must be a whole number between 1 and 600 minutes.')
     return
   }
 
@@ -207,7 +208,7 @@ async function handleSaveLesson() {
     emit('saved', saved)
     emit('close')
   } catch (err) {
-    lessonFormError.value = err instanceof Error ? err.message : 'Failed to save lesson'
+    lessonFormError.value = err instanceof Error ? err.message : t('Failed to save lesson')
   }
 }
 
@@ -251,16 +252,16 @@ async function handleCreateQuizQuestion() {
   if (!props.slug || editingLessonId.value === null) return
   const prompt = newQuizForm.prompt_md.trim()
   if (!prompt) {
-    quizFormError.value = 'Question prompt is required.'
+    quizFormError.value = t('Question prompt is required.')
     return
   }
   const trimmedOptions = newQuizForm.options.map((opt) => opt.trim())
   if (trimmedOptions.length < 2 || trimmedOptions.length > 6 || trimmedOptions.some((opt) => !opt)) {
-    quizFormError.value = 'Provide between 2 and 6 non-empty options.'
+    quizFormError.value = t('Provide between 2 and 6 non-empty options.')
     return
   }
   if (newQuizForm.correct_indices.length === 0) {
-    quizFormError.value = 'Select at least one correct option.'
+    quizFormError.value = t('Select at least one correct option.')
     return
   }
 
@@ -277,7 +278,7 @@ async function handleCreateQuizQuestion() {
     })
     resetQuizBuilder()
   } catch (err) {
-    quizFormError.value = err instanceof Error ? err.message : 'Failed to add quiz question'
+    quizFormError.value = err instanceof Error ? err.message : t('Failed to add quiz question')
   }
 }
 
@@ -292,7 +293,7 @@ async function handleDeleteQuizQuestion(questionId: number) {
       questionId,
     })
   } catch (err) {
-    quizFormError.value = err instanceof Error ? err.message : 'Failed to delete quiz question'
+    quizFormError.value = err instanceof Error ? err.message : t('Failed to delete quiz question')
   } finally {
     deletingQuestionId.value = null
   }
@@ -300,40 +301,33 @@ async function handleDeleteQuizQuestion(questionId: number) {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      v-if="open"
-      class="fixed inset-0 z-[1500] flex items-center justify-center bg-black/75 p-4"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="editingLessonId !== null ? 'Edit Lesson' : 'Add Lesson'"
-      @click.self="closeModal"
-    >
-      <div class="relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-sqa-md border border-subtle bg-surface p-6 text-primary shadow-popover">
-        <div class="mb-5 flex items-center justify-between gap-3">
-          <h2 class="m-0 text-lg font-medium tracking-tight">
-            {{ editingLessonId !== null ? 'Edit Lesson' : 'Add Lesson' }}
-          </h2>
-          <Button variant="ghost" size="sm" aria-label="Close" @click="closeModal">
-            <X class="h-4 w-4 text-white" />
-          </Button>
-        </div>
+  <Modal
+    :open="open"
+    :title="editingLessonId !== null ? t('Edit Lesson') : t('Add Lesson')"
+    size="xl"
+    @close="closeModal"
+  >
+    <template #header>
+      <h2 class="m-0 text-lg font-medium tracking-tight sm:text-xl">
+        {{ editingLessonId !== null ? t('Edit Lesson') : t('Add Lesson') }}
+      </h2>
+    </template>
 
-        <Alert v-if="lessonFormError" variant="danger" class="mb-4">
-          {{ lessonFormError }}
-        </Alert>
+    <Alert v-if="lessonFormError" variant="danger" class="mb-4">
+      {{ lessonFormError }}
+    </Alert>
 
-        <form class="space-y-4" @submit.prevent="handleSaveLesson">
+    <form id="lesson-form" class="space-y-4" @submit.prevent="handleSaveLesson">
           <div class="grid gap-4 sm:grid-cols-6">
             <div class="sm:col-span-4">
-              <label class="mb-1.5 block text-xs font-medium text-secondary">Lesson Title *</label>
+              <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Lesson Title *') }}</label>
               <input
                 v-model="lessonForm.title"
                 type="text"
                 required
                 maxlength="200"
                 :placeholder="t('e.g. Quantum Fourier Transform')"
-                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
             <div>
@@ -343,7 +337,7 @@ async function handleDeleteQuizQuestion(questionId: number) {
                 type="number"
                 min="1"
                 required
-                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-sm text-primary font-sans tabular-nums focus:border-accent focus:outline-none"
+                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary font-sans tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
             <div>
@@ -354,19 +348,19 @@ async function handleDeleteQuizQuestion(questionId: number) {
                 min="1"
                 max="600"
                 placeholder="15"
-                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-sm text-primary font-sans tabular-nums placeholder:text-muted focus:border-accent focus:outline-none"
+                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary font-sans tabular-nums placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label class="mb-1.5 block text-xs font-medium text-secondary">Video URL (YouTube or Vimeo)</label>
+            <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Video URL (YouTube or Vimeo)') }}</label>
             <input
               v-model="lessonForm.video_url"
               type="url"
               maxlength="500"
-              placeholder="https://www.youtube.com/watch?v=... or https://vimeo.com/..."
-              class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+              :placeholder="t('https://www.youtube.com/watch?v=... or https://vimeo.com/...')"
+              class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
             />
             <p v-if="lessonVideoError" class="mt-1.5 mb-0 text-xs text-danger">
               {{ lessonVideoError }}
@@ -375,19 +369,19 @@ async function handleDeleteQuizQuestion(questionId: number) {
               <LessonVideo
                 :provider="parsedLessonVideo.provider"
                 :video-id="parsedLessonVideo.id"
-                :title="lessonForm.title || 'Lesson video preview'"
+                :title="lessonForm.title || t('Lesson video preview')"
                 :duration-minutes="lessonForm.duration_minutes"
               />
             </div>
           </div>
 
           <div>
-            <div class="mb-2 flex items-center justify-between gap-3">
-              <label class="text-xs font-medium text-secondary">Content (Markdown + LaTeX) *</label>
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
+              <label class="text-xs font-medium text-secondary">{{ t('Content (Markdown + LaTeX) *') }}</label>
               <div class="inline-flex rounded-full border border-subtle bg-page p-0.5">
                 <button
                   type="button"
-                  class="rounded-full px-3 py-1 text-xs transition-colors cursor-pointer"
+                  class="inline-flex min-h-10 items-center rounded-full px-3 py-1 text-xs transition-colors cursor-pointer"
                   :class="
                     lessonEditorTab === 'write'
                       ? 'bg-surface-hover text-primary'
@@ -395,11 +389,11 @@ async function handleDeleteQuizQuestion(questionId: number) {
                   "
                   @click="lessonEditorTab = 'write'"
                 >
-                  Write
+                  {{ t('Write') }}
                 </button>
                 <button
                   type="button"
-                  class="rounded-full px-3 py-1 text-xs transition-colors cursor-pointer"
+                  class="inline-flex min-h-10 items-center rounded-full px-3 py-1 text-xs transition-colors cursor-pointer"
                   :class="
                     lessonEditorTab === 'preview'
                       ? 'bg-surface-hover text-primary'
@@ -407,7 +401,7 @@ async function handleDeleteQuizQuestion(questionId: number) {
                   "
                   @click="lessonEditorTab = 'preview'"
                 >
-                  Preview
+                  {{ t('Preview') }}
                 </button>
               </div>
             </div>
@@ -417,49 +411,49 @@ async function handleDeleteQuizQuestion(questionId: number) {
               v-model="lessonForm.content_md"
               rows="12"
               required
-              placeholder="Write lesson markdown content..."
-              class="w-full rounded-sqa-sm border border-subtle bg-page px-3.5 py-2.5 font-mono text-xs leading-relaxed text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+              :placeholder="t('Write lesson markdown content...')"
+              class="w-full rounded-sqa-sm border border-subtle bg-page px-3.5 py-2.5 font-mono text-base md:text-sm leading-relaxed text-primary placeholder:text-muted focus:border-accent focus:outline-none"
             />
             <div
               v-else
               class="min-h-[260px] rounded-sqa-sm border border-subtle bg-page p-4"
             >
-              <MarkdownRenderer :content="lessonForm.content_md || '*Nothing to preview yet.*'" />
+              <MarkdownRenderer :content="lessonForm.content_md || `*${t('Nothing to preview yet.')}*`" />
             </div>
           </div>
 
           <div class="grid gap-4 sm:grid-cols-3">
             <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">Dataset</label>
+              <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Dataset') }}</label>
               <select
                 v-model="lessonForm.dataset_id"
-                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
+                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
               >
-                <option :value="null">None</option>
+                <option :value="null">{{ t('None') }}</option>
                 <option v-for="ds in datasets" :key="ds.id" :value="ds.id">
                   {{ ds.title }}
                 </option>
               </select>
             </div>
             <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">Benchmark</label>
+              <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Benchmark') }}</label>
               <select
                 v-model="lessonForm.benchmark_id"
-                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
+                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
               >
-                <option :value="null">None</option>
+                <option :value="null">{{ t('None') }}</option>
                 <option v-for="bm in benchmarks" :key="bm.id" :value="bm.id">
                   {{ bm.title }}
                 </option>
               </select>
             </div>
             <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">Notebook</label>
+              <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Notebook') }}</label>
               <select
                 v-model="lessonForm.notebook_id"
-                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
+                class="h-10 w-full rounded-sqa-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
               >
-                <option :value="null">None</option>
+                <option :value="null">{{ t('None') }}</option>
                 <option v-for="nb in notebooks" :key="nb.id" :value="nb.id">
                   {{ nb.title }}
                 </option>
@@ -467,13 +461,7 @@ async function handleDeleteQuizQuestion(questionId: number) {
             </div>
           </div>
 
-          <div class="flex justify-end gap-2.5 pt-2">
-            <Button variant="secondary" @click="closeModal">Cancel</Button>
-            <Button type="submit" variant="primary" :disabled="isLessonSaving">
-              {{ isLessonSaving ? t('Saving...') : editingLessonId !== null ? t('Save Lesson') : t('Add Lesson') }}
-            </Button>
-          </div>
-        </form>
+    </form>
 
         <!-- Quiz Questions Builder (existing lesson only) -->
         <section v-if="editingLessonId !== null" class="mt-6 border-t border-subtle pt-5 space-y-4">
@@ -492,7 +480,7 @@ async function handleDeleteQuizQuestion(questionId: number) {
             <Skeleton v-for="i in 3" :key="i" height="h-16" width="w-full" />
           </div>
           <p v-else-if="adminQuizQuestions.length === 0" class="m-0 text-xs text-muted">
-            No quiz questions yet. Add up to 10 questions below.
+            {{ t('No quiz questions yet. Add up to 10 questions below.') }}
           </p>
           <div v-else class="divide-y divide-subtle border-y border-subtle">
             <div
@@ -503,10 +491,10 @@ async function handleDeleteQuizQuestion(questionId: number) {
               <div class="min-w-0 flex-1 space-y-1.5">
                 <div class="flex items-center gap-2">
                   <span class="text-xs font-medium text-muted font-sans tabular-nums">
-                    Q{{ qIndex + 1 }}
+                    {{ t('Q{number}', { number: qIndex + 1 }) }}
                   </span>
                   <Badge variant="neutral">
-                    {{ question.kind === 'multi' ? 'Multi-select' : 'Single choice' }}
+                    {{ question.kind === 'multi' ? t('Multi-select') : t('Single choice') }}
                   </Badge>
                 </div>
                 <p class="m-0 text-xs text-primary break-words">{{ question.prompt_md }}</p>
@@ -525,13 +513,14 @@ async function handleDeleteQuizQuestion(questionId: number) {
                   </li>
                 </ul>
                 <p v-if="question.explanation_md" class="m-0 text-[11px] text-muted">
-                  Explanation: {{ question.explanation_md }}
+                  {{ t('Explanation: {text}', { text: question.explanation_md }) }}
                 </p>
               </div>
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label="Delete question"
+                class="min-h-10"
+                :aria-label="t('Delete question')"
                 :disabled="deletingQuestionId === question.id"
                 @click="handleDeleteQuizQuestion(question.id)"
               >
@@ -547,7 +536,7 @@ async function handleDeleteQuizQuestion(questionId: number) {
               <div class="inline-flex rounded-full border border-subtle bg-page p-0.5">
                 <button
                   type="button"
-                  class="rounded-full px-3 py-1 text-xs transition-colors cursor-pointer"
+                  class="inline-flex min-h-10 items-center rounded-full px-3 py-1 text-xs transition-colors cursor-pointer"
                   :class="
                     newQuizForm.kind === 'single'
                       ? 'bg-surface-hover text-primary'
@@ -559,7 +548,7 @@ async function handleDeleteQuizQuestion(questionId: number) {
                 </button>
                 <button
                   type="button"
-                  class="rounded-full px-3 py-1 text-xs transition-colors cursor-pointer"
+                  class="inline-flex min-h-10 items-center rounded-full px-3 py-1 text-xs transition-colors cursor-pointer"
                   :class="
                     newQuizForm.kind === 'multi'
                       ? 'bg-surface-hover text-primary'
@@ -567,34 +556,35 @@ async function handleDeleteQuizQuestion(questionId: number) {
                   "
                   @click="setQuizKind('multi')"
                 >
-                  Multi-select
+                  {{ t('Multi-select') }}
                 </button>
               </div>
             </div>
 
             <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">Prompt (Markdown + LaTeX) *</label>
+              <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Prompt (Markdown + LaTeX) *') }}</label>
               <textarea
                 v-model="newQuizForm.prompt_md"
                 rows="2"
-                placeholder="Enter question prompt..."
-                class="w-full rounded-sqa-sm border border-subtle bg-page px-3.5 py-2 text-xs text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+                :placeholder="t('Enter question prompt...')"
+                class="w-full rounded-sqa-sm border border-subtle bg-page px-3.5 py-2 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
 
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <label class="text-xs font-medium text-secondary">
-                  Options (2–6, mark correct)
+                  {{ t('Options (2–6, mark correct)') }}
                 </label>
                 <Button
                   v-if="newQuizForm.options.length < 6"
                   variant="outline"
                   size="sm"
+                  class="min-h-10"
                   @click="addQuizOption"
                 >
                   <Plus class="h-3.5 w-3.5" />
-                  Add option
+                  {{ t('Add option') }}
                 </Button>
               </div>
 
@@ -603,25 +593,27 @@ async function handleDeleteQuizQuestion(questionId: number) {
                 :key="optIdx"
                 class="flex items-center gap-2"
               >
-                <input
-                  :type="newQuizForm.kind === 'single' ? 'radio' : 'checkbox'"
-                  name="new-quiz-correct"
-                  :checked="newQuizForm.correct_indices.includes(optIdx)"
-                  :aria-label="`Mark option ${optIdx + 1} as correct`"
-                  class="h-4 w-4 accent-accent cursor-pointer shrink-0"
-                  @change="toggleQuizCorrectIndex(optIdx)"
-                />
+                <label class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center">
+                  <input
+                    :type="newQuizForm.kind === 'single' ? 'radio' : 'checkbox'"
+                    name="new-quiz-correct"
+                    :checked="newQuizForm.correct_indices.includes(optIdx)"
+                    :aria-label="t('Mark option {number} as correct', { number: optIdx + 1 })"
+                    class="h-4 w-4 accent-accent cursor-pointer text-base md:text-sm min-h-10"
+                    @change="toggleQuizCorrectIndex(optIdx)"
+                  />
+                </label>
                 <input
                   v-model="newQuizForm.options[optIdx]"
                   type="text"
-                  :placeholder="`Option ${optIdx + 1}`"
-                  class="h-9 flex-1 rounded-sqa-sm border border-subtle bg-page px-3 text-xs text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+                  :placeholder="t('Option {number}', { number: optIdx + 1 })"
+                  class="h-10 min-w-0 flex-1 rounded-sqa-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
                 />
                 <Button
                   v-if="newQuizForm.options.length > 2"
                   variant="ghost"
                   size="icon"
-                  aria-label="Remove option"
+                  :aria-label="t('Remove option')"
                   @click="removeQuizOption(optIdx)"
                 >
                   <X class="h-3.5 w-3.5" />
@@ -630,12 +622,12 @@ async function handleDeleteQuizQuestion(questionId: number) {
             </div>
 
             <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">Explanation (optional)</label>
+              <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Explanation (optional)') }}</label>
               <textarea
                 v-model="newQuizForm.explanation_md"
                 rows="2"
-                placeholder="Optional explanation shown after submission..."
-                class="w-full rounded-sqa-sm border border-subtle bg-page px-3.5 py-2 text-xs text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+                :placeholder="t('Optional explanation shown after submission...')"
+                class="w-full rounded-sqa-sm border border-subtle bg-page px-3.5 py-2 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
 
@@ -643,16 +635,22 @@ async function handleDeleteQuizQuestion(questionId: number) {
               <Button
                 variant="primary"
                 size="sm"
+                class="min-h-10"
                 :disabled="createQuizQuestionMutation.isPending.value"
                 @click="handleCreateQuizQuestion"
               >
                 <Plus class="h-3.5 w-3.5" />
-                {{ createQuizQuestionMutation.isPending.value ? 'Adding...' : 'Add Question' }}
+                {{ createQuizQuestionMutation.isPending.value ? t('Adding...') : t('Add Question') }}
               </Button>
             </div>
           </div>
         </section>
-      </div>
-    </div>
-  </Teleport>
+
+    <template #footer>
+      <Button variant="secondary" type="button" @click="closeModal">{{ t('Cancel') }}</Button>
+      <Button type="submit" form="lesson-form" variant="primary" :disabled="isLessonSaving">
+        {{ isLessonSaving ? t('Saving...') : editingLessonId !== null ? t('Save Lesson') : t('Add Lesson') }}
+      </Button>
+    </template>
+  </Modal>
 </template>

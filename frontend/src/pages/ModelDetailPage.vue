@@ -34,6 +34,7 @@ import TableOfContents, { type TocItem } from '@/components/ui/TableOfContents.v
 import TechLogo from '@/components/ui/TechLogo.vue'
 import { getTagVariant } from '@/lib/tagStyle'
 import { t } from '@/composables/useLocale'
+import { formatDateTime, formatNumber } from '@/lib/format'
 
 const SEMVER_TAG_REGEX =
   /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
@@ -101,7 +102,7 @@ const versionTagError = computed(() => {
   const raw = versionTagInput.value.trim()
   if (!raw) return ''
   if (!SEMVER_TAG_REGEX.test(raw)) {
-    return 'Version tag must follow strict semver (e.g. v1.0.0).'
+    return t('Version tag must follow strict semver (e.g. v1.0.0).')
   }
   return ''
 })
@@ -122,7 +123,7 @@ function onFileChange(event: Event) {
   selectedFile.value = null
   if (!file) return
   if (file.size <= 0 || file.size > MAX_ARTIFACT_BYTES) {
-    uploadError.value = 'Model artifact must be between 1 byte and 50 MB.'
+    uploadError.value = t('Model artifact must be between 1 byte and 50 MB.')
     return
   }
   selectedFile.value = file
@@ -132,11 +133,11 @@ async function handleUploadVersion() {
   uploadError.value = ''
   const tag = versionTagInput.value.trim()
   if (!tag || !SEMVER_TAG_REGEX.test(tag)) {
-    uploadError.value = 'A valid semver version tag (e.g. v1.0.0) is required.'
+    uploadError.value = t('A valid semver version tag (e.g. v1.0.0) is required.')
     return
   }
   if (!selectedFile.value) {
-    uploadError.value = 'Please select a model artifact file to upload.'
+    uploadError.value = t('Please select a model artifact file to upload.')
     return
   }
 
@@ -155,7 +156,7 @@ async function handleUploadVersion() {
     })
     const json = await res.json().catch(() => null)
     if (!res.ok || !json?.ok) {
-      throw new Error(json?.error?.message || 'Failed to upload model version')
+      throw new Error(json?.error?.message || t('Failed to upload model version'))
     }
 
     const created = json.data.version as ModelVersionItem
@@ -170,7 +171,7 @@ async function handleUploadVersion() {
     if (fileInputRef.value) fileInputRef.value.value = ''
     isUploadOpen.value = false
   } catch (err: any) {
-    uploadError.value = err?.message || 'Failed to upload model version'
+    uploadError.value = err?.message || t('Failed to upload model version')
   } finally {
     isUploading.value = false
   }
@@ -259,20 +260,6 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
-}
-
-function formatDate(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
 }
 
 const tabs = computed(() => [
@@ -453,7 +440,7 @@ async function handleDeleteModel() {
         </router-link>
         <Alert variant="danger" :title="t('Unable to load model')">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span>{{ error instanceof Error ? error.message : 'Model not found.' }}</span>
+            <span>{{ error instanceof Error ? error.message : t('Model not found.') }}</span>
             <Button size="sm" @click="() => refetch()">
               {{ t('Retry') }}
             </Button>
@@ -476,7 +463,7 @@ async function handleDeleteModel() {
         { label: t('Notebooks'), icon: 'code' as const, to: '/notebooks' },
       ]"
       cover-image="/covers/models.jpg"
-      :host-name="model.owner_name || 'Researcher'"
+      :host-name="model.owner_name || t('Researcher')"
       :author-to="model.owner_id ? `/researchers/${encodeURIComponent(model.owner_id)}` : undefined"
       :meta-line="modelMetaLine"
       :tabs="tabs"
@@ -486,10 +473,10 @@ async function handleDeleteModel() {
       <template #actions>
         <Badge v-if="model.visibility === 'private'" :variant="getTagVariant('private')" size="sm">
           <template #icon><Lock class="h-3.5 w-3.5" /></template>
-          {{ model.visibility }}
+          {{ model.visibility === 'private' ? t('private') : t('public') }}
         </Badge>
         <Badge v-else :variant="getTagVariant('public')" size="sm">
-          {{ model.visibility }}
+          {{ model.visibility === 'private' ? t('private') : t('public') }}
         </Badge>
         <a
           v-if="selectedVersion"
@@ -516,7 +503,7 @@ async function handleDeleteModel() {
             type="button"
             :aria-label="t('Model actions')"
             :aria-expanded="isMenuOpen"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-subtle bg-transparent text-secondary hover:bg-surface-hover hover:text-primary transition-colors cursor-pointer"
+            class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-subtle bg-transparent text-secondary hover:bg-surface-hover hover:text-primary transition-colors cursor-pointer"
             @click.stop="toggleMenu"
           >
             <MoreHorizontal class="h-4 w-4" />
@@ -568,10 +555,10 @@ async function handleDeleteModel() {
                 </Badge>
                 <Badge v-if="model.visibility === 'private'" :variant="getTagVariant('private')" size="sm">
                   <template #icon><Lock class="h-3.5 w-3.5" /></template>
-                  {{ model.visibility }}
+                  {{ model.visibility === 'private' ? t('private') : t('public') }}
                 </Badge>
                 <Badge v-else :variant="getTagVariant('public')" size="sm">
-                  {{ model.visibility }}
+                  {{ model.visibility === 'private' ? t('private') : t('public') }}
                 </Badge>
               </div>
 
@@ -627,7 +614,7 @@ async function handleDeleteModel() {
                 </div>
                 <div>
                   <div class="text-muted font-medium">{{ t('Published') }}</div>
-                  <div class="text-primary font-medium mt-1">{{ formatDate(selectedVersion.created_at) }}</div>
+                  <div class="text-primary font-medium mt-1">{{ formatDateTime(selectedVersion.created_at) }}</div>
                 </div>
               </div>
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md border border-subtle bg-page p-3.5">
@@ -717,12 +704,12 @@ async function handleDeleteModel() {
                     <div class="text-muted text-xs font-medium">{{ t('Size') }}</div>
                     <div class="text-primary font-medium mt-1 tabular-nums">
                       {{ formatBytes(selectedVersion.size_bytes) }}
-                      <span class="text-muted text-xs">({{ selectedVersion.size_bytes.toLocaleString() }} B)</span>
+                      <span class="text-muted text-xs">({{ formatNumber(selectedVersion.size_bytes) }} B)</span>
                     </div>
                   </div>
                   <div>
                     <div class="text-muted text-xs font-medium">{{ t('Published') }}</div>
-                    <div class="text-primary font-medium mt-1">{{ formatDate(selectedVersion.created_at) }}</div>
+                    <div class="text-primary font-medium mt-1">{{ formatDateTime(selectedVersion.created_at) }}</div>
                   </div>
                 </div>
 
@@ -777,10 +764,10 @@ async function handleDeleteModel() {
                 :to="`/researchers/${encodeURIComponent(model.owner_id)}`"
                 class="mt-1 block text-sm font-semibold text-primary hover:text-accent hover:underline transition-colors truncate no-underline"
               >
-                {{ model.owner_name || 'Researcher' }}
+                {{ model.owner_name || t('Researcher') }}
               </RouterLink>
               <div v-else class="mt-1 text-sm font-semibold text-primary truncate">
-                {{ model.owner_name || 'Researcher' }}
+                {{ model.owner_name || t('Researcher') }}
               </div>
             </div>
             <RouterLink
@@ -790,14 +777,14 @@ async function handleDeleteModel() {
             >
               <img
                 src="/default-avatar.svg"
-                :alt="model.owner_name || 'Host avatar'"
+                :alt="model.owner_name || t('Host avatar')"
                 class="w-10 h-10 rounded-full object-cover bg-surface-card block"
               />
             </RouterLink>
             <img
               v-else
               src="/default-avatar.svg"
-              :alt="model.owner_name || 'Host avatar'"
+              :alt="model.owner_name || t('Host avatar')"
               class="w-10 h-10 rounded-full object-cover bg-surface-card shrink-0"
             />
           </div>
@@ -832,7 +819,7 @@ async function handleDeleteModel() {
             </div>
             <div class="flex items-center justify-between gap-3">
               <dt class="text-muted">{{ t('Created') }}</dt>
-              <dd class="m-0 text-secondary">{{ formatDate(model.created_at) }}</dd>
+              <dd class="m-0 text-secondary">{{ formatDateTime(model.created_at) }}</dd>
             </div>
           </dl>
         </section>
@@ -881,7 +868,7 @@ async function handleDeleteModel() {
             type="text"
             required
             placeholder="v1.0.0"
-            class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm font-mono text-primary placeholder:text-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
+            class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm font-mono text-primary placeholder:text-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
           />
           <p v-if="versionTagError" class="mt-1 text-xs text-danger">{{ versionTagError }}</p>
           <p v-else class="mt-1 text-xs text-muted">
@@ -913,7 +900,7 @@ async function handleDeleteModel() {
             v-model="changelogInput"
             rows="3"
             :placeholder="t('What changed in this release?')"
-            class="w-full rounded-sm border border-subtle bg-page p-3 text-sm text-primary placeholder:text-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
+            class="w-full rounded-sm border border-subtle bg-page p-3 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
           />
         </div>
       </form>
@@ -950,7 +937,7 @@ async function handleDeleteModel() {
             type="text"
             required
             maxlength="200"
-            class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-sm text-primary focus:border-accent focus:outline-none"
+            class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
           />
         </div>
 
@@ -960,7 +947,7 @@ async function handleDeleteModel() {
             v-model="editForm.summary"
             rows="3"
             maxlength="1000"
-            class="w-full rounded-lg border border-subtle bg-page p-3 text-sm text-primary focus:border-accent focus:outline-none"
+            class="w-full rounded-lg border border-subtle bg-page p-3 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
           />
         </div>
 
@@ -970,7 +957,7 @@ async function handleDeleteModel() {
             <input
               v-model="editForm.framework"
               type="text"
-              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-sm text-primary focus:border-accent focus:outline-none"
+              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
             />
           </div>
           <div>
@@ -978,7 +965,7 @@ async function handleDeleteModel() {
             <input
               v-model="editForm.task_type"
               type="text"
-              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-sm text-primary focus:border-accent focus:outline-none"
+              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
             />
           </div>
         </div>
@@ -989,14 +976,14 @@ async function handleDeleteModel() {
             <input
               v-model="editForm.license"
               type="text"
-              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-sm text-primary focus:border-accent focus:outline-none"
+              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
             />
           </div>
           <div>
             <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Visibility') }}</label>
             <select
               v-model="editForm.visibility"
-              class="h-10 w-full rounded-lg border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
+              class="h-10 w-full rounded-lg border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
             >
               <option value="public">{{ t('public') }}</option>
               <option value="private">{{ t('private') }}</option>

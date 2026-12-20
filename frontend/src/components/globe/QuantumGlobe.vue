@@ -108,6 +108,19 @@ const prefersReducedMotion =
   typeof window !== 'undefined' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+function readThemeColor(token: string, fallback: string) {
+  if (typeof document === 'undefined') return fallback
+  return getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback
+}
+
+function markerPalette() {
+  return {
+    exact: readThemeColor('--sqa-orange', 'orangered'),
+    approximate: readThemeColor('--sqa-text-secondary', 'slategray'),
+    selected: readThemeColor('--sqa-text-primary', 'white'),
+  }
+}
+
 function latLngToVector3(lat: number, lng: number, radius: number) {
   const phi = ((90 - lat) * Math.PI) / 180
   const theta = ((lng + 180) * Math.PI) / 180
@@ -355,7 +368,7 @@ function loadSubdistricts() {
   subdistrictsLoading = true
 
   import('@/assets/thailand-subdistricts.geojson.json').then(({ default: segments }) => {
-    if (!scene) return
+    if (!scene || disposed) return
 
     const vertices = new Float32Array((segments.length / 4) * 6)
     let cursor = 0
@@ -613,6 +626,7 @@ function buildMarkers() {
   }
 
   markerGroup = new THREE.Group()
+  const palette = markerPalette()
 
   for (const cluster of props.clusters) {
     const position = latLngToVector3(cluster.lat, cluster.lng, markerRadius)
@@ -620,7 +634,7 @@ function buildMarkers() {
       0.03,
       0.006 + Math.log10(cluster.items.length + 1) * 0.003
     )
-    const markerColor = cluster.exact ? '#ff4c2b' : '#94a3b8'
+    const markerColor = cluster.exact ? palette.exact : palette.approximate
     const material = new THREE.SpriteMaterial({
       map: markerTexture,
       color: new THREE.Color(markerColor),
@@ -644,6 +658,7 @@ function buildMarkers() {
 
 function applySelection() {
   if (!markerGroup) return
+  const palette = markerPalette()
 
   for (const child of markerGroup.children) {
     const sprite = child as THREE.Sprite
@@ -653,7 +668,9 @@ function applySelection() {
     const baseScale = Number(sprite.userData.baseScale ?? 0.1)
     const selected = props.selectedKey === cluster.key
     const material = sprite.material as THREE.SpriteMaterial
-    material.color.set(selected ? '#ffffff' : cluster.exact ? '#ff4c2b' : '#94a3b8')
+    material.color.set(
+      selected ? palette.selected : cluster.exact ? palette.exact : palette.approximate
+    )
     material.opacity = cluster.exact ? 1 : 0.7
     const scaleFactor = selected ? 1.25 : 1
     sprite.scale.set(baseScale * scaleFactor, baseScale * scaleFactor, 1)
@@ -774,10 +791,15 @@ function onPointerMove(event: PointerEvent) {
   const cluster = pickCluster(event)
   if (cluster && !pointerDownAt) {
     const rect = renderer.domElement.getBoundingClientRect()
+    const maxHalf = Math.min(120, rect.width / 2)
+    const rawX = event.clientX - rect.left
+    const rawY = event.clientY - rect.top
+    const x = Math.min(Math.max(rawX, maxHalf), Math.max(rect.width - maxHalf, maxHalf))
+    const y = Math.max(rawY, 64)
     tooltip.value = {
       visible: true,
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top,
+      x,
+      y,
       label: cluster.label,
       count: cluster.items.length,
     }
@@ -820,12 +842,12 @@ function onWheel() {
 function applyResize() {
   if (!renderer || !camera || !hostRef.value || !scene) return
 
-  const width = hostRef.value.clientWidth || window.innerWidth
-  const height = hostRef.value.clientHeight || window.innerHeight
+  const width = hostRef.value.clientWidth
+  const height = hostRef.value.clientHeight
   if (width <= 0 || height <= 0) return
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
   if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio)
-  renderer.setSize(width, height)
+  renderer.setSize(width, height, false)
   camera.aspect = width / Math.max(height, 1)
   camera.updateProjectionMatrix()
   updateProvinceLabelScales()
@@ -889,10 +911,15 @@ function init() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.domElement.style.cursor = 'grab'
+  renderer.domElement.style.display = 'block'
+  renderer.domElement.style.width = '100%'
+  renderer.domElement.style.height = '100%'
+  renderer.domElement.style.maxWidth = '100%'
+  renderer.domElement.style.maxHeight = '100%'
   renderer.domElement.setAttribute('role', 'img')
   renderer.domElement.setAttribute(
     'aria-label',
-    'Interactive 3D globe showing geolocated Thai quantum sources'
+    t('Interactive 3D globe showing geolocated Thai quantum sources')
   )
   renderer.domElement.style.touchAction = 'none'
   hostRef.value.appendChild(renderer.domElement)
@@ -966,7 +993,8 @@ function init() {
 
   resizeObserver = new ResizeObserver(resize)
   resizeObserver.observe(hostRef.value)
-  resize()
+  window.addEventListener('resize', resize)
+  applyResize()
 
   renderer.domElement.addEventListener('pointerdown', onPointerDown)
   renderer.domElement.addEventListener('pointermove', onPointerMove)
@@ -1011,8 +1039,11 @@ onUnmounted(() => {
   cancelAnimationFrame(frameId)
   if (resizeFrame) cancelAnimationFrame(resizeFrame)
   if (autoRotateTimer) window.clearTimeout(autoRotateTimer)
+  window.removeEventListener('resize', resize)
   resizeObserver?.disconnect()
+  resizeObserver = null
   controls?.dispose()
+  controls = null
 
   if (renderer) {
     renderer.domElement.removeEventListener('pointerdown', onPointerDown)
@@ -1022,16 +1053,29 @@ onUnmounted(() => {
     renderer.domElement.removeEventListener('wheel', onWheel)
     renderer.dispose()
     renderer.domElement.remove()
+    renderer = null
   }
 
   if (scene) {
     disposeObject(scene)
     scene.clear()
+    scene = null
   }
 
   for (const label of provinceLabels) label.texture.dispose()
+  provinceLabels.length = 0
   markerTexture?.dispose()
+  markerTexture = null
   dotTexture?.dispose()
+  dotTexture = null
+  markerGroup = null
+  provinceLabelGroup = null
+  provinceBoundaryMaterial = null
+  subdistrictLines = null
+  subdistrictMaterial = null
+  worldCoastMaterial = null
+  worldBorderMaterial = null
+  camera = null
 })
 
 defineExpose({
@@ -1041,16 +1085,16 @@ defineExpose({
 </script>
 
 <template>
-  <div class="relative h-full w-full overflow-hidden bg-page">
-    <div ref="hostRef" class="absolute inset-0" />
+  <div class="relative h-full min-h-0 w-full min-w-0 overflow-hidden bg-page">
+    <div ref="hostRef" class="absolute inset-0 h-full min-h-0 w-full min-w-0 overflow-hidden" />
     <div
       v-if="tooltip.visible"
-      class="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-md border border-subtle bg-surface px-3 py-2 text-left shadow-popover"
+      class="pointer-events-none absolute z-20 max-w-[min(14rem,calc(100%-1rem))] -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-md border border-subtle bg-surface px-3 py-2 text-left shadow-popover"
       :style="{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }"
     >
-      <p class="text-xs font-bold text-primary">{{ tooltip.label }}</p>
-      <p class="mt-0.5 font-mono text-[10px] text-muted">
-        {{ tooltip.count }} {{ t(tooltip.count === 1 ? 'source' : 'sources') }}
+      <p class="m-0 break-words text-xs font-bold text-primary">{{ tooltip.label }}</p>
+      <p class="mt-0.5 m-0 font-mono text-[10px] text-muted">
+        {{ tooltip.count }} {{ tooltip.count === 1 ? t('source') : t('sources') }}
       </p>
     </div>
   </div>

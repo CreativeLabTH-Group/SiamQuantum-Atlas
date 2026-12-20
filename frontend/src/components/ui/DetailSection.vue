@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
 import { Check, ChevronDown, ChevronUp, Link2 } from 'lucide-vue-next'
+import { t } from '@/composables/useLocale'
 
 const props = withDefaults(
   defineProps<{
@@ -65,13 +66,13 @@ onBeforeUnmount(() => {
           role="status"
           class="text-[11px] text-sqa-text-secondary mr-1 select-none"
         >
-          Copied
+          {{ t('Copied') }}
         </span>
         <button
           type="button"
-          :aria-label="copied ? 'Copied section link' : 'Copy section link'"
-          :title="copied ? 'Copied' : 'Copy section link'"
-          class="w-7 h-7 rounded-full flex items-center justify-center bg-transparent border-0 text-sqa-text-muted hover:text-white hover:bg-white/[0.06] transition-colors duration-150 cursor-pointer"
+          :aria-label="copied ? t('Copied section link') : t('Copy section link')"
+          :title="copied ? t('Copied') : t('Copy section link')"
+          class="w-10 h-10 rounded-full flex items-center justify-center bg-transparent border-0 text-sqa-text-muted hover:text-white hover:bg-white/[0.06] transition-colors duration-150 cursor-pointer"
           @click="copyPermalink"
         >
           <Check v-if="copied" class="w-4 h-4" />
@@ -81,9 +82,9 @@ onBeforeUnmount(() => {
         <button
           type="button"
           :aria-expanded="!collapsed"
-          :aria-label="collapsed ? 'Expand section' : 'Collapse section'"
-          :title="collapsed ? 'Expand section' : 'Collapse section'"
-          class="w-7 h-7 rounded-full flex items-center justify-center bg-transparent border-0 text-sqa-text-muted hover:text-white hover:bg-white/[0.06] transition-colors duration-150 cursor-pointer"
+          :aria-label="collapsed ? t('Expand section') : t('Collapse section')"
+          :title="collapsed ? t('Expand section') : t('Collapse section')"
+          class="w-10 h-10 rounded-full flex items-center justify-center bg-transparent border-0 text-sqa-text-muted hover:text-white hover:bg-white/[0.06] transition-colors duration-150 cursor-pointer"
           @click="emit('toggle')"
         >
           <ChevronDown v-if="collapsed" class="w-4 h-4" />

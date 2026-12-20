@@ -21,6 +21,7 @@ import PageHeroBanner from '@/components/ui/PageHeroBanner.vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { t } from '@/composables/useLocale'
+import { formatDate } from '@/lib/format'
 
 const router = useRouter()
 const { data: authUser, isPending: isAuthPending } = useAuthUserQuery()
@@ -79,7 +80,7 @@ async function handleCreateTeam() {
   try {
     const created = await createTeamMutation.mutateAsync(trimmed)
     teamName.value = ''
-    createSuccess.value = t(`Team "${created?.name ?? trimmed}" created.`)
+    createSuccess.value = t('Team "{name}" created.', { name: created?.name ?? trimmed })
   } catch (err) {
     createError.value = err instanceof Error ? err.message : t('Failed to create team.')
   }
@@ -129,7 +130,7 @@ async function handleInvite(teamId: number) {
     inviteUserIds[teamId] = ''
     inviteFeedback[teamId] = {
       variant: 'success',
-      message: t(`Invitation sent to ${identifier}.`),
+      message: t('Invitation sent to {identifier}.', { identifier }),
     }
   } catch (err) {
     inviteFeedback[teamId] = {
@@ -234,13 +235,6 @@ async function handleLeaveTeam(teamId: number) {
   }
 }
 
-function formatDate(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-}
-
 function getTeamOwnerName(team: TeamMembership): string | null {
   if (authUser.value && team.owner_id === authUser.value.id) {
     return authUser.value.display_name || authUser.value.handle || null
@@ -308,7 +302,7 @@ function getTeamOwnerName(team: TeamMembership): string | null {
               type="text"
               maxlength="120"
               :placeholder="t('Enter team name (2–120 characters)...')"
-              class="h-10 flex-1 rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted transition-colors focus:border-accent focus:bg-surface-elevated focus:outline-none"
+              class="h-10 flex-1 rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted transition-colors focus:border-accent focus:bg-surface-elevated focus:outline-none"
             />
             <Button
               type="submit"
@@ -445,7 +439,7 @@ function getTeamOwnerName(team: TeamMembership): string | null {
                           type="text"
                           maxlength="120"
                           :placeholder="t('Team name (2–120 characters)...')"
-                          class="h-8 flex-1 min-w-[180px] rounded-sm border border-subtle bg-page px-2.5 text-sm text-primary placeholder:text-muted transition-colors focus:border-accent focus:bg-surface-card focus:outline-none"
+                          class="h-10 flex-1 min-w-[180px] rounded-sm border border-subtle bg-page px-2.5 text-base md:text-sm text-primary placeholder:text-muted transition-colors focus:border-accent focus:bg-surface-card focus:outline-none"
                         />
                         <Button
                           type="submit"
@@ -556,7 +550,7 @@ function getTeamOwnerName(team: TeamMembership): string | null {
                             v-model="inviteUserIds[team.id]"
                             type="text"
                             :placeholder="t('Invite by email, display name, or user ID...')"
-                            class="h-9 flex-1 rounded-sm border border-subtle bg-page px-3 text-sm text-primary placeholder:text-muted transition-colors focus:border-accent focus:bg-surface-card focus:outline-none"
+                            class="h-10 flex-1 rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary placeholder:text-muted transition-colors focus:border-accent focus:bg-surface-card focus:outline-none"
                           />
                           <Button
                             type="submit"

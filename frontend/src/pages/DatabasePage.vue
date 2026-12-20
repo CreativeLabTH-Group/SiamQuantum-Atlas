@@ -15,6 +15,7 @@ import SegmentedToggle from '@/components/ui/SegmentedToggle.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { t } from '@/composables/useLocale'
+import { formatCompactNumber } from '@/lib/format'
 
 const route = useRoute()
 const { data: sources, isPending, isError, error: sourcesError, refetch } = useSourcesQuery()
@@ -137,18 +138,23 @@ watch(totalPages, (pages) => {
   if (currentPage.value > pages) currentPage.value = pages
 })
 
-const platformNames: Record<string, string> = {
-  youtube: 'YouTube',
-  gdelt: 'GDELT',
-  manual_seed: 'Manual Seed',
-  web: 'Web',
-  community: 'Community',
-}
-
 const failedThumbs = ref<Set<number>>(new Set())
 
 function platformName(platform: string): string {
-  return t(platformNames[platform] ?? platform)
+  switch (platform.toLowerCase()) {
+    case 'youtube':
+      return t('YouTube')
+    case 'gdelt':
+      return t('GDELT')
+    case 'manual_seed':
+      return t('Manual Seed')
+    case 'web':
+      return t('Web')
+    case 'community':
+      return t('Community')
+    default:
+      return platform
+  }
 }
 
 function youtubeThumb(url: string): string | null {
@@ -182,7 +188,7 @@ function hostOf(url: string): string {
 
 function formatCount(value?: number): string {
   if (!value) return ''
-  return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+  return formatCompactNumber(value)
 }
 </script>
 
@@ -256,8 +262,8 @@ function formatCount(value?: number): string {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{{ t('All Platforms') }}</SelectItem>
-                <SelectItem value="youtube">YouTube</SelectItem>
-                <SelectItem value="gdelt">GDELT</SelectItem>
+                <SelectItem value="youtube">{{ t('YouTube') }}</SelectItem>
+                <SelectItem value="gdelt">{{ t('GDELT') }}</SelectItem>
                 <SelectItem value="manual_seed">{{ t('Manual Seed') }}</SelectItem>
                 <SelectItem value="web">{{ t('Web') }}</SelectItem>
                 <SelectItem value="community">{{ t('Community') }}</SelectItem>
@@ -417,7 +423,7 @@ function formatCount(value?: number): string {
                   <span class="truncate">{{ item.channel_title || hostOf(item.url) }}</span>
                   <span v-if="item.view_count" class="inline-flex items-center gap-1 text-muted tabular-nums">
                     {{ formatCount(item.view_count) }}
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="views">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :aria-label="t('views')">
                       <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
                       <circle cx="12" cy="12" r="2.5" />
                     </svg>

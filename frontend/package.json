@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "bun --bun ./node_modules/.bin/vue-tsc --noEmit && bun --bun ./node_modules/.bin/vite build",
+    "typecheck": "bun --bun ./node_modules/.bin/vue-tsc --noEmit",
+    "check:i18n": "bun scripts/check-i18n.ts",
     "preview": "vite preview",
     "check:ui": "bun scripts/check-ui.ts"
   },

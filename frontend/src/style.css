@@ -92,6 +92,15 @@ h1, h2, h3, h4, h5, h6 {
   text-transform: none;
 }
 
+
+html[lang="th"] h1,
+html[lang="th"] h2,
+html[lang="th"] h3,
+html[lang="th"] h4,
+html[lang="th"] .leading-tight {
+  line-height: 1.4 !important;
+}
+
 h1 {
   font-size: 36px;
   font-weight: 400;

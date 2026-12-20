@@ -45,6 +45,35 @@ const resolvedCategory = computed(() =>
   isCustomCategory.value ? customCategory.value.trim() : selectedCategory.value.trim()
 )
 
+function localizeCategory(value: string): string {
+  switch (value.trim()) {
+    case 'Quantum Computing':
+      return t('Quantum Computing')
+    case 'Research':
+      return t('Research')
+    case 'News':
+      return t('News')
+    case 'Research Paper':
+      return t('Research Paper')
+    case 'Paper':
+      return t('Paper')
+    case 'Article':
+      return t('Article')
+    case 'Video':
+      return t('Video')
+    case 'Lecture':
+      return t('Lecture')
+    case 'Publication':
+      return t('Publication')
+    case 'University':
+      return t('University')
+    case 'Event':
+      return t('Event')
+    default:
+      return value
+  }
+}
+
 function submitResearch() {
   if (!title.value || !url.value || !resolvedCategory.value) return
   isSubmitting.value = true
@@ -131,7 +160,7 @@ function submitResearch() {
                 type="text"
                 required
                 :placeholder="t('e.g. Chulalongkorn launches quantum computing research center')"
-                class="h-10 w-full min-w-0 px-3 rounded-sm border border-subtle bg-page hover:bg-surface-hover/50 focus:bg-page text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors"
+                class="h-10 w-full min-w-0 px-3 rounded-sm border border-subtle bg-page hover:bg-surface-hover/50 focus:bg-page text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors"
               >
             </div>
 
@@ -144,7 +173,7 @@ function submitResearch() {
                 type="url"
                 required
                 :placeholder="t('https://chula.ac.th/news/... or https://youtube.com/watch?v=...')"
-                class="h-10 w-full min-w-0 px-3 rounded-sm border border-subtle bg-page hover:bg-surface-hover/50 focus:bg-page text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors"
+                class="h-10 w-full min-w-0 px-3 rounded-sm border border-subtle bg-page hover:bg-surface-hover/50 focus:bg-page text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors"
               >
             </div>
 
@@ -160,7 +189,7 @@ function submitResearch() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem v-for="item in categories" :key="item" :value="item">
-                        {{ t(item) }}
+                        {{ localizeCategory(item) }}
                       </SelectItem>
                       <SelectItem value="__custom__">{{ t('Other / Custom...') }}</SelectItem>
                     </SelectContent>
@@ -171,7 +200,7 @@ function submitResearch() {
                     type="text"
                     required
                     :placeholder="t('Enter category name')"
-                    class="h-10 w-full min-w-0 px-3 rounded-sm border border-subtle bg-page hover:bg-surface-hover/50 focus:bg-page text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors"
+                    class="h-10 w-full min-w-0 px-3 rounded-sm border border-subtle bg-page hover:bg-surface-hover/50 focus:bg-page text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors"
                   >
                 </div>
               </div>
@@ -201,7 +230,7 @@ function submitResearch() {
                   v-model="handle"
                   type="text"
                   :placeholder="t('@researcher_name or institution')"
-                  class="h-10 w-full min-w-0 px-3 rounded-sm border border-subtle bg-page hover:bg-surface-hover/50 focus:bg-page text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors"
+                  class="h-10 w-full min-w-0 px-3 rounded-sm border border-subtle bg-page hover:bg-surface-hover/50 focus:bg-page text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors"
                 >
               </div>
             </div>

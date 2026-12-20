@@ -34,6 +34,7 @@ import Skeleton from '@/components/ui/Skeleton.vue'
 import TableOfContents, { type TocItem } from '@/components/ui/TableOfContents.vue'
 import { getTagVariant } from '@/lib/tagStyle'
 import { t } from '@/composables/useLocale'
+import { formatDate } from '@/lib/format'
 
 type TabId = 'overview' | 'lessons' | 'discussion'
 const VALID_TABS: readonly TabId[] = ['overview', 'lessons', 'discussion']
@@ -127,19 +128,19 @@ const primaryAction = computed(() => {
   const firstIncompleteIdx = lessons.value.findIndex((lesson) => !isLessonCompleted(lesson))
   if (completedCount.value === 0) {
     return {
-      label: 'Start learning',
+      label: t('Start learning'),
       to: `/courses/${encodeURIComponent(slug.value)}/lessons/${encodeURIComponent(lessons.value[0].slug)}`,
     }
   }
   if (firstIncompleteIdx !== -1) {
     const target = lessons.value[firstIncompleteIdx]
     return {
-      label: `Continue lesson ${firstIncompleteIdx + 1}`,
+      label: t('Continue lesson {number}', { number: firstIncompleteIdx + 1 }),
       to: `/courses/${encodeURIComponent(slug.value)}/lessons/${encodeURIComponent(target.slug)}`,
     }
   }
   return {
-    label: 'Review course',
+    label: t('Review course'),
     to: `/courses/${encodeURIComponent(slug.value)}/lessons/${encodeURIComponent(lessons.value[0].slug)}`,
   }
 })
@@ -177,14 +178,16 @@ const tabs = computed(() => [
 const totalDurationLabel = computed(() => {
   const sumMinutes = lessons.value.reduce((acc, lesson) => acc + (lesson.duration_minutes ?? 0), 0)
   if (sumMinutes > 0) {
-    if (sumMinutes < 60) return `${sumMinutes} min`
+    if (sumMinutes < 60) return t('{minutes} min', { minutes: sumMinutes })
     const hours = Math.floor(sumMinutes / 60)
     const mins = sumMinutes % 60
-    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`
+    return mins > 0
+      ? t('{hours}h {mins}m', { hours, mins })
+      : t('{hours}h', { hours })
   }
   if (course.value?.estimated_hours) {
     const hrs = course.value.estimated_hours
-    return `${hrs} ${hrs === 1 ? 'hr' : 'hrs'}`
+    return hrs === 1 ? t('{hours} hr', { hours: hrs }) : t('{hours} hrs', { hours: hrs })
   }
   return '—'
 })
@@ -197,38 +200,34 @@ const prerequisites = computed(() =>
   (course.value?.prerequisites ?? []).filter((item) => item.trim().length > 0)
 )
 
-function formatDate(iso?: string): string {
-  if (!iso) return '—'
-  try {
-    return new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
-}
-
 function levelVariant(level: string) {
   return getTagVariant(level)
 }
+
+const levelLabel = computed(() => {
+  const level = course.value?.level
+  if (!level) return t('general')
+  if (level === 'beginner') return t('beginner')
+  if (level === 'intermediate') return t('intermediate')
+  if (level === 'advanced') return t('advanced')
+  return level
+})
 
 // Collapsible sections + Table of Contents
 const tocItems = computed<TocItem[]>(() => {
   if (!course.value) return []
   if (activeTab.value === 'overview') {
-    const items: TocItem[] = [{ id: 'about-this-course', label: 'About this course' }]
+    const items: TocItem[] = [{ id: 'about-this-course', label: t('About this course') }]
     if (learningOutcomes.value.length > 0) {
-      items.push({ id: 'what-youll-learn', label: "What you'll learn" })
+      items.push({ id: 'what-youll-learn', label: t("What you'll learn") })
     }
     if (prerequisites.value.length > 0) {
-      items.push({ id: 'prerequisites', label: 'Prerequisites' })
+      items.push({ id: 'prerequisites', label: t('Prerequisites') })
     }
     return items
   }
   if (activeTab.value === 'lessons' && lessons.value.length > 0) {
-    return [{ id: 'course-syllabus', label: 'Syllabus' }]
+    return [{ id: 'course-syllabus', label: t('Syllabus') }]
   }
   return []
 })
@@ -350,7 +349,7 @@ async function handleSaveCourse() {
     })
     closeEditCourseModal()
   } catch (err) {
-    editCourseError.value = err instanceof Error ? err.message : 'Failed to update course'
+    editCourseError.value = err instanceof Error ? err.message : t('Failed to update course')
   }
 }
 
@@ -371,7 +370,7 @@ async function handleDeleteCourse() {
     isDeleteCourseOpen.value = false
     router.push('/courses')
   } catch (err) {
-    deleteCourseError.value = err instanceof Error ? err.message : 'Failed to delete course'
+    deleteCourseError.value = err instanceof Error ? err.message : t('Failed to delete course')
   }
 }
 
@@ -443,8 +442,8 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
     <DetailPageLayout
       v-else
       back-to="/courses"
-      back-label="Back to Courses"
-      :host-name="course.owner_name || 'Instructor'"
+      :back-label="t('Back to Courses')"
+      :host-name="course.owner_name || t('Instructor')"
       :author-to="course.owner_id ? `/researchers/${encodeURIComponent(course.owner_id)}` : undefined"
       :title="course.title"
       :description="course.summary || undefined"
@@ -467,15 +466,15 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
         <span
           class="rounded-full border border-subtle px-3.5 py-1.5 text-xs text-secondary tabular-nums"
         >
-          {{ completedCount }} / {{ progressTotal }} completed
+          {{ t('{completed} / {total} completed', { completed: completedCount, total: progressTotal }) }}
         </span>
 
         <div v-if="isAdmin" data-admin-menu class="relative">
           <button
             type="button"
-            aria-label="Course actions"
+            :aria-label="t('Course actions')"
             :aria-expanded="isAdminMenuOpen"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-subtle bg-transparent text-secondary hover:bg-surface-hover hover:text-primary transition-colors cursor-pointer"
+            class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-subtle bg-transparent text-secondary hover:bg-surface-hover hover:text-primary transition-colors cursor-pointer"
             @click.stop="toggleAdminMenu"
           >
             <MoreHorizontal class="h-4 w-4" />
@@ -523,7 +522,7 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
         <div v-if="activeTab === 'overview'">
           <DetailSection
             id="about-this-course"
-            title="About this course"
+            :title="t('About this course')"
             :collapsed="Boolean(collapsedSections['about-this-course'])"
             :first="true"
             @toggle="toggleSection('about-this-course')"
@@ -532,14 +531,14 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
               {{ course.summary }}
             </p>
             <p v-else class="text-sm text-muted italic m-0">
-              No course overview provided.
+              {{ t('No course overview provided.') }}
             </p>
           </DetailSection>
 
           <DetailSection
             v-if="learningOutcomes.length > 0"
             id="what-youll-learn"
-            title="What you'll learn"
+            :title="t('What you\'ll learn')"
             :collapsed="Boolean(collapsedSections['what-youll-learn'])"
             @toggle="toggleSection('what-youll-learn')"
           >
@@ -558,7 +557,7 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
           <DetailSection
             v-if="prerequisites.length > 0"
             id="prerequisites"
-            title="Prerequisites"
+            :title="t('Prerequisites')"
             :collapsed="Boolean(collapsedSections['prerequisites'])"
             @toggle="toggleSection('prerequisites')"
           >
@@ -623,12 +622,12 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
                     />
                   </span>
                   <span v-if="lesson.duration_minutes" class="w-12 text-right">
-                    {{ lesson.duration_minutes }} min
+                    {{ t('{minutes} min', { minutes: lesson.duration_minutes }) }}
                   </span>
                   <CheckCircle2
                     v-if="isLessonCompleted(lesson)"
                     class="h-4 w-4 text-success shrink-0"
-                    aria-label="Completed"
+                    :aria-label="t('Completed')"
                   />
                 </div>
               </RouterLink>
@@ -648,16 +647,16 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
         <section>
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
-              <h3 class="text-xs font-medium text-muted m-0">Instructor</h3>
+              <h3 class="text-xs font-medium text-muted m-0">{{ t('Instructor') }}</h3>
               <RouterLink
                 v-if="course.owner_id"
                 :to="`/researchers/${encodeURIComponent(course.owner_id)}`"
                 class="mt-1 block text-sm font-semibold text-primary hover:text-accent hover:underline transition-colors truncate no-underline"
               >
-                {{ course.owner_name || 'Instructor' }}
+                {{ course.owner_name || t('Instructor') }}
               </RouterLink>
               <div v-else class="mt-1 text-sm font-semibold text-primary truncate">
-                {{ course.owner_name || 'Instructor' }}
+                {{ course.owner_name || t('Instructor') }}
               </div>
             </div>
             <RouterLink
@@ -667,14 +666,14 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
             >
               <img
                 src="/default-avatar.svg"
-                :alt="course.owner_name || 'Instructor avatar'"
+                :alt="course.owner_name || t('Instructor avatar')"
                 class="w-10 h-10 rounded-full object-cover bg-surface-card block"
               />
             </RouterLink>
             <img
               v-else
               src="/default-avatar.svg"
-              :alt="course.owner_name || 'Instructor avatar'"
+              :alt="course.owner_name || t('Instructor avatar')"
               class="w-10 h-10 rounded-full object-cover bg-surface-card shrink-0"
             />
           </div>
@@ -682,36 +681,36 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
 
         <!-- Specs & Stats -->
         <section>
-          <h3 class="text-xs font-medium text-muted mb-3">Specs</h3>
+          <h3 class="text-xs font-medium text-muted mb-3">{{ t('Specs') }}</h3>
           <dl class="space-y-2.5 text-xs m-0 tabular-nums">
             <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted">Level</dt>
+              <dt class="text-muted">{{ t('Level') }}</dt>
               <dd class="m-0">
                 <Badge :variant="levelVariant(course.level)" size="sm" dot>
-                  {{ course.level || 'general' }}
+                  {{ levelLabel }}
                 </Badge>
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted">Lessons</dt>
+              <dt class="text-muted">{{ t('Lessons') }}</dt>
               <dd class="m-0 font-medium text-primary">{{ lessons.length }}</dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted">Duration</dt>
+              <dt class="text-muted">{{ t('Duration') }}</dt>
               <dd class="m-0 font-medium text-primary">{{ totalDurationLabel }}</dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted">Progress</dt>
+              <dt class="text-muted">{{ t('Progress') }}</dt>
               <dd class="m-0 font-medium text-primary">
                 {{ completedCount }} / {{ progressTotal }}
               </dd>
             </div>
             <div v-if="course.updated_at" class="flex items-center justify-between gap-3">
-              <dt class="text-muted">Updated</dt>
+              <dt class="text-muted">{{ t('Updated') }}</dt>
               <dd class="m-0 text-secondary">{{ formatDate(course.updated_at) }}</dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted">Created</dt>
+              <dt class="text-muted">{{ t('Created') }}</dt>
               <dd class="m-0 text-secondary">{{ formatDate(course.created_at) }}</dd>
             </div>
           </dl>
@@ -730,7 +729,7 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
     <!-- Edit Course Modal -->
     <Modal
       :open="isEditCourseOpen"
-      title="Edit Course"
+      :title="t('Edit Course')"
       @close="closeEditCourseModal"
     >
       <Alert v-if="editCourseError" variant="danger" class="mb-4">
@@ -739,43 +738,43 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
 
       <form id="edit-course-form" class="space-y-4" @submit.prevent="handleSaveCourse">
         <div>
-          <label class="mb-1.5 block text-xs font-medium text-secondary">Title *</label>
+          <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Title *') }}</label>
           <input
             v-model="courseForm.title"
             type="text"
             required
             maxlength="200"
-            class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+            class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
           />
         </div>
 
         <div>
-          <label class="mb-1.5 block text-xs font-medium text-secondary">Summary</label>
+          <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Summary') }}</label>
           <textarea
             v-model="courseForm.summary"
             rows="3"
             maxlength="500"
-            class="w-full rounded-lg border border-subtle bg-page px-3.5 py-2.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+            class="w-full rounded-lg border border-subtle bg-page px-3.5 py-2.5 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
           />
         </div>
 
         <div class="grid gap-4 sm:grid-cols-3">
           <div>
-            <label class="mb-1.5 block text-xs font-medium text-secondary">Level</label>
+            <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Level') }}</label>
             <select
               v-model="courseForm.level"
-              class="h-10 w-full rounded-lg border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
+              class="h-10 w-full rounded-lg border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
             >
-              <option value="beginner">beginner</option>
-              <option value="intermediate">intermediate</option>
-              <option value="advanced">advanced</option>
+              <option value="beginner">{{ t('beginner') }}</option>
+              <option value="intermediate">{{ t('intermediate') }}</option>
+              <option value="advanced">{{ t('advanced') }}</option>
             </select>
           </div>
           <div>
             <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Status') }}</label>
             <select
               v-model="courseForm.status"
-              class="h-10 w-full rounded-lg border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
+              class="h-10 w-full rounded-lg border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
             >
               <option value="published">{{ t('published') }}</option>
               <option value="draft">{{ t('draft') }}</option>
@@ -789,46 +788,46 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
               min="0.25"
               max="200"
               step="0.25"
-              placeholder="e.g. 2.5"
-              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-sm text-primary tabular-nums placeholder:text-muted focus:border-accent focus:outline-none"
+              :placeholder="t('e.g. 2.5')"
+              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-base md:text-sm text-primary tabular-nums placeholder:text-muted focus:border-accent focus:outline-none"
             />
           </div>
         </div>
 
         <div>
           <label class="mb-1.5 block text-xs font-medium text-secondary">
-            Learning outcomes (one per line)
+            {{ t('Learning outcomes (one per line)') }}
           </label>
           <textarea
             v-model="courseForm.learning_outcomes_text"
             rows="3"
-            placeholder="Build and simulate Bell-state circuits&#10;Measure entanglement fidelity across backends"
-            class="w-full rounded-lg border border-subtle bg-page px-3.5 py-2.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+            :placeholder="[t('Build and simulate Bell-state circuits'), t('Measure entanglement fidelity across backends')].join('\n')"
+            class="w-full rounded-lg border border-subtle bg-page px-3.5 py-2.5 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
           />
         </div>
 
         <div>
           <label class="mb-1.5 block text-xs font-medium text-secondary">
-            Prerequisites (one per line)
+            {{ t('Prerequisites (one per line)') }}
           </label>
           <textarea
             v-model="courseForm.prerequisites_text"
             rows="3"
-            placeholder="Basic Python programming&#10;Introductory linear algebra"
-            class="w-full rounded-lg border border-subtle bg-page px-3.5 py-2.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+            :placeholder="[t('Basic Python programming'), t('Introductory linear algebra')].join('\n')"
+            class="w-full rounded-lg border border-subtle bg-page px-3.5 py-2.5 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
           />
         </div>
       </form>
 
       <template #footer>
-        <Button variant="secondary" type="button" @click="closeEditCourseModal">Cancel</Button>
+        <Button variant="secondary" type="button" @click="closeEditCourseModal">{{ t('Cancel') }}</Button>
         <Button
           type="submit"
           form="edit-course-form"
           variant="primary"
           :disabled="updateCourseMutation.isPending.value"
         >
-          {{ updateCourseMutation.isPending.value ? 'Saving...' : 'Save Course' }}
+          {{ updateCourseMutation.isPending.value ? t('Saving...') : t('Save Course') }}
         </Button>
       </template>
     </Modal>
@@ -836,26 +835,27 @@ async function handleLessonSaved(savedLesson: CourseLesson) {
     <!-- Delete Course Confirmation Modal -->
     <Modal
       :open="isDeleteCourseOpen"
-      title="Delete Course"
+      :title="t('Delete Course')"
       size="sm"
       @close="isDeleteCourseOpen = false"
     >
       <p class="m-0 text-sm text-secondary">
-        Are you sure you want to delete <strong class="text-primary">{{ course?.title }}</strong>? This will permanently remove the course and all of its lessons.
+        {{ t('Are you sure you want to delete') }}
+        <strong class="text-primary">{{ course?.title }}</strong>? {{ t('This will permanently remove the course and all of its lessons.') }}
       </p>
       <Alert v-if="deleteCourseError" variant="danger" class="mt-3">
         {{ deleteCourseError }}
       </Alert>
 
       <template #footer>
-        <Button variant="secondary" type="button" @click="isDeleteCourseOpen = false">Cancel</Button>
+        <Button variant="secondary" type="button" @click="isDeleteCourseOpen = false">{{ t('Cancel') }}</Button>
         <Button
           variant="danger"
           type="button"
           :disabled="deleteCourseMutation.isPending.value"
           @click="handleDeleteCourse"
         >
-          {{ deleteCourseMutation.isPending.value ? 'Deleting...' : 'Delete Course' }}
+          {{ deleteCourseMutation.isPending.value ? t('Deleting...') : t('Delete Course') }}
         </Button>
       </template>
     </Modal>

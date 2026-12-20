@@ -42,6 +42,7 @@ import TableOfContents, { type TocItem } from '@/components/ui/TableOfContents.v
 import { plainTextSummary } from '@/lib/markdownText'
 import { getTagVariant } from '@/lib/tagStyle'
 import { t } from '@/composables/useLocale'
+import { formatDate, formatDateTime } from '@/lib/format'
 
 const VALID_TABS = new Set(['overview', 'data', 'code', 'discussion', 'leaderboard', 'rules'])
 
@@ -188,7 +189,7 @@ const { data: attachedNotebooks, isPending: isNotebooksPending } = useQuery({
     const id = benchmark.value!.id
     const res = await fetch(`/api/notebooks?benchmark_id=${encodeURIComponent(String(id))}&limit=50`)
     const json = await res.json().catch(() => null)
-    if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load notebooks')
+    if (!res.ok || !json?.ok) throw new Error(json?.error?.message || t('Failed to load notebooks'))
     return (json.data.items as NotebookItem[]).filter((nb) => nb.benchmark_id === id)
   },
 })
@@ -301,7 +302,7 @@ async function handleJoin() {
   try {
     await joinMutation.mutateAsync({ slug: slug.value, owner: owner.value })
   } catch (err) {
-    joinError.value = err instanceof Error ? err.message : 'Failed to join competition.'
+    joinError.value = err instanceof Error ? err.message : t('Failed to join competition.')
   }
 }
 
@@ -314,11 +315,11 @@ async function handleSubmit() {
   submitError.value = ''
   lastSubmission.value = null
   if (!subTitle.value.trim()) {
-    submitError.value = 'Submission title is required.'
+    submitError.value = t('Submission title is required.')
     return
   }
   if (!subFile.value) {
-    submitError.value = 'Please select a submission file (CSV, TSV, JSON, JSONL, or QASM).'
+    submitError.value = t('Please select a submission file (CSV, TSV, JSON, JSONL, or QASM).')
     return
   }
   try {
@@ -334,7 +335,7 @@ async function handleSubmit() {
     subNotes.value = ''
     subFile.value = null
   } catch (err: unknown) {
-    submitError.value = err instanceof Error ? err.message : 'Submission failed.'
+    submitError.value = err instanceof Error ? err.message : t('Submission failed.')
   }
 }
 </script>
@@ -342,16 +343,16 @@ async function handleSubmit() {
 <template>
   <div class="min-h-full w-full bg-sqa-canvas text-sqa-text-primary">
     <div v-if="isPending" class="py-6">
-      <div class="mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-8 space-y-4">
+      <div class="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-10 space-y-4">
         <Skeleton variant="card" />
         <Skeleton variant="card" />
       </div>
     </div>
 
     <div v-else-if="isError || !benchmark" class="py-6">
-      <div class="mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-8">
+      <div class="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-10">
         <Alert variant="danger" :title="t('Failed to load competition')">
-          {{ error instanceof Error ? error.message : 'Competition not found' }}
+          {{ error instanceof Error ? error.message : t('Competition not found') }}
         </Alert>
       </div>
     </div>
@@ -361,7 +362,7 @@ async function handleSubmit() {
       back-to="/competitions"
       :back-label="t('Back to Competitions')"
       :title="benchmark.title"
-      :description="plainTextSummary(benchmark.description, 180) || 'Deterministic quantum competition challenge.'"
+      :description="plainTextSummary(benchmark.description, 180) || t('Deterministic quantum competition challenge.')"
       :links="[
         ...(linkedDatasetHref ? [{ label: t('Dataset'), icon: 'dataset' as const, to: linkedDatasetHref }] : []),
         { label: t('Notebooks'), icon: 'code' as const, tab: 'code' },
@@ -383,13 +384,13 @@ async function handleSubmit() {
           v-if="!benchmark.joined"
           variant="primary"
           size="sm"
-          class="rounded-full"
+          class="rounded-full min-h-10"
           :disabled="joinMutation.isPending.value || benchmark.status !== 'active'"
           @click="handleJoin"
         >
           {{ joinMutation.isPending.value ? t('Joining...') : t('Join Competition') }}
         </Button>
-        <Button v-else variant="primary" size="sm" class="rounded-full" @click="openSubmitPanel">
+        <Button v-else variant="primary" size="sm" class="rounded-full min-h-10" @click="openSubmitPanel">
           <Upload class="h-3.5 w-3.5" />
           {{ t('Submit Entry') }}
         </Button>
@@ -407,30 +408,30 @@ async function handleSubmit() {
             class="rounded-lg bg-surface-card px-4 py-3 text-sm text-secondary mb-6"
           >
             <strong class="font-medium text-primary">{{ t('Deadline passed') }}:</strong>
-            This competition ended on {{ new Date(benchmark.ends_at!).toLocaleString() }}. New submissions will be rejected.
+            {{ t('This competition ended on {date}. New submissions will be rejected.', { date: formatDateTime(benchmark.ends_at!) }) }}
           </div>
           <div
             v-else-if="notStartedYet"
             class="rounded-lg bg-surface-card px-4 py-3 text-sm text-secondary mb-6"
           >
             <strong class="font-medium text-primary">{{ t('Not started yet') }}:</strong>
-            Submissions open on {{ new Date(benchmark.starts_at!).toLocaleString() }}.
+            {{ t('Submissions open on {date}.', { date: formatDateTime(benchmark.starts_at!) }) }}
           </div>
           <div
             v-else-if="benchmark.status !== 'active'"
             class="rounded-lg bg-surface-card px-4 py-3 text-sm text-secondary mb-6"
           >
             <strong class="font-medium text-primary">{{ t('Competition closed') }}:</strong>
-            This competition is currently {{ benchmark.status }} and not accepting new entries.
+            {{ t('This competition is currently {status} and not accepting new entries.', { status: benchmark.status }) }}
           </div>
           <div
             v-else
             class="rounded-lg bg-surface-card px-4 py-3 text-sm text-secondary mb-6"
           >
             <strong class="font-medium text-primary">{{ t('Competition Active') }}:</strong>
-            Evaluated by <strong class="text-primary">{{ benchmark.metric_name.toUpperCase() }}</strong> ({{ benchmark.metric_direction.toUpperCase() }}).
+            {{ t('Evaluated by') }} <strong class="text-primary">{{ benchmark.metric_name.toUpperCase() }}</strong> ({{ benchmark.metric_direction.toUpperCase() }}).
             <span v-if="benchmark.ends_at">
-              Deadline: {{ new Date(benchmark.ends_at).toLocaleString() }}.
+              {{ t('Deadline') }}: {{ formatDateTime(benchmark.ends_at) }}.
             </span>
           </div>
 
@@ -442,7 +443,7 @@ async function handleSubmit() {
             @toggle="toggleSection('overview')"
           >
             <MarkdownRenderer
-              :content="benchmark.description || 'Deterministic quantum competition challenge.'"
+              :content="benchmark.description || t('Deterministic quantum competition challenge.')"
             />
           </DetailSection>
 
@@ -518,14 +519,14 @@ async function handleSubmit() {
               <div v-if="benchmark.starts_at">
                 <dt class="text-xs text-muted">{{ t('Starts At') }}</dt>
                 <dd class="mt-0.5 font-medium text-primary tabular-nums m-0">
-                  {{ new Date(benchmark.starts_at).toLocaleString() }}
+                  {{ formatDateTime(benchmark.starts_at) }}
                 </dd>
               </div>
               <div v-if="benchmark.ends_at">
                 <dt class="text-xs text-muted">{{ t('Deadline') }}</dt>
                 <dd class="mt-0.5 font-medium text-primary tabular-nums m-0">
-                  {{ new Date(benchmark.ends_at).toLocaleString() }}
-                  <span v-if="deadlinePassed" class="text-danger font-semibold ml-1">(Ended)</span>
+                  {{ formatDateTime(benchmark.ends_at) }}
+                  <span v-if="deadlinePassed" class="text-danger font-semibold ml-1">({{ t('Ended') }})</span>
                 </dd>
               </div>
             </dl>
@@ -562,10 +563,10 @@ async function handleSubmit() {
                   size="sm"
                   :disabled="joinMutation.isPending.value || benchmark.status !== 'active'"
                   @click="handleJoin"
-                >
+                 class="min-h-10">
                   {{ joinMutation.isPending.value ? t('Joining...') : t('Join Competition') }}
                 </Button>
-                <Button variant="secondary" size="sm" @click="openSubmitPanel">
+                <Button variant="secondary" size="sm" @click="openSubmitPanel" class="min-h-10">
                   <Upload class="h-3.5 w-3.5" />
                   {{ t('Submit Entry') }}
                 </Button>
@@ -607,7 +608,7 @@ async function handleSubmit() {
             </div>
             <RouterLink
               :to="{ path: '/notebooks', query: newNotebookQuery }"
-              class="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3.5 text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover"
+              class="inline-flex h-10 min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover"
             >
               <Plus class="h-3.5 w-3.5" />
               <span>{{ t('New Notebook') }}</span>
@@ -652,7 +653,7 @@ async function handleSubmit() {
               </p>
               <div class="flex items-center justify-between text-xs text-muted">
                 <span class="truncate">{{ nb.owner_name }}</span>
-                <span class="tabular-nums shrink-0">{{ new Date(nb.updated_at).toLocaleDateString() }}</span>
+                <span class="tabular-nums shrink-0">{{ formatDate(nb.updated_at) }}</span>
               </div>
             </RouterLink>
           </section>
@@ -671,14 +672,14 @@ async function handleSubmit() {
             <div>
               <h2 class="text-[20px] font-semibold text-primary mb-3">{{ t('Live Leaderboard') }}</h2>
               <p class="text-sm text-secondary m-0">
-                Ranked by {{ benchmark.metric_name }} ({{ benchmark.metric_direction.toUpperCase() }})
+                {{ t('Ranked by') }} {{ benchmark.metric_name }} ({{ benchmark.metric_direction.toUpperCase() }})
               </p>
             </div>
             <Button
               variant="secondary"
               size="sm"
               @click="showSubmitDrawer = !showSubmitDrawer"
-            >
+             class="min-h-10">
               <Upload v-if="!showSubmitDrawer" class="h-3.5 w-3.5" />
               <X v-else class="h-3.5 w-3.5" />
               {{ showSubmitDrawer ? t('Close Submit Panel') : t('Submit Entry') }}
@@ -704,7 +705,7 @@ async function handleSubmit() {
               </p>
               <RouterLink
                 :to="{ path: '/login', query: { redirect: route.fullPath } }"
-                class="inline-flex h-9 items-center justify-center rounded-full bg-accent px-4 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
+                class="inline-flex h-10 min-h-10 items-center justify-center rounded-full bg-accent px-4 text-base md:text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
               >
                 {{ t('Sign in to Submit') }}
               </RouterLink>
@@ -724,7 +725,7 @@ async function handleSubmit() {
               <Button
                 variant="primary"
                 size="sm"
-                class="rounded-full"
+                class="rounded-full min-h-10"
                 :disabled="joinMutation.isPending.value || benchmark.status !== 'active'"
                 @click="handleJoin"
               >
@@ -734,13 +735,13 @@ async function handleSubmit() {
 
             <form v-else class="space-y-3" @submit.prevent="handleSubmit">
               <Alert v-if="deadlinePassed" variant="warning" :title="t('Deadline passed')">
-                This competition ended on {{ new Date(benchmark.ends_at!).toLocaleString() }}. New submissions will be rejected.
+                {{ t('This competition ended on {date}. New submissions will be rejected.', { date: formatDateTime(benchmark.ends_at!) }) }}
               </Alert>
               <Alert v-else-if="notStartedYet" variant="warning" :title="t('Not started yet')">
-                Submissions open on {{ new Date(benchmark.starts_at!).toLocaleString() }}.
+                {{ t('Submissions open on {date}.', { date: formatDateTime(benchmark.starts_at!) }) }}
               </Alert>
               <Alert v-else-if="benchmark.status !== 'active'" variant="warning" :title="t('Competition closed')">
-                This competition is currently {{ benchmark.status }} and not accepting new entries.
+                {{ t('This competition is currently {status} and not accepting new entries.', { status: benchmark.status }) }}
               </Alert>
 
               <Alert v-if="submitError" variant="danger" :title="t('Submission failed')">
@@ -748,7 +749,7 @@ async function handleSubmit() {
               </Alert>
 
               <Alert v-if="lastSubmission" variant="success" :title="t('Submission scored')">
-                Score: <strong class="tabular-nums">{{ lastSubmission.score }}</strong> (<span class="font-mono">{{ lastSubmission.sha256.slice(0, 12) }}…</span>)
+                {{ t('Score') }}: <strong class="tabular-nums">{{ lastSubmission.score }}</strong> (<span class="font-mono">{{ lastSubmission.sha256.slice(0, 12) }}…</span>)
               </Alert>
 
               <div class="grid gap-3 sm:grid-cols-2">
@@ -757,8 +758,8 @@ async function handleSubmit() {
                   <input
                     v-model="subTitle"
                     type="text"
-                    placeholder="e.g. QAOA Depth-4 Run"
-                    class="h-9 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary placeholder:text-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                    :placeholder="t('e.g. QAOA Depth-4 Run')"
+                    class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
                   />
                 </div>
 
@@ -767,7 +768,7 @@ async function handleSubmit() {
                   <input
                     type="file"
                     accept=".csv,.tsv,.json,.jsonl,.qasm"
-                    class="block w-full text-xs text-secondary file:mr-3 file:rounded-sm file:border-0 file:bg-surface-hover file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary hover:file:bg-surface-elevated cursor-pointer"
+                    class="block min-h-10 w-full text-base md:text-sm text-secondary file:mr-3 file:min-h-10 file:rounded-sm file:border-0 file:bg-surface-hover file:px-3 file:py-1.5 file:text-base md:file:text-sm file:font-medium file:text-primary hover:file:bg-surface-elevated cursor-pointer"
                     @change="onFileChange"
                   />
                 </div>
@@ -777,9 +778,9 @@ async function handleSubmit() {
                 <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Submit As Team (optional)') }}</label>
                 <select
                   v-model="selectedTeamId"
-                  class="h-9 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:border-accent focus:bg-surface-elevated focus:outline-none"
                 >
-                  <option :value="null">Individual ({{ authUser?.display_name }})</option>
+                  <option :value="null">{{ t('Individual') }} ({{ authUser?.display_name }})</option>
                   <option v-for="team in acceptedTeams" :key="team.id" :value="team.id">
                     {{ team.name }}
                   </option>
@@ -791,8 +792,8 @@ async function handleSubmit() {
                 <textarea
                   v-model="subNotes"
                   rows="2"
-                  placeholder="Model or circuit notes..."
-                  class="w-full rounded-sm border border-subtle bg-page p-2.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                  :placeholder="t('Model or circuit notes...')"
+                  class="min-h-10 w-full rounded-sm border border-subtle bg-page p-2.5 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
                 />
               </div>
 
@@ -802,7 +803,7 @@ async function handleSubmit() {
                   variant="primary"
                   size="sm"
                   :disabled="submitMutation.isPending.value"
-                >
+                 class="min-h-10">
                   <Upload class="h-3.5 w-3.5" />
                   {{ submitMutation.isPending.value ? t('Scoring...') : t('Submit Prediction') }}
                 </Button>
@@ -819,60 +820,66 @@ async function handleSubmit() {
               v-else-if="entries.length === 0"
               :title="t('No scored submissions yet. Be the first to submit!')"
             />
-            <div v-else class="overflow-x-auto">
-              <table class="w-full border-collapse text-left text-xs">
-                <thead class="border-b border-subtle">
-                  <tr class="text-xs font-medium text-muted">
-                    <th class="py-2 pl-3 pr-3">Rank</th>
-                    <th class="py-2 pr-3">Researcher / Team</th>
-                    <th class="py-2 pr-3">Submission</th>
-                    <th class="py-2 pr-3">Score</th>
-                    <th class="py-2 pr-3">SHA-256</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-subtle">
-                  <tr v-for="entry in entries" :key="entry.submission_id" class="hover:bg-surface-hover transition-colors">
-                    <td class="py-2.5 pl-3 pr-3 font-semibold text-accent tabular-nums">
-                      <div class="inline-flex items-center gap-2">
-                        <HexBadge
-                          v-if="entry.rank >= 1 && entry.rank <= 3"
-                          size="xs"
-                          icon="trophy"
-                          :variant="entry.rank === 1 ? 'amber' : entry.rank === 2 ? 'siam' : 'bronze'"
-                          :label="entry.rank === 1 ? '1st Place' : entry.rank === 2 ? '2nd Place' : '3rd Place'"
-                        />
-                        <span>#{{ entry.rank }}</span>
-                      </div>
-                    </td>
-                    <td class="py-2.5 pr-3">
-                      <div class="flex flex-wrap items-baseline gap-x-1">
-                        <template v-if="entry.team">
+            <div v-else class="relative">
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-[640px] border-collapse text-left text-xs">
+                  <thead class="border-b border-subtle">
+                    <tr class="text-xs font-medium text-muted">
+                      <th class="py-2 pl-3 pr-3">{{ t('Rank') }}</th>
+                      <th class="py-2 pr-3">{{ t('Researcher / Team') }}</th>
+                      <th class="py-2 pr-3">{{ t('Submission') }}</th>
+                      <th class="py-2 pr-3">{{ t('Score') }}</th>
+                      <th class="py-2 pr-3">SHA-256</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-subtle">
+                    <tr v-for="entry in entries" :key="entry.submission_id" class="hover:bg-surface-hover transition-colors">
+                      <td class="py-2.5 pl-3 pr-3 font-semibold text-accent tabular-nums">
+                        <div class="inline-flex items-center gap-2">
+                          <HexBadge
+                            v-if="entry.rank >= 1 && entry.rank <= 3"
+                            size="xs"
+                            icon="trophy"
+                            :variant="entry.rank === 1 ? 'amber' : entry.rank === 2 ? 'siam' : 'bronze'"
+                            :label="entry.rank === 1 ? t('1st Place') : entry.rank === 2 ? t('2nd Place') : t('3rd Place')"
+                          />
+                          <span>#{{ entry.rank }}</span>
+                        </div>
+                      </td>
+                      <td class="py-2.5 pr-3">
+                        <div class="flex flex-wrap items-baseline gap-x-1">
+                          <template v-if="entry.team">
+                            <RouterLink
+                              :to="'/teams/' + encodeURIComponent(String(entry.team.id))"
+                              class="font-semibold text-primary hover:text-accent hover:underline transition-colors no-underline"
+                            >
+                              {{ entry.team.name }}
+                            </RouterLink>
+                            <span class="text-muted">(</span>
+                          </template>
                           <RouterLink
-                            :to="'/teams/' + encodeURIComponent(String(entry.team.id))"
+                            v-if="entry.user?.id"
+                            :to="'/researchers/' + encodeURIComponent(entry.user.id)"
                             class="font-semibold text-primary hover:text-accent hover:underline transition-colors no-underline"
                           >
-                            {{ entry.team.name }}
+                            {{ entry.user.display_name }}
                           </RouterLink>
-                          <span class="text-muted">(</span>
-                        </template>
-                        <RouterLink
-                          v-if="entry.user?.id"
-                          :to="'/researchers/' + encodeURIComponent(entry.user.id)"
-                          class="font-semibold text-primary hover:text-accent hover:underline transition-colors no-underline"
-                        >
-                          {{ entry.user.display_name }}
-                        </RouterLink>
-                        <span v-else class="font-semibold text-primary">{{ entry.user?.display_name || 'Researcher' }}</span>
-                        <span v-if="entry.team" class="text-muted">)</span>
-                      </div>
-                      <div class="text-xs text-muted">{{ entry.user.organization || 'Independent' }}</div>
-                    </td>
-                    <td class="py-2.5 pr-3 text-secondary">{{ entry.title }}</td>
-                    <td class="py-2.5 pr-3 font-semibold text-success tabular-nums">{{ entry.score }}</td>
-                    <td class="py-2.5 font-mono text-xs text-muted">{{ entry.sha256.slice(0, 12) }}…</td>
-                  </tr>
-                </tbody>
-              </table>
+                          <span v-else class="font-semibold text-primary">{{ entry.user?.display_name || t('Researcher') }}</span>
+                          <span v-if="entry.team" class="text-muted">)</span>
+                        </div>
+                        <div class="text-xs text-muted">{{ entry.user.organization || t('Independent') }}</div>
+                      </td>
+                      <td class="py-2.5 pr-3 text-secondary">{{ entry.title }}</td>
+                      <td class="py-2.5 pr-3 font-semibold text-success tabular-nums">{{ entry.score }}</td>
+                      <td class="py-2.5 font-mono text-xs text-muted">{{ entry.sha256.slice(0, 12) }}…</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-page to-transparent lg:hidden"
+              />
             </div>
           </section>
         </div>
@@ -915,13 +922,13 @@ async function handleSubmit() {
             <div class="grid gap-4 sm:grid-cols-2 text-sm">
               <div v-if="benchmark.starts_at">
                 <div class="text-xs text-muted">{{ t('Starts At') }}</div>
-                <div class="mt-0.5 text-primary tabular-nums">{{ new Date(benchmark.starts_at).toLocaleString() }}</div>
+                <div class="mt-0.5 text-primary tabular-nums">{{ formatDateTime(benchmark.starts_at) }}</div>
               </div>
               <div v-if="benchmark.ends_at">
                 <div class="text-xs text-muted">{{ t('Deadline') }}</div>
                 <div class="mt-0.5 text-primary tabular-nums">
-                  {{ new Date(benchmark.ends_at).toLocaleString() }}
-                  <span v-if="deadlinePassed" class="text-danger font-semibold ml-1">(Ended)</span>
+                  {{ formatDateTime(benchmark.ends_at) }}
+                  <span v-if="deadlinePassed" class="text-danger font-semibold ml-1">({{ t('Ended') }})</span>
                 </div>
               </div>
               <div>
@@ -962,7 +969,7 @@ async function handleSubmit() {
             <RouterLink
               v-if="benchmark.owner?.id"
               :to="`/researchers/${encodeURIComponent(benchmark.owner.id)}`"
-              class="shrink-0 transition-opacity hover:opacity-85"
+              class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-85"
             >
               <img
                 v-if="benchmark.owner?.avatar_url"
@@ -1034,7 +1041,7 @@ async function handleSubmit() {
                   {{ t('Deadline') }}
                 </span>
                 <span class="font-medium" :class="deadlinePassed ? 'text-danger' : 'text-primary'">
-                  {{ new Date(benchmark.ends_at).toLocaleDateString() }}
+                  {{ formatDate(benchmark.ends_at) }}
                 </span>
               </div>
             </div>

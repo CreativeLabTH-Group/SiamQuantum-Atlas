@@ -69,6 +69,7 @@ import { SegmentedToggle } from '@/components/ui'
 import { plainTextSummary } from '@/lib/markdownText'
 import { getTagVariant } from '@/lib/tagStyle'
 import { t } from '@/composables/useLocale'
+import { formatDate, formatDateTime } from '@/lib/format'
 
 const VALID_LEGACY_TABS = new Set(['overview', 'data', 'code', 'discussion', 'leaderboard', 'rules'])
 const SUITE_BASE_TABS = new Set(['leaderboard', 'discussion'])
@@ -324,11 +325,11 @@ async function handleSubmit() {
   submitError.value = ''
   lastSubmission.value = null
   if (!subTitle.value.trim()) {
-    submitError.value = 'Submission title is required.'
+    submitError.value = t('Submission title is required.')
     return
   }
   if (!subFile.value) {
-    submitError.value = 'Please select a submission file (CSV, TSV, JSON, JSONL, or QASM).'
+    submitError.value = t('Please select a submission file (CSV, TSV, JSON, JSONL, or QASM).')
     return
   }
   try {
@@ -344,7 +345,7 @@ async function handleSubmit() {
     subNotes.value = ''
     subFile.value = null
   } catch (err: unknown) {
-    submitError.value = err instanceof Error ? err.message : 'Submission failed.'
+    submitError.value = err instanceof Error ? err.message : t('Submission failed.')
   }
 }
 
@@ -357,7 +358,7 @@ const { data: attachedNotebooks, isPending: isNotebooksPending } = useQuery({
     const id = benchmark.value!.id
     const res = await fetch(`/api/notebooks?benchmark_id=${encodeURIComponent(String(id))}&limit=50`)
     const json = await res.json().catch(() => null)
-    if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load notebooks')
+    if (!res.ok || !json?.ok) throw new Error(json?.error?.message || t('Failed to load notebooks'))
     return (json.data.items as NotebookItem[]).filter((nb) => nb.benchmark_id === id)
   },
 })
@@ -371,13 +372,6 @@ function errorCode(err: unknown): string | null {
   if (!err || typeof err !== 'object' || !('code' in err)) return null
   const code = (err as { code?: unknown }).code
   return typeof code === 'string' ? code : null
-}
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 function initials(name: string): string {
@@ -442,7 +436,7 @@ const headerDescription = computed(() => {
     plainTextSummary(current.description, 180) ||
     (isSuite.value
       ? t('A collection of tasks used to measure and compare model performance.')
-      : 'Deterministic quantum benchmark challenge.')
+      : t('Deterministic quantum benchmark challenge.'))
   )
 })
 
@@ -1076,12 +1070,12 @@ const newTaskVisibility = ref<'private' | 'public'>('private')
 const newTaskError = ref('')
 const savingNewTask = ref(false)
 
-const taskTypeOptions: Array<{ value: BenchmarkTaskInputType; label: string }> = [
-  { value: 'classification', label: 'Classification' },
-  { value: 'regression', label: 'Regression' },
-  { value: 'qasm', label: 'OpenQASM' },
-  { value: 'other', label: 'Other' },
-]
+const taskTypeOptions = computed<Array<{ value: BenchmarkTaskInputType; label: string }>>(() => [
+  { value: 'classification', label: t('Classification') },
+  { value: 'regression', label: t('Regression') },
+  { value: 'qasm', label: t('OpenQASM') },
+  { value: 'other', label: t('Other') },
+])
 
 const taskMetricDefaults: Record<BenchmarkTaskInputType, string> = {
   classification: 'accuracy',
@@ -1303,16 +1297,16 @@ async function submitModelScore() {
 <template>
   <div class="min-h-full w-full bg-sqa-canvas text-sqa-text-primary">
     <div v-if="isPending" class="py-6">
-      <div class="mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-8 space-y-4">
+      <div class="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-10 space-y-4">
         <Skeleton class="h-36 rounded-md" />
         <Skeleton class="h-80 rounded-md" />
       </div>
     </div>
 
     <div v-else-if="isError || !benchmark" class="py-6">
-      <div class="mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-8">
+      <div class="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-10">
         <Alert variant="danger" :title="t('Failed to load benchmark')">
-          {{ error instanceof Error ? error.message : 'Benchmark not found' }}
+          {{ error instanceof Error ? error.message : t('Benchmark not found') }}
         </Alert>
       </div>
     </div>
@@ -1350,14 +1344,22 @@ async function submitModelScore() {
 
       <template #description>
         <div v-if="isEditingHeader" class="mt-3 max-w-2xl space-y-3">
-          <Input v-model="headerTitleDraft" :label="t('Title')" required />
-          <Input v-model="headerSubtitleDraft" :label="t('Subtitle')" :placeholder="t('Short one-line summary')" />
+          <Input
+            v-model="headerTitleDraft"
+            :label="t('Title')"
+            required
+          />
+          <Input
+            v-model="headerSubtitleDraft"
+            :label="t('Subtitle')"
+            :placeholder="t('Short one-line summary')"
+          />
           <Alert v-if="headerEditError" variant="danger">{{ headerEditError }}</Alert>
           <div class="flex flex-wrap items-center gap-2">
             <Button
               variant="primary"
               size="sm"
-              class="rounded-full"
+              class="rounded-full min-h-10"
               :disabled="savingHeader"
               @click="saveHeaderEdit"
             >
@@ -1366,7 +1368,7 @@ async function submitModelScore() {
             <Button
               variant="ghost"
               size="sm"
-              class="rounded-full"
+              class="rounded-full min-h-10"
               :disabled="savingHeader"
               @click="cancelHeaderEdit"
             >
@@ -1387,7 +1389,7 @@ async function submitModelScore() {
           v-if="!isSuite"
           variant="primary"
           size="sm"
-          class="rounded-full"
+          class="rounded-full min-h-10"
           @click="openSubmitPanel"
         >
           <Upload class="h-3.5 w-3.5" />
@@ -1415,7 +1417,7 @@ async function submitModelScore() {
             v-if="isSuite && canEdit"
             variant="secondary"
             size="sm"
-            class="rounded-full"
+            class="rounded-full min-h-10"
             @click="setActiveTab('settings')"
           >
             {{ t('Open Settings') }}
@@ -1432,11 +1434,11 @@ async function submitModelScore() {
                 </p>
               </div>
               <div v-if="suiteTasks.length > 0 && canEdit" class="flex flex-wrap items-center gap-2">
-                <Button variant="secondary" size="sm" class="rounded-full" @click="openAddScoreDrawer">
+                <Button variant="secondary" size="sm" class="rounded-full min-h-10" @click="openAddScoreDrawer">
                   <Plus class="h-3.5 w-3.5" />
                   {{ t('Add Model Score') }}
                 </Button>
-                <Button variant="secondary" size="sm" class="rounded-full" @click="openNewTaskDrawer">
+                <Button variant="secondary" size="sm" class="rounded-full min-h-10" @click="openNewTaskDrawer">
                   <Plus class="h-3.5 w-3.5" />
                   {{ t('Add Task') }}
                 </Button>
@@ -1451,14 +1453,14 @@ async function submitModelScore() {
             >
               <template #action>
                 <div class="flex flex-wrap items-center justify-center gap-2">
-                  <Button variant="primary" size="sm" class="rounded-full" @click="openNewTaskDrawer">
+                  <Button variant="primary" size="sm" class="rounded-full min-h-10" @click="openNewTaskDrawer">
                     <Plus class="h-3.5 w-3.5" />
                     {{ t('New Task') }}
                   </Button>
-                  <Button variant="secondary" size="sm" class="rounded-full" @click="openTasksDrawer('mine')">
+                  <Button variant="secondary" size="sm" class="rounded-full min-h-10" @click="openTasksDrawer('mine')">
                     {{ t('Your Tasks') }}
                   </Button>
-                  <Button variant="secondary" size="sm" class="rounded-full" @click="openTasksDrawer('community')">
+                  <Button variant="secondary" size="sm" class="rounded-full min-h-10" @click="openTasksDrawer('community')">
                     {{ t('Community Tasks') }}
                   </Button>
                 </div>
@@ -1474,72 +1476,78 @@ async function submitModelScore() {
                 :title="t('No model scores yet')"
                 :description="t('Record model scores on attached tasks to compare models side by side.')"
               />
-              <div v-else class="overflow-x-auto border-t border-subtle">
-                <table class="w-full min-w-[640px] border-collapse text-left text-xs">
-                  <thead class="border-b border-subtle">
-                    <tr class="text-xs font-medium text-muted">
-                      <th class="py-2.5 pl-0 pr-3 align-bottom">{{ t('Rank') }}</th>
-                      <th class="py-2.5 pr-3 align-bottom">{{ t('Model') }}</th>
-                      <th
-                        v-for="task in suiteTasks"
-                        :key="task.id"
-                        class="min-w-[140px] px-3 py-2.5 align-bottom"
-                      >
-                        <div class="whitespace-normal font-medium text-primary">{{ task.title }}</div>
-                        <div class="mt-0.5 whitespace-nowrap text-[11px] font-normal text-muted">
-                          {{ task.metric_name }} ·
-                          {{ task.metric_direction === 'asc' ? t('Lower is better') : t('Higher is better') }}
-                        </div>
-                      </th>
-                      <th class="whitespace-nowrap px-3 py-2.5 align-bottom">{{ t('Tasks scored') }}</th>
-                      <th class="whitespace-nowrap px-3 py-2.5 align-bottom">{{ t('Avg Rank') }}</th>
-                      <th class="whitespace-nowrap py-2.5 pl-3 pr-0 align-bottom">{{ t('Wins') }}</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-subtle">
-                    <tr
-                      v-for="entry in suiteModels"
-                      :key="entry.model.id"
-                      class="transition-colors hover:bg-surface-hover"
-                    >
-                      <td class="py-3 pl-0 pr-3 font-semibold text-accent tabular-nums">
-                        #{{ entry.rank }}
-                      </td>
-                      <td class="py-3 pr-3">
-                        <RouterLink
-                          v-if="entry.model.slug"
-                          :to="{
-                            path: `/models/${encodeURIComponent(entry.model.slug)}`,
-                            query: entry.model.owner?.id ? { owner: entry.model.owner.id } : undefined,
-                          }"
-                          class="font-medium text-primary hover:text-accent hover:underline transition-colors no-underline"
+              <div v-else class="relative">
+                <div class="overflow-x-auto border-t border-subtle">
+                  <table class="w-full min-w-[640px] border-collapse text-left text-xs">
+                    <thead class="border-b border-subtle">
+                      <tr class="text-xs font-medium text-muted">
+                        <th class="py-2.5 pl-0 pr-3 align-bottom">{{ t('Rank') }}</th>
+                        <th class="py-2.5 pr-3 align-bottom">{{ t('Model') }}</th>
+                        <th
+                          v-for="task in suiteTasks"
+                          :key="task.id"
+                          class="min-w-[140px] px-3 py-2.5 align-bottom"
                         >
-                          {{ entry.model.title }}
-                        </RouterLink>
-                        <span v-else class="font-medium text-primary">{{ entry.model.title }}</span>
-                        <div class="mt-0.5 text-[11px] text-muted">
-                          {{ entry.model.owner?.display_name || t('Independent') }}
-                        </div>
-                      </td>
-                      <td
-                        v-for="task in suiteTasks"
-                        :key="task.id"
-                        class="px-3 py-3 tabular-nums text-primary"
+                          <div class="whitespace-normal font-medium text-primary">{{ task.title }}</div>
+                          <div class="mt-0.5 whitespace-nowrap text-[11px] font-normal text-muted">
+                            {{ task.metric_name }} ·
+                            {{ task.metric_direction === 'asc' ? t('Lower is better') : t('Higher is better') }}
+                          </div>
+                        </th>
+                        <th class="whitespace-nowrap px-3 py-2.5 align-bottom">{{ t('Tasks scored') }}</th>
+                        <th class="whitespace-nowrap px-3 py-2.5 align-bottom">{{ t('Avg Rank') }}</th>
+                        <th class="whitespace-nowrap py-2.5 pl-3 pr-0 align-bottom">{{ t('Wins') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-subtle">
+                      <tr
+                        v-for="entry in suiteModels"
+                        :key="entry.model.id"
+                        class="transition-colors hover:bg-surface-hover"
                       >
-                        <span :title="taskScore(entry, task.id)?.notes || undefined">
-                          {{ formatScore(taskScore(entry, task.id)?.score) }}
-                        </span>
-                      </td>
-                      <td class="px-3 py-3 tabular-nums text-secondary">
-                        {{ entry.scored_tasks }}<span class="text-muted"> / {{ suiteTasks.length }}</span>
-                      </td>
-                      <td class="px-3 py-3 tabular-nums text-secondary">
-                        {{ formatAvgRank(entry.avg_rank) }}
-                      </td>
-                      <td class="py-3 pl-3 pr-0 tabular-nums text-secondary">{{ entry.wins }}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                        <td class="py-3 pl-0 pr-3 font-semibold text-accent tabular-nums">
+                          #{{ entry.rank }}
+                        </td>
+                        <td class="py-3 pr-3">
+                          <RouterLink
+                            v-if="entry.model.slug"
+                            :to="{
+                              path: `/models/${encodeURIComponent(entry.model.slug)}`,
+                              query: entry.model.owner?.id ? { owner: entry.model.owner.id } : undefined,
+                            }"
+                            class="font-medium text-primary hover:text-accent hover:underline transition-colors no-underline"
+                          >
+                            {{ entry.model.title }}
+                          </RouterLink>
+                          <span v-else class="font-medium text-primary">{{ entry.model.title }}</span>
+                          <div class="mt-0.5 text-[11px] text-muted">
+                            {{ entry.model.owner?.display_name || t('Independent') }}
+                          </div>
+                        </td>
+                        <td
+                          v-for="task in suiteTasks"
+                          :key="task.id"
+                          class="px-3 py-3 tabular-nums text-primary"
+                        >
+                          <span :title="taskScore(entry, task.id)?.notes || undefined">
+                            {{ formatScore(taskScore(entry, task.id)?.score) }}
+                          </span>
+                        </td>
+                        <td class="px-3 py-3 tabular-nums text-secondary">
+                          {{ entry.scored_tasks }}<span class="text-muted"> / {{ suiteTasks.length }}</span>
+                        </td>
+                        <td class="px-3 py-3 tabular-nums text-secondary">
+                          {{ formatAvgRank(entry.avg_rank) }}
+                        </td>
+                        <td class="py-3 pl-3 pr-0 tabular-nums text-secondary">{{ entry.wins }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div
+                  aria-hidden="true"
+                  class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-page to-transparent lg:hidden"
+                />
               </div>
             </section>
 
@@ -1551,7 +1559,7 @@ async function submitModelScore() {
                     v-if="!isEditingDescription"
                     variant="ghost"
                     size="sm"
-                    class="rounded-full"
+                    class="rounded-full min-h-10"
                     @click="startDescriptionEdit"
                   >
                     <Pencil class="h-3.5 w-3.5" />
@@ -1561,7 +1569,7 @@ async function submitModelScore() {
                     v-if="!isEditingDescription && !sectionEditorOpen"
                     variant="secondary"
                     size="sm"
-                    class="rounded-full"
+                    class="rounded-full min-h-10"
                     @click="startAddSection"
                   >
                     <Plus class="h-3.5 w-3.5" />
@@ -1580,13 +1588,13 @@ async function submitModelScore() {
                   rows="6"
                   maxlength="20000"
                   :placeholder="t('Describe the benchmark, evaluation protocol, and intended use...')"
-                  class="w-full rounded-md border border-subtle bg-sqa-surface-card p-3 text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                  class="w-full rounded-md border border-subtle bg-sqa-surface-card p-3 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                 />
                 <div class="flex flex-wrap items-center gap-2">
                   <Button
                     variant="primary"
                     size="sm"
-                    class="rounded-full"
+                    class="rounded-full min-h-10"
                     :disabled="savingDescription"
                     @click="saveDescription"
                   >
@@ -1595,7 +1603,7 @@ async function submitModelScore() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    class="rounded-full"
+                    class="rounded-full min-h-10"
                     :disabled="savingDescription"
                     @click="cancelDescriptionEdit"
                   >
@@ -1616,7 +1624,11 @@ async function submitModelScore() {
                 <h3 class="m-0 text-sm font-semibold text-primary">
                   {{ sectionEditorId ? t('Edit section') : t('Add section') }}
                 </h3>
-                <Input v-model="sectionTitleDraft" :label="t('Section title')" required />
+                <Input
+                  v-model="sectionTitleDraft"
+                  :label="t('Section title')"
+                  required
+                />
                 <div class="flex flex-col gap-1.5">
                   <label for="section-body-editor" class="text-xs font-medium text-secondary">
                     {{ t('Section body') }}
@@ -1627,14 +1639,14 @@ async function submitModelScore() {
                     rows="5"
                     maxlength="20000"
                     :placeholder="t('Markdown content for this section')"
-                    class="w-full rounded-md border border-subtle bg-sqa-surface-card p-3 text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                    class="w-full rounded-md border border-subtle bg-sqa-surface-card p-3 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                   />
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <Button
                     variant="primary"
                     size="sm"
-                    class="rounded-full"
+                    class="rounded-full min-h-10"
                     :disabled="savingSections"
                     @click="saveSectionEditor"
                   >
@@ -1643,7 +1655,7 @@ async function submitModelScore() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    class="rounded-full"
+                    class="rounded-full min-h-10"
                     :disabled="savingSections"
                     @click="cancelSectionEditor"
                   >
@@ -1660,7 +1672,7 @@ async function submitModelScore() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        class="rounded-full"
+                        class="rounded-full min-h-10"
                         :aria-label="t('Edit section')"
                         @click="startEditSection(section)"
                       >
@@ -1669,7 +1681,7 @@ async function submitModelScore() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        class="rounded-full text-danger"
+                        class="rounded-full text-danger min-h-10"
                         :aria-label="t('Remove section')"
                         :disabled="savingSections"
                         @click="removeSection(section.id)"
@@ -1701,7 +1713,7 @@ async function submitModelScore() {
                     v-if="canManageCollaborators"
                     variant="secondary"
                     size="sm"
-                    class="rounded-full"
+                    class="rounded-full min-h-10"
                     @click="openCollaboratorsDrawer"
                   >
                     <Pencil class="h-3.5 w-3.5" />
@@ -1745,14 +1757,14 @@ async function submitModelScore() {
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                   <h3 class="m-0 text-[16px] font-semibold text-primary">{{ t('Citation') }}</h3>
                   <div class="flex flex-wrap items-center gap-2">
-                    <Button variant="secondary" size="sm" class="rounded-full" @click="openBibtexModal">
+                    <Button variant="secondary" size="sm" class="rounded-full min-h-10" @click="openBibtexModal">
                       {{ t('Cite BibTeX') }}
                     </Button>
                     <Button
                       v-if="canEdit && !isEditingCitation"
                       variant="ghost"
                       size="sm"
-                      class="rounded-full"
+                      class="rounded-full min-h-10"
                       @click="startCitationEdit"
                     >
                       <Pencil class="h-3.5 w-3.5" />
@@ -1769,7 +1781,7 @@ async function submitModelScore() {
                     rows="3"
                     maxlength="20000"
                     :placeholder="t('Custom citation text')"
-                    class="w-full rounded-md border border-subtle bg-sqa-surface-card p-3 text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                    class="w-full rounded-md border border-subtle bg-sqa-surface-card p-3 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                   />
                   <p class="m-0 text-xs text-muted">
                     {{ t('Leave blank to use the automatic citation.') }}
@@ -1778,7 +1790,7 @@ async function submitModelScore() {
                     <Button
                       variant="primary"
                       size="sm"
-                      class="rounded-full"
+                      class="rounded-full min-h-10"
                       :disabled="savingCitation"
                       @click="saveCitation"
                     >
@@ -1787,7 +1799,7 @@ async function submitModelScore() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      class="rounded-full"
+                      class="rounded-full min-h-10"
                       :disabled="savingCitation"
                       @click="cancelCitationEdit"
                     >
@@ -1810,7 +1822,7 @@ async function submitModelScore() {
                     v-if="canEdit"
                     variant="ghost"
                     size="sm"
-                    class="rounded-full"
+                    class="rounded-full min-h-10"
                     @click="openProvenanceDrawer"
                   >
                     <Pencil class="h-3.5 w-3.5" />
@@ -1951,7 +1963,7 @@ async function submitModelScore() {
                   v-if="canManageCollaborators"
                   variant="danger"
                   size="sm"
-                  class="rounded-full"
+                  class="rounded-full min-h-10"
                   @click="openDeleteModal"
                 >
                   <Trash2 class="h-3.5 w-3.5" />
@@ -1973,30 +1985,30 @@ async function submitModelScore() {
             class="rounded-lg bg-surface-card px-4 py-3 text-sm text-secondary mb-6"
           >
             <strong class="font-medium text-primary">{{ t('Deadline passed') }}:</strong>
-            This benchmark ended on {{ new Date(benchmark.ends_at!).toLocaleString() }}. New submissions will be rejected.
+            {{ t('This benchmark ended on {date}. New submissions will be rejected.', { date: formatDateTime(benchmark.ends_at!) }) }}
           </div>
           <div
             v-else-if="notStartedYet"
             class="rounded-lg bg-surface-card px-4 py-3 text-sm text-secondary mb-6"
           >
             <strong class="font-medium text-primary">{{ t('Not started yet') }}:</strong>
-            Submissions open on {{ new Date(benchmark.starts_at!).toLocaleString() }}.
+            {{ t('Submissions open on {date}.', { date: formatDateTime(benchmark.starts_at!) }) }}
           </div>
           <div
             v-else-if="benchmark.status !== 'active'"
             class="rounded-lg bg-surface-card px-4 py-3 text-sm text-secondary mb-6"
           >
             <strong class="font-medium text-primary">{{ t('Benchmark closed') }}:</strong>
-            This benchmark is currently {{ benchmark.status }} and not accepting new entries.
+            {{ t('This benchmark is currently {status} and not accepting new entries.', { status: benchmark.status }) }}
           </div>
           <div
             v-else
             class="rounded-lg bg-surface-card px-4 py-3 text-sm text-secondary mb-6"
           >
             <strong class="font-medium text-primary">{{ t('Benchmark Active') }}:</strong>
-            Evaluated by <strong class="text-primary">{{ benchmark.metric_name.toUpperCase() }}</strong> ({{ benchmark.metric_direction.toUpperCase() }}).
+            {{ t('Evaluated by') }} <strong class="text-primary">{{ benchmark.metric_name.toUpperCase() }}</strong> ({{ benchmark.metric_direction.toUpperCase() }}).
             <span v-if="benchmark.ends_at">
-              Deadline: {{ new Date(benchmark.ends_at).toLocaleString() }}.
+              {{ t('Deadline') }}: {{ formatDateTime(benchmark.ends_at) }}.
             </span>
           </div>
 
@@ -2008,7 +2020,7 @@ async function submitModelScore() {
             @toggle="toggleSection('overview')"
           >
             <MarkdownRenderer
-              :content="benchmark.description || 'Deterministic quantum benchmark challenge.'"
+              :content="benchmark.description || t('Deterministic quantum benchmark challenge.')"
             />
           </DetailSection>
 
@@ -2084,14 +2096,14 @@ async function submitModelScore() {
               <div v-if="benchmark.starts_at">
                 <dt class="text-xs text-muted">{{ t('Starts At') }}</dt>
                 <dd class="mt-0.5 font-medium text-primary tabular-nums m-0">
-                  {{ new Date(benchmark.starts_at).toLocaleString() }}
+                  {{ formatDateTime(benchmark.starts_at) }}
                 </dd>
               </div>
               <div v-if="benchmark.ends_at">
                 <dt class="text-xs text-muted">{{ t('Deadline') }}</dt>
                 <dd class="mt-0.5 font-medium text-primary tabular-nums m-0">
-                  {{ new Date(benchmark.ends_at).toLocaleString() }}
-                  <span v-if="deadlinePassed" class="text-danger font-semibold ml-1">(Ended)</span>
+                  {{ formatDateTime(benchmark.ends_at) }}
+                  <span v-if="deadlinePassed" class="text-danger font-semibold ml-1">({{ t('Ended') }})</span>
                 </dd>
               </div>
             </dl>
@@ -2121,7 +2133,7 @@ async function submitModelScore() {
               <p class="text-sm text-secondary m-0">
                 {{ t('Upload predictions or QASM circuits and appear on the live leaderboard.') }}
               </p>
-              <Button variant="secondary" size="sm" @click="openSubmitPanel">
+              <Button variant="secondary" size="sm" @click="openSubmitPanel" class="min-h-10">
                 <Upload class="h-3.5 w-3.5" />
                 {{ t('Submit Entry') }}
               </Button>
@@ -2162,7 +2174,7 @@ async function submitModelScore() {
             </div>
             <RouterLink
               :to="{ path: '/notebooks', query: newNotebookQuery }"
-              class="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3.5 text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover"
+              class="inline-flex h-10 min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover"
             >
               <Plus class="h-3.5 w-3.5" />
               <span>{{ t('New Notebook') }}</span>
@@ -2207,7 +2219,7 @@ async function submitModelScore() {
               </p>
               <div class="flex items-center justify-between text-xs text-muted">
                 <span class="truncate">{{ nb.owner_name }}</span>
-                <span class="tabular-nums shrink-0">{{ new Date(nb.updated_at).toLocaleDateString() }}</span>
+                <span class="tabular-nums shrink-0">{{ formatDate(nb.updated_at) }}</span>
               </div>
             </RouterLink>
           </section>
@@ -2226,14 +2238,14 @@ async function submitModelScore() {
             <div>
               <h2 class="text-[20px] font-semibold text-primary mb-3">{{ t('Live Leaderboard') }}</h2>
               <p class="text-sm text-secondary m-0">
-                Ranked by {{ benchmark.metric_name }} ({{ benchmark.metric_direction.toUpperCase() }})
+                {{ t('Ranked by') }} {{ benchmark.metric_name }} ({{ benchmark.metric_direction.toUpperCase() }})
               </p>
             </div>
             <Button
               variant="secondary"
               size="sm"
               @click="showSubmitDrawer = !showSubmitDrawer"
-            >
+             class="min-h-10">
               <Upload v-if="!showSubmitDrawer" class="h-3.5 w-3.5" />
               <X v-else class="h-3.5 w-3.5" />
               {{ showSubmitDrawer ? t('Close Submit Panel') : t('Submit Entry') }}
@@ -2259,7 +2271,7 @@ async function submitModelScore() {
                 :to="{ path: '/login', query: { redirect: route.fullPath } }"
                 class="no-underline inline-block"
               >
-                <Button variant="primary" size="sm">
+                <Button variant="primary" size="sm" class="min-h-10">
                   {{ t('Sign in to Submit') }}
                 </Button>
               </RouterLink>
@@ -2267,13 +2279,13 @@ async function submitModelScore() {
 
             <form v-else class="space-y-3" @submit.prevent="handleSubmit">
               <Alert v-if="deadlinePassed" variant="warning" :title="t('Deadline passed')">
-                This benchmark ended on {{ new Date(benchmark.ends_at!).toLocaleString() }}. New submissions will be rejected.
+                {{ t('This benchmark ended on {date}. New submissions will be rejected.', { date: formatDateTime(benchmark.ends_at!) }) }}
               </Alert>
               <Alert v-else-if="notStartedYet" variant="warning" :title="t('Not started yet')">
-                Submissions open on {{ new Date(benchmark.starts_at!).toLocaleString() }}.
+                {{ t('Submissions open on {date}.', { date: formatDateTime(benchmark.starts_at!) }) }}
               </Alert>
               <Alert v-else-if="benchmark.status !== 'active'" variant="warning" :title="t('Benchmark closed')">
-                This benchmark is currently {{ benchmark.status }} and not accepting new entries.
+                {{ t('This benchmark is currently {status} and not accepting new entries.', { status: benchmark.status }) }}
               </Alert>
 
               <Alert v-if="submitError" variant="danger" :title="t('Submission failed')">
@@ -2281,7 +2293,7 @@ async function submitModelScore() {
               </Alert>
 
               <Alert v-if="lastSubmission" variant="success" :title="t('Submission scored')">
-                Score: <strong class="tabular-nums">{{ lastSubmission.score }}</strong> (<span class="font-mono">{{ lastSubmission.sha256.slice(0, 12) }}…</span>)
+                {{ t('Score') }}: <strong class="tabular-nums">{{ lastSubmission.score }}</strong> (<span class="font-mono">{{ lastSubmission.sha256.slice(0, 12) }}…</span>)
               </Alert>
 
               <div class="grid gap-3 sm:grid-cols-2">
@@ -2290,8 +2302,8 @@ async function submitModelScore() {
                   <input
                     v-model="subTitle"
                     type="text"
-                    placeholder="e.g. VQE Ansatz v2"
-                    class="h-9 w-full rounded-sm border border-subtle bg-page px-3 text-xs text-primary placeholder-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                    :placeholder="t('e.g. VQE Ansatz v2')"
+                    class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary placeholder-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
                   />
                 </div>
 
@@ -2300,7 +2312,7 @@ async function submitModelScore() {
                   <input
                     type="file"
                     accept=".csv,.tsv,.json,.jsonl,.qasm"
-                    class="block w-full text-xs text-secondary file:mr-3 file:rounded-sm file:border-0 file:bg-surface-hover file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary file:cursor-pointer"
+                    class="block min-h-10 w-full text-base md:text-sm text-secondary file:mr-3 file:min-h-10 file:rounded-sm file:border-0 file:bg-surface-hover file:px-3 file:py-1.5 file:text-base md:file:text-sm file:font-medium file:text-primary file:cursor-pointer"
                     @change="onFileChange"
                   />
                 </div>
@@ -2310,9 +2322,9 @@ async function submitModelScore() {
                 <label class="mb-1 block text-xs font-medium text-secondary">{{ t('Submit As Team (optional)') }}</label>
                 <select
                   v-model="selectedTeamId"
-                  class="h-9 w-full rounded-sm border border-subtle bg-page px-3 text-xs text-primary focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:border-accent focus:bg-surface-elevated focus:outline-none"
                 >
-                  <option :value="null">Individual ({{ authUser?.display_name }})</option>
+                  <option :value="null">{{ t('Individual') }} ({{ authUser?.display_name }})</option>
                   <option v-for="team in acceptedTeams" :key="team.id" :value="team.id">
                     {{ team.name }}
                   </option>
@@ -2324,8 +2336,8 @@ async function submitModelScore() {
                 <textarea
                   v-model="subNotes"
                   rows="2"
-                  placeholder="Model or circuit notes..."
-                  class="w-full rounded-sm border border-subtle bg-page p-2.5 text-xs text-primary placeholder-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                  :placeholder="t('Model or circuit notes...')"
+                  class="min-h-10 w-full rounded-sm border border-subtle bg-page p-2.5 text-base md:text-sm text-primary placeholder-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
                 />
               </div>
 
@@ -2335,7 +2347,7 @@ async function submitModelScore() {
                   variant="primary"
                   size="sm"
                   :disabled="submitMutation.isPending.value || benchmark.status !== 'active'"
-                >
+                 class="min-h-10">
                   <Upload class="h-3.5 w-3.5" />
                   {{ submitMutation.isPending.value ? t('Scoring...') : t('Submit & Evaluate') }}
                 </Button>
@@ -2352,60 +2364,66 @@ async function submitModelScore() {
               v-else-if="entries.length === 0"
               :title="t('No scored submissions yet. Be the first to submit!')"
             />
-            <div v-else class="overflow-x-auto">
-              <table class="w-full border-collapse text-left text-xs">
-                <thead class="border-b border-subtle">
-                  <tr class="text-xs font-medium text-muted">
-                    <th class="py-2 pl-3 pr-3">Rank</th>
-                    <th class="py-2 pr-3">Researcher / Team</th>
-                    <th class="py-2 pr-3">Submission</th>
-                    <th class="py-2 pr-3">Score</th>
-                    <th class="py-2 pr-3">SHA-256</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-subtle">
-                  <tr v-for="entry in entries" :key="entry.submission_id" class="hover:bg-surface-hover transition-colors">
-                    <td class="py-2.5 pl-3 pr-3 font-semibold text-accent tabular-nums">
-                      <div class="inline-flex items-center gap-2">
-                        <HexBadge
-                          v-if="entry.rank >= 1 && entry.rank <= 3"
-                          size="xs"
-                          icon="trophy"
-                          :variant="entry.rank === 1 ? 'amber' : entry.rank === 2 ? 'siam' : 'bronze'"
-                          :label="entry.rank === 1 ? '1st Place' : entry.rank === 2 ? '2nd Place' : '3rd Place'"
-                        />
-                        <span>#{{ entry.rank }}</span>
-                      </div>
-                    </td>
-                    <td class="py-2.5 pr-3">
-                      <div class="flex flex-wrap items-baseline gap-x-1">
-                        <template v-if="entry.team">
+            <div v-else class="relative">
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-[640px] border-collapse text-left text-xs">
+                  <thead class="border-b border-subtle">
+                    <tr class="text-xs font-medium text-muted">
+                      <th class="py-2 pl-3 pr-3">{{ t('Rank') }}</th>
+                      <th class="py-2 pr-3">{{ t('Researcher / Team') }}</th>
+                      <th class="py-2 pr-3">{{ t('Submission') }}</th>
+                      <th class="py-2 pr-3">{{ t('Score') }}</th>
+                      <th class="py-2 pr-3">SHA-256</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-subtle">
+                    <tr v-for="entry in entries" :key="entry.submission_id" class="hover:bg-surface-hover transition-colors">
+                      <td class="py-2.5 pl-3 pr-3 font-semibold text-accent tabular-nums">
+                        <div class="inline-flex items-center gap-2">
+                          <HexBadge
+                            v-if="entry.rank >= 1 && entry.rank <= 3"
+                            size="xs"
+                            icon="trophy"
+                            :variant="entry.rank === 1 ? 'amber' : entry.rank === 2 ? 'siam' : 'bronze'"
+                            :label="entry.rank === 1 ? t('1st Place') : entry.rank === 2 ? t('2nd Place') : t('3rd Place')"
+                          />
+                          <span>#{{ entry.rank }}</span>
+                        </div>
+                      </td>
+                      <td class="py-2.5 pr-3">
+                        <div class="flex flex-wrap items-baseline gap-x-1">
+                          <template v-if="entry.team">
+                            <RouterLink
+                              :to="'/teams/' + encodeURIComponent(String(entry.team.id))"
+                              class="font-medium text-primary hover:text-accent hover:underline transition-colors no-underline"
+                            >
+                              {{ entry.team.name }}
+                            </RouterLink>
+                            <span class="text-muted">(</span>
+                          </template>
                           <RouterLink
-                            :to="'/teams/' + encodeURIComponent(String(entry.team.id))"
+                            v-if="entry.user?.id"
+                            :to="'/researchers/' + encodeURIComponent(entry.user.id)"
                             class="font-medium text-primary hover:text-accent hover:underline transition-colors no-underline"
                           >
-                            {{ entry.team.name }}
+                            {{ entry.user.display_name }}
                           </RouterLink>
-                          <span class="text-muted">(</span>
-                        </template>
-                        <RouterLink
-                          v-if="entry.user?.id"
-                          :to="'/researchers/' + encodeURIComponent(entry.user.id)"
-                          class="font-medium text-primary hover:text-accent hover:underline transition-colors no-underline"
-                        >
-                          {{ entry.user.display_name }}
-                        </RouterLink>
-                        <span v-else class="font-medium text-primary">{{ entry.user?.display_name || 'Researcher' }}</span>
-                        <span v-if="entry.team" class="text-muted">)</span>
-                      </div>
-                      <div class="text-xs text-muted">{{ entry.user.organization || 'Independent' }}</div>
-                    </td>
-                    <td class="py-2.5 pr-3 text-primary">{{ entry.title }}</td>
-                    <td class="py-2.5 pr-3 font-semibold text-success tabular-nums">{{ entry.score }}</td>
-                    <td class="py-2.5 font-mono text-xs text-muted">{{ entry.sha256.slice(0, 12) }}…</td>
-                  </tr>
-                </tbody>
-              </table>
+                          <span v-else class="font-medium text-primary">{{ entry.user?.display_name || t('Researcher') }}</span>
+                          <span v-if="entry.team" class="text-muted">)</span>
+                        </div>
+                        <div class="text-xs text-muted">{{ entry.user.organization || t('Independent') }}</div>
+                      </td>
+                      <td class="py-2.5 pr-3 text-primary">{{ entry.title }}</td>
+                      <td class="py-2.5 pr-3 font-semibold text-success tabular-nums">{{ entry.score }}</td>
+                      <td class="py-2.5 font-mono text-xs text-muted">{{ entry.sha256.slice(0, 12) }}…</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-page to-transparent lg:hidden"
+              />
             </div>
           </section>
         </div>
@@ -2448,13 +2466,13 @@ async function submitModelScore() {
             <div class="grid gap-4 sm:grid-cols-2 text-sm">
               <div v-if="benchmark.starts_at">
                 <div class="text-xs text-muted">{{ t('Starts At') }}</div>
-                <div class="mt-0.5 text-primary tabular-nums">{{ new Date(benchmark.starts_at).toLocaleString() }}</div>
+                <div class="mt-0.5 text-primary tabular-nums">{{ formatDateTime(benchmark.starts_at) }}</div>
               </div>
               <div v-if="benchmark.ends_at">
                 <div class="text-xs text-muted">{{ t('Deadline') }}</div>
                 <div class="mt-0.5 text-primary tabular-nums">
-                  {{ new Date(benchmark.ends_at).toLocaleString() }}
-                  <span v-if="deadlinePassed" class="text-danger font-semibold ml-1">(Ended)</span>
+                  {{ formatDateTime(benchmark.ends_at) }}
+                  <span v-if="deadlinePassed" class="text-danger font-semibold ml-1">({{ t('Ended') }})</span>
                 </div>
               </div>
               <div>
@@ -2496,7 +2514,7 @@ async function submitModelScore() {
             <RouterLink
               v-if="benchmark.owner?.id"
               :to="`/researchers/${encodeURIComponent(benchmark.owner.id)}`"
-              class="shrink-0"
+              class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
             >
               <img
                 v-if="hostAvatar"
@@ -2568,7 +2586,7 @@ async function submitModelScore() {
                   {{ t('Deadline') }}
                 </span>
                 <span class="font-medium" :class="deadlinePassed ? 'text-danger' : 'text-primary'">
-                  {{ new Date(benchmark.ends_at).toLocaleDateString() }}
+                  {{ formatDate(benchmark.ends_at) }}
                 </span>
               </div>
             </div>
@@ -2629,7 +2647,7 @@ async function submitModelScore() {
               rows="3"
               maxlength="5000"
               :placeholder="t('Describe the task input, expected output, and scoring.')"
-              class="w-full rounded-md border border-subtle bg-sqa-surface p-3 text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+              class="w-full rounded-md border border-subtle bg-sqa-surface p-3 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
           <div class="grid gap-4 sm:grid-cols-2">
@@ -2640,14 +2658,14 @@ async function submitModelScore() {
               <select
                 id="new-task-type"
                 v-model="newTaskType"
-                class="h-9 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                class="h-10 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-base md:text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               >
                 <option
                   v-for="option in taskTypeOptions"
                   :key="option.value"
                   :value="option.value"
                 >
-                  {{ t(option.label) }}
+                  {{ option.label }}
                 </option>
               </select>
             </div>
@@ -2658,7 +2676,7 @@ async function submitModelScore() {
               <select
                 id="new-task-direction"
                 v-model="newTaskDirection"
-                class="h-9 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                class="h-10 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-base md:text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               >
                 <option value="asc">{{ t('Lower is better') }}</option>
                 <option value="desc">{{ t('Higher is better') }}</option>
@@ -2680,7 +2698,7 @@ async function submitModelScore() {
               <select
                 id="new-task-dataset"
                 v-model="newTaskDatasetId"
-                class="h-9 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                class="h-10 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-base md:text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                 :disabled="isDatasetsPending"
               >
                 <option value="">
@@ -2705,7 +2723,7 @@ async function submitModelScore() {
               <select
                 id="new-task-visibility"
                 v-model="newTaskVisibility"
-                class="h-9 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                class="h-10 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-base md:text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               >
                 <option value="private">{{ t('Private') }}</option>
                 <option value="public">{{ t('Public') }}</option>
@@ -2754,7 +2772,7 @@ async function submitModelScore() {
                 v-if="isTasksError && !tasksDrawerError"
                 variant="secondary"
                 size="sm"
-                class="rounded-full"
+                class="rounded-full min-h-10"
                 @click="() => refetchTasks()"
               >
                 {{ t('Retry') }}
@@ -2809,7 +2827,7 @@ async function submitModelScore() {
                   v-if="isTaskAttached(task.id)"
                   variant="secondary"
                   size="sm"
-                  class="rounded-full"
+                  class="rounded-full min-h-10"
                   disabled
                 >
                   {{ t('Attached') }}
@@ -2818,7 +2836,7 @@ async function submitModelScore() {
                   v-else
                   variant="primary"
                   size="sm"
-                  class="rounded-full"
+                  class="rounded-full min-h-10"
                   :disabled="attachingTaskId !== null"
                   @click="attachExistingTask(task)"
                 >
@@ -2848,7 +2866,7 @@ async function submitModelScore() {
             <select
               id="score-model"
               v-model="scoreModelId"
-              class="h-9 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+              class="h-10 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-base md:text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               :disabled="isModelsPending"
             >
               <option value="">
@@ -2873,7 +2891,7 @@ async function submitModelScore() {
             <select
               id="score-task"
               v-model="scoreTaskId"
-              class="h-9 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+              class="h-10 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-base md:text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             >
               <option value="">{{ t('Select task') }}</option>
               <option v-for="task in suiteTasks" :key="task.id" :value="String(task.id)">
@@ -2881,7 +2899,13 @@ async function submitModelScore() {
               </option>
             </select>
           </div>
-          <Input v-model="scoreValue" type="number" :label="t('Score')" placeholder="0.0" required />
+          <Input
+            v-model="scoreValue"
+            type="number"
+            :label="t('Score')"
+            placeholder="0.0"
+            required
+          />
           <div class="flex flex-col gap-1.5">
             <label for="score-notes" class="text-xs font-medium text-secondary">
               {{ t('Notes (optional)') }}
@@ -2892,7 +2916,7 @@ async function submitModelScore() {
               rows="2"
               maxlength="2000"
               :placeholder="t('Evaluation setup or notes...')"
-              class="w-full rounded-md border border-subtle bg-sqa-surface p-3 text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+              class="w-full rounded-md border border-subtle bg-sqa-surface p-3 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
         </form>
@@ -2931,7 +2955,7 @@ async function submitModelScore() {
           <Input
             v-model="newCollaboratorIdentifier"
             :label="t('Handle or email')"
-            placeholder="@handle or name@example.com"
+            :placeholder="t('@handle or name@example.com')"
             required
           />
           <div class="flex flex-col gap-1.5">
@@ -2941,7 +2965,7 @@ async function submitModelScore() {
             <select
               id="collaborator-role"
               v-model="newCollaboratorRole"
-              class="h-9 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+              class="h-10 w-full rounded-md border border-subtle bg-sqa-surface px-3 text-base md:text-sm text-sqa-text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             >
               <option value="editor">{{ t('Editor') }}</option>
               <option value="viewer">{{ t('Viewer') }}</option>
@@ -2952,7 +2976,7 @@ async function submitModelScore() {
               type="submit"
               variant="primary"
               size="sm"
-              class="rounded-full"
+              class="rounded-full min-h-10"
               :disabled="savingCollaborator"
             >
               <Plus class="h-3.5 w-3.5" />
@@ -2998,7 +3022,7 @@ async function submitModelScore() {
                   v-if="member.role !== 'owner'"
                   variant="ghost"
                   size="sm"
-                  class="rounded-full text-danger"
+                  class="rounded-full text-danger min-h-10"
                   :disabled="removingCollaboratorId !== null"
                   :aria-label="t('Remove collaborator')"
                   @click="removeCollaborator(member.user_id)"
@@ -3025,7 +3049,7 @@ async function submitModelScore() {
           <div>
             <div class="mb-3 flex items-center justify-between gap-3">
               <h3 class="m-0 text-sm font-semibold text-primary">{{ t('Sources') }}</h3>
-              <Button variant="secondary" size="sm" class="rounded-full" @click="addSourceRow">
+              <Button variant="secondary" size="sm" class="rounded-full min-h-10" @click="addSourceRow">
                 <Plus class="h-3.5 w-3.5" />
                 {{ t('Add source') }}
               </Button>
@@ -3040,13 +3064,21 @@ async function submitModelScore() {
                 class="flex items-start gap-2"
               >
                 <div class="grid flex-1 gap-3 sm:grid-cols-2">
-                  <Input v-model="row.label" :label="t('Label')" placeholder="e.g. Dataset paper" />
-                  <Input v-model="row.url" :label="t('URL')" placeholder="https://..." />
+                  <Input
+                    v-model="row.label"
+                    :label="t('Label')"
+                    :placeholder="t('e.g. Dataset paper')"
+                  />
+                  <Input
+                    v-model="row.url"
+                    :label="t('URL')"
+                    placeholder="https://..."
+                  />
                 </div>
                 <Button
                   variant="ghost"
                   size="sm"
-                  class="mt-6 shrink-0 rounded-full text-danger"
+                  class="mt-6 shrink-0 rounded-full text-danger min-h-10"
                   :aria-label="t('Remove source')"
                   @click="removeSourceRow(index)"
                 >
@@ -3059,7 +3091,7 @@ async function submitModelScore() {
           <div class="border-t border-subtle pt-6">
             <div class="mb-3 flex items-center justify-between gap-3">
               <h3 class="m-0 text-sm font-semibold text-primary">{{ t('Citations') }}</h3>
-              <Button variant="secondary" size="sm" class="rounded-full" @click="addCitationRow">
+              <Button variant="secondary" size="sm" class="rounded-full min-h-10" @click="addCitationRow">
                 <Plus class="h-3.5 w-3.5" />
                 {{ t('Add citation') }}
               </Button>
@@ -3074,13 +3106,21 @@ async function submitModelScore() {
                 class="flex items-start gap-2"
               >
                 <div class="grid flex-1 gap-3 sm:grid-cols-2">
-                  <Input v-model="row.label" :label="t('Label')" placeholder="e.g. Benchmark paper" />
-                  <Input v-model="row.url" :label="t('URL')" placeholder="https://..." />
+                  <Input
+                    v-model="row.label"
+                    :label="t('Label')"
+                    :placeholder="t('e.g. Benchmark paper')"
+                  />
+                  <Input
+                    v-model="row.url"
+                    :label="t('URL')"
+                    placeholder="https://..."
+                  />
                 </div>
                 <Button
                   variant="ghost"
                   size="sm"
-                  class="mt-6 shrink-0 rounded-full text-danger"
+                  class="mt-6 shrink-0 rounded-full text-danger min-h-10"
                   :aria-label="t('Remove citation')"
                   @click="removeCitationRow(index)"
                 >
@@ -3122,12 +3162,12 @@ async function submitModelScore() {
         <Alert v-if="bibtexError" variant="danger" class="mb-3">
           {{ bibtexError }}
         </Alert>
-        <pre class="m-0 overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-subtle bg-sqa-surface p-4 font-mono text-xs leading-relaxed text-sqa-text-primary">{{ bibtexText }}</pre>
+        <pre class="m-0 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-subtle bg-sqa-surface p-4 font-mono text-xs leading-relaxed text-sqa-text-primary">{{ bibtexText }}</pre>
         <template #footer>
-          <Button variant="ghost" size="sm" class="rounded-full" @click="closeBibtexModal">
+          <Button variant="ghost" size="sm" class="rounded-full min-h-10" @click="closeBibtexModal">
             {{ t('Close') }}
           </Button>
-          <Button variant="primary" size="sm" class="rounded-full" @click="copyBibtex">
+          <Button variant="primary" size="sm" class="rounded-full min-h-10" @click="copyBibtex">
             <Check v-if="bibtexCopied" class="h-3.5 w-3.5" />
             <Copy v-else class="h-3.5 w-3.5" />
             {{ bibtexCopied ? t('Copied') : t('Copy') }}
@@ -3153,7 +3193,7 @@ async function submitModelScore() {
           <Button
             variant="ghost"
             size="sm"
-            class="rounded-full"
+            class="rounded-full min-h-10"
             :disabled="deleting"
             @click="closeDeleteModal"
           >
@@ -3162,7 +3202,7 @@ async function submitModelScore() {
           <Button
             variant="danger"
             size="sm"
-            class="rounded-full"
+            class="rounded-full min-h-10"
             :disabled="deleting"
             @click="confirmDelete"
           >

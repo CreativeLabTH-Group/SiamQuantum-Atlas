@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { AlertTriangle, Check, Copy, Plus, Trash2 } from 'lucide-vue-next'
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
@@ -16,7 +16,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui'
-import { lang, t } from '@/composables/useLocale'
+import { t } from '@/composables/useLocale'
+import { formatDate as formatLocaleDate } from '@/lib/format'
 import { getTagVariant } from '@/lib/tagStyle'
 
 type TokenStatus = 'active' | 'revoked' | 'expired'
@@ -39,45 +40,42 @@ interface CreatedToken {
   prefix: string
 }
 
-const TOKEN_SCOPES = [
+const tokenScopes = computed(() => [
   {
     value: 'read',
-    description: 'Read your profile, notifications, and private resources.',
+    description: t('Read your profile, notifications, and private resources.'),
   },
   {
     value: 'datasets:write',
-    description: 'Create datasets and publish dataset versions.',
+    description: t('Create datasets and publish dataset versions.'),
   },
   {
     value: 'submissions:write',
-    description: 'Submit research data and benchmark submissions.',
+    description: t('Submit research data and benchmark submissions.'),
   },
   {
     value: 'notebooks:write',
-    description: 'Create, edit, queue, fork, and delete notebooks.',
+    description: t('Create, edit, queue, fork, and delete notebooks.'),
   },
   {
     value: 'models:write',
-    description: 'Create models and publish model versions.',
+    description: t('Create models and publish model versions.'),
   },
   {
     value: 'discussions:write',
-    description: 'Create threads, replies, and edit discussions.',
+    description: t('Create threads, replies, and edit discussions.'),
   },
-] as const
+])
 
-const EXPIRY_OPTIONS = [
-  { value: '7', label: '7 days' },
-  { value: '30', label: '30 days' },
-  { value: '90', label: '90 days' },
-  { value: '365', label: '365 days' },
-] as const
+const expiryOptions = computed(() => [
+  { value: '7', label: t('7 days') },
+  { value: '30', label: t('30 days') },
+  { value: '90', label: t('90 days') },
+  { value: '365', label: t('365 days') },
+])
 
-const STATUS_LABELS: Record<TokenStatus, string> = {
-  active: 'Active',
-  revoked: 'Revoked',
-  expired: 'Expired',
-}
+const curlExample =
+  'curl -s -H "Authorization: Bearer $SQA_TOKEN" http://localhost:8766/api/auth/me'
 
 const tokens = ref<ApiToken[]>([])
 const isLoading = ref(true)
@@ -211,20 +209,21 @@ async function confirmRevoke() {
   }
 }
 
-function formatDate(value: string | null): string {
+function formatTokenDate(value: string | null): string {
   if (!value) return t('Never')
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  const locale = lang.value === 'th' ? 'th-TH' : 'en-US'
-  return new Intl.DateTimeFormat(locale, {
+  return formatLocaleDate(date, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
-  }).format(date)
+  })
 }
 
 function statusLabel(status: TokenStatus): string {
-  return t(STATUS_LABELS[status])
+  if (status === 'active') return t('Active')
+  if (status === 'revoked') return t('Revoked')
+  return t('Expired')
 }
 
 function statusVariant(status: TokenStatus): 'success' | 'danger' | 'neutral' {
@@ -241,9 +240,9 @@ function statusVariant(status: TokenStatus): 'success' | 'danger' | 'neutral' {
     :description="t('Create personal access tokens to call write endpoints from scripts, notebooks, and CI.')"
   >
     <Alert v-if="loadError" variant="danger" :title="t('Failed to load API tokens')">
-        <div class="flex items-center justify-between gap-3">
-          <span>{{ loadError }}</span>
-          <Button type="button" variant="secondary" size="sm" @click="loadTokens">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span class="min-w-0 break-words">{{ loadError }}</span>
+          <Button type="button" variant="secondary" size="sm" @click="loadTokens" class="min-h-10">
             {{ t('Retry') }}
           </Button>
         </div>
@@ -272,15 +271,15 @@ function statusVariant(status: TokenStatus): 'success' | 'danger' | 'neutral' {
             </div>
             <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
               <label
-                v-for="scope in TOKEN_SCOPES"
+                v-for="scope in tokenScopes"
                 :key="scope.value"
-                class="flex cursor-pointer items-start gap-2.5"
+                class="flex min-h-10 cursor-pointer items-start gap-2.5"
               >
                 <input
                   v-model="selectedScopes"
                   type="checkbox"
                   :value="scope.value"
-                  class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-subtle bg-page accent-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
+                  class="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-subtle bg-page accent-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
                   @change="scopeError = ''"
                 />
                 <span class="min-w-0 space-y-0.5">
@@ -288,7 +287,7 @@ function statusVariant(status: TokenStatus): 'success' | 'danger' | 'neutral' {
                     {{ scope.value }}
                   </span>
                   <span class="block text-xs leading-snug text-muted">
-                    {{ t(scope.description) }}
+                    {{ scope.description }}
                   </span>
                 </span>
               </label>
@@ -302,16 +301,16 @@ function statusVariant(status: TokenStatus): 'success' | 'danger' | 'neutral' {
             <div class="w-full space-y-1.5 sm:max-w-xs">
               <label class="block text-xs font-medium text-secondary">{{ t('Expires in') }}</label>
               <Select v-model="expiresInDays">
-                <SelectTrigger class="h-10 w-full text-sm">
+                <SelectTrigger class="h-10 w-full text-base md:text-sm">
                   <SelectValue :placeholder="t('Select expiry')" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem
-                    v-for="option in EXPIRY_OPTIONS"
+                    v-for="option in expiryOptions"
                     :key="option.value"
                     :value="option.value"
                   >
-                    {{ t(option.label) }}
+                    {{ option.label }}
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -342,13 +341,13 @@ function statusVariant(status: TokenStatus): 'success' | 'danger' | 'neutral' {
           </p>
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
             <code
-              class="min-w-0 flex-1 overflow-x-auto rounded-lg bg-surface-elevated px-3 py-2 font-mono text-xs text-primary"
+              class="min-w-0 max-w-full flex-1 overflow-x-auto rounded-lg bg-surface-elevated px-3 py-2 font-mono text-xs text-primary"
             >{{ createdToken.token }}</code>
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              class="shrink-0"
+              class="shrink-0 min-h-10"
               @click="copyToken"
             >
               <Check v-if="copied" class="h-3.5 w-3.5" />
@@ -383,76 +382,82 @@ function statusVariant(status: TokenStatus): 'success' | 'danger' | 'neutral' {
             </p>
           </div>
           <pre
-            class="m-0 overflow-x-auto rounded-lg bg-page p-4 font-mono text-[11px] leading-relaxed text-secondary"
-          >curl -s -H "Authorization: Bearer $SQA_TOKEN" http://localhost:8766/api/auth/me</pre>
+            class="m-0 max-w-full overflow-x-auto rounded-lg bg-page p-4 font-mono text-[11px] leading-relaxed text-secondary"
+          >{{ curlExample }}</pre>
         </div>
 
-        <div v-else class="overflow-x-auto">
-          <table class="w-full min-w-[880px] border-collapse text-left text-xs">
-            <thead>
-              <tr class="border-b border-subtle text-[11px] font-medium text-muted">
-                <th class="py-2.5 pr-4">{{ t('Name') }}</th>
-                <th class="py-2.5 pr-4">{{ t('Token') }}</th>
-                <th class="py-2.5 pr-4">{{ t('Scopes') }}</th>
-                <th class="py-2.5 pr-4">{{ t('Created') }}</th>
-                <th class="py-2.5 pr-4">{{ t('Expires') }}</th>
-                <th class="py-2.5 pr-4">{{ t('Last used') }}</th>
-                <th class="py-2.5 pr-4">{{ t('Status') }}</th>
-                <th class="py-2.5 text-right">{{ t('Action') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="token in tokens"
-                :key="token.id"
-                class="border-b border-subtle last:border-b-0"
-              >
-                <td class="py-3 pr-4 font-medium text-primary">{{ token.name }}</td>
-                <td class="whitespace-nowrap py-3 pr-4 font-mono text-xs text-secondary">
-                  sqa_pat_{{ token.prefix }}…
-                </td>
-                <td class="py-3 pr-4">
-                  <div class="flex flex-wrap gap-1.5">
-                    <Badge
-                      v-for="scope in token.scopes"
-                      :key="scope"
-                      :variant="getTagVariant(scope)"
-                      size="sm"
-                      class="font-mono"
-                    >
-                      {{ scope }}
+        <div v-else class="relative">
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[880px] border-collapse text-left text-xs">
+              <thead>
+                <tr class="border-b border-subtle text-[11px] font-medium text-muted">
+                  <th class="py-2.5 pr-4">{{ t('Name') }}</th>
+                  <th class="py-2.5 pr-4">{{ t('Token') }}</th>
+                  <th class="py-2.5 pr-4">{{ t('Scopes') }}</th>
+                  <th class="py-2.5 pr-4">{{ t('Created') }}</th>
+                  <th class="py-2.5 pr-4">{{ t('Expires') }}</th>
+                  <th class="py-2.5 pr-4">{{ t('Last used') }}</th>
+                  <th class="py-2.5 pr-4">{{ t('Status') }}</th>
+                  <th class="py-2.5 text-right">{{ t('Action') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="token in tokens"
+                  :key="token.id"
+                  class="border-b border-subtle last:border-b-0"
+                >
+                  <td class="py-3 pr-4 font-medium text-primary">{{ token.name }}</td>
+                  <td class="whitespace-nowrap py-3 pr-4 font-mono text-xs text-secondary">
+                    {{ `sqa_pat_${token.prefix}…` }}
+                  </td>
+                  <td class="py-3 pr-4">
+                    <div class="flex flex-wrap gap-1.5">
+                      <Badge
+                        v-for="scope in token.scopes"
+                        :key="scope"
+                        :variant="getTagVariant(scope)"
+                        size="sm"
+                        class="font-mono"
+                      >
+                        {{ scope }}
+                      </Badge>
+                    </div>
+                  </td>
+                  <td class="whitespace-nowrap py-3 pr-4 font-sans tabular-nums text-secondary">
+                    {{ formatTokenDate(token.created_at) }}
+                  </td>
+                  <td class="whitespace-nowrap py-3 pr-4 font-sans tabular-nums text-secondary">
+                    {{ formatTokenDate(token.expires_at) }}
+                  </td>
+                  <td class="whitespace-nowrap py-3 pr-4 font-sans tabular-nums text-secondary">
+                    {{ token.last_used_at ? formatTokenDate(token.last_used_at) : t('Never') }}
+                  </td>
+                  <td class="py-3 pr-4">
+                    <Badge :variant="statusVariant(token.status)" size="sm">
+                      {{ statusLabel(token.status) }}
                     </Badge>
-                  </div>
-                </td>
-                <td class="whitespace-nowrap py-3 pr-4 font-sans tabular-nums text-secondary">
-                  {{ formatDate(token.created_at) }}
-                </td>
-                <td class="whitespace-nowrap py-3 pr-4 font-sans tabular-nums text-secondary">
-                  {{ formatDate(token.expires_at) }}
-                </td>
-                <td class="whitespace-nowrap py-3 pr-4 font-sans tabular-nums text-secondary">
-                  {{ token.last_used_at ? formatDate(token.last_used_at) : t('Never') }}
-                </td>
-                <td class="py-3 pr-4">
-                  <Badge :variant="statusVariant(token.status)" size="sm">
-                    {{ statusLabel(token.status) }}
-                  </Badge>
-                </td>
-                <td class="py-3 text-right">
-                  <Button
-                    v-if="token.status === 'active'"
-                    type="button"
-                    variant="danger"
-                    size="sm"
-                    @click="openRevoke(token)"
-                  >
-                    {{ t('Revoke') }}
-                  </Button>
-                  <span v-else class="text-muted">—</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                  </td>
+                  <td class="py-3 text-right">
+                    <Button
+                      v-if="token.status === 'active'"
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      @click="openRevoke(token)"
+                     class="min-h-10">
+                      {{ t('Revoke') }}
+                    </Button>
+                    <span v-else class="text-muted">—</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-lg bg-gradient-to-l from-page to-transparent lg:hidden"
+          />
         </div>
       </Card>
 

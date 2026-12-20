@@ -22,6 +22,7 @@ import PageHeroBanner from '@/components/ui/PageHeroBanner.vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { t } from '@/composables/useLocale'
+import { formatDate } from '@/lib/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -35,11 +36,11 @@ const selectedTaskType = ref('all')
 const selectedMetric = ref('all')
 const page = ref(1)
 
-const statusOptions = [
-  { value: 'all', label: 'All Statuses' },
-  { value: 'active', label: 'Active' },
-  { value: 'closed', label: 'Closed' },
-] as const
+const statusOptions = computed(() => [
+  { value: 'all', label: t('All Statuses') },
+  { value: 'active', label: t('Active') },
+  { value: 'closed', label: t('Closed') },
+] as const)
 
 let debounceTimer: ReturnType<typeof setTimeout> | undefined
 watch(searchQuery, (val) => {
@@ -81,12 +82,6 @@ function hostId(b: Benchmark): string | undefined {
 
 function hostName(b: Benchmark): string | null {
   return b.owner?.display_name || b.owner?.organization || null
-}
-
-function formatDate(iso: string | null) {
-  if (!iso) return t('Open')
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 const createMutation = useCreateBenchmarkMutation()
@@ -209,7 +204,7 @@ async function handleCreateSubmit() {
             type="search"
             :placeholder="t('Search benchmarks by title or description...')"
             :aria-label="t('Search benchmarks')"
-            class="w-full h-11 rounded-full border border-subtle bg-surface-card pl-11 text-[14px] text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
+            class="w-full h-11 rounded-full border border-subtle bg-surface-card pl-11 text-base md:text-sm text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none min-h-10"
             :class="searchQuery ? 'pr-10' : 'pr-4'"
           />
           <button
@@ -234,7 +229,7 @@ async function handleCreateSubmit() {
               : 'bg-surface-card text-secondary border-subtle hover:bg-surface-hover hover:text-primary'"
             @click="selectedStatus = opt.value"
           >
-            {{ t(opt.label) }}
+            {{ opt.label }}
           </button>
 
           <Select v-model="selectedTaskType">
@@ -279,7 +274,7 @@ async function handleCreateSubmit() {
 
         <Alert v-if="isError" variant="danger" class="mb-5" :title="t('Failed to load benchmarks')">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
+            <span>{{ error instanceof Error ? error.message : t('Unknown error') }}</span>
             <Button size="sm" @click="() => refetch()">{{ t('Retry') }}</Button>
           </div>
         </Alert>
@@ -328,7 +323,7 @@ async function handleCreateSubmit() {
                 </span>
                 <span class="flex items-center gap-1.5 shrink-0">
                   <Calendar class="w-3.5 h-3.5 text-white shrink-0" />
-                  {{ formatDate(b.ends_at) }}
+                  {{ b.ends_at ? formatDate(b.ends_at) : t('Open') }}
                 </span>
               </template>
             </ListingCard>
@@ -391,7 +386,7 @@ async function handleCreateSubmit() {
           <select
             id="benchmark-visibility"
             v-model="formVisibility"
-            class="h-9 w-full rounded-sm border border-subtle bg-surface-card px-3 text-[14px] text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+            class="h-10 w-full rounded-sm border border-subtle bg-surface-card px-3 text-base md:text-sm text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
           >
             <option value="private">{{ t('Private') }}</option>
             <option value="public">{{ t('Public') }}</option>

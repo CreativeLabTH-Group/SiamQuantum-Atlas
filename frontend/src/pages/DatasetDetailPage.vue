@@ -42,6 +42,7 @@ import TableOfContents, { type TocItem } from '@/components/ui/TableOfContents.v
 import DiscussionPanel from '@/components/DiscussionPanel.vue'
 import { getTagVariant } from '@/lib/tagStyle'
 import { t } from '@/composables/useLocale'
+import { formatDateTime, formatNumber } from '@/lib/format'
 
 const SEMVER_TAG_REGEX =
   /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
@@ -149,7 +150,7 @@ const { data: attachedNotebooks, isPending: isNotebooksPending } = useQuery({
     const id = dataset.value!.id
     const res = await fetch(`/api/notebooks?dataset_id=${encodeURIComponent(String(id))}&limit=50`)
     const json = await res.json().catch(() => null)
-    if (!res.ok || !json?.ok) throw new Error(json?.error?.message || 'Failed to load notebooks')
+    if (!res.ok || !json?.ok) throw new Error(json?.error?.message || t('Failed to load notebooks'))
     return (json.data.items as NotebookItem[]).filter((nb) => nb.dataset_id === id)
   },
 })
@@ -274,7 +275,7 @@ const versionTagError = computed(() => {
   const raw = versionTagInput.value.trim()
   if (!raw) return ''
   if (!SEMVER_TAG_REGEX.test(raw)) {
-    return 'Version tag must follow strict semver (e.g. v1.0.0 or v1.2.0-rc.1).'
+    return t('Version tag must follow strict semver (e.g. v1.0.0 or v1.2.0-rc.1).')
   }
   return ''
 })
@@ -295,11 +296,11 @@ function onFileChange(event: Event) {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
   if (!ALLOWED_EXTENSIONS.has(ext)) {
     publishError.value =
-      'Unsupported file extension. Allowed: .csv, .tsv, .json, .jsonl, .qasm, .parquet, .txt, .xlsx'
+      t('Unsupported file extension. Allowed: .csv, .tsv, .json, .jsonl, .qasm, .parquet, .txt, .xlsx')
     return
   }
   if (file.size <= 0 || file.size > MAX_ARTIFACT_BYTES) {
-    publishError.value = 'Artifact must be between 1 byte and 50 MB.'
+    publishError.value = t('Artifact must be between 1 byte and 50 MB.')
     return
   }
   selectedFile.value = file
@@ -311,11 +312,11 @@ async function handlePublishVersion() {
 
   const tag = versionTagInput.value.trim()
   if (!tag || !SEMVER_TAG_REGEX.test(tag)) {
-    publishError.value = 'A valid semver version tag (e.g. v1.0.0) is required.'
+    publishError.value = t('A valid semver version tag (e.g. v1.0.0) is required.')
     return
   }
   if (!selectedFile.value) {
-    publishError.value = 'Please select a dataset artifact file to upload.'
+    publishError.value = t('Please select a dataset artifact file to upload.')
     return
   }
 
@@ -332,15 +333,15 @@ async function handlePublishVersion() {
     changelogInput.value = ''
     selectedFile.value = null
     if (fileInputRef.value) fileInputRef.value.value = ''
-    publishSuccess.value = `Published ${published.version_tag} (${published.file_name}).`
+    publishSuccess.value = t('Published {tag} ({file}).', { tag: published.version_tag, file: published.file_name })
     isPublishModalOpen.value = false
     handleTabChange('versions')
   } catch (err) {
     const e = err as Error & { code?: string; status?: number }
     if (e.code === 'dataset_version_exists' || e.status === 409) {
-      publishError.value = e.message || 'This version tag already exists.'
+      publishError.value = e.message || t('This version tag already exists.')
     } else {
-      publishError.value = e.message || 'Failed to publish dataset version.'
+      publishError.value = e.message || t('Failed to publish dataset version.')
     }
   }
 }
@@ -349,20 +350,6 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
-}
-
-function formatDate(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
 }
 
 // Owner / Admin overflow menu
@@ -495,7 +482,7 @@ async function handleDeleteDataset() {
         </router-link>
         <Alert variant="danger" :title="t('Unable to load dataset')">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span>{{ error instanceof Error ? error.message : 'Dataset not found.' }}</span>
+            <span>{{ error instanceof Error ? error.message : t('Dataset not found.') }}</span>
             <Button size="sm" @click="() => refetch()">
               {{ t('Retry') }}
             </Button>
@@ -518,7 +505,7 @@ async function handleDeleteDataset() {
         { label: t('Benchmarks'), icon: 'leaderboard' as const, to: benchmarksLink },
       ]"
       cover-image="/covers/datasets.jpg"
-      :host-name="dataset.owner.display_name || 'Researcher'"
+      :host-name="dataset.owner.display_name || t('Researcher')"
       :host-avatar="dataset.owner.avatar_url || undefined"
       :author-to="dataset.owner?.id ? `/researchers/${encodeURIComponent(dataset.owner.id)}` : undefined"
       :meta-line="metaLine"
@@ -546,7 +533,7 @@ async function handleDeleteDataset() {
             type="button"
             :aria-label="t('Dataset actions')"
             :aria-expanded="isMenuOpen"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-subtle bg-transparent text-secondary hover:bg-surface-hover hover:text-primary transition-colors cursor-pointer"
+            class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-subtle bg-transparent text-secondary hover:bg-surface-hover hover:text-primary transition-colors cursor-pointer"
             @click.stop="toggleMenu"
           >
             <MoreHorizontal class="h-4 w-4" />
@@ -653,7 +640,7 @@ async function handleDeleteDataset() {
               </div>
               <div>
                 <dt class="text-muted font-medium">{{ t('Visibility') }}</dt>
-                <dd class="m-0 mt-1 text-primary">{{ dataset.visibility }}</dd>
+                <dd class="m-0 mt-1 text-primary">{{ dataset.visibility === 'private' ? t('Private') : t('Public') }}</dd>
               </div>
             </dl>
           </DetailSection>
@@ -726,13 +713,13 @@ async function handleDeleteDataset() {
                       <div class="text-primary font-medium mt-1 tabular-nums flex flex-wrap items-center gap-x-3">
                         <span>{{ formatBytes(selectedVersion.size_bytes) }}</span>
                         <span v-if="selectedVersion.row_count !== null" class="text-accent">
-                          {{ selectedVersion.row_count.toLocaleString() }} rows
+                          {{ formatNumber(selectedVersion.row_count) }} {{ t('rows') }}
                         </span>
                       </div>
                     </div>
                     <div>
                       <div class="text-muted text-xs font-medium">{{ t('Published') }}</div>
-                      <div class="text-primary font-medium mt-1">{{ formatDate(selectedVersion.created_at) }}</div>
+                      <div class="text-primary font-medium mt-1">{{ formatDateTime(selectedVersion.created_at) }}</div>
                     </div>
                   </div>
 
@@ -849,7 +836,7 @@ async function handleDeleteDataset() {
                 </p>
                 <div class="flex items-center justify-between text-xs text-muted pt-1">
                   <span class="truncate">{{ nb.owner_name }}</span>
-                  <span class="tabular-nums shrink-0">{{ formatDate(nb.updated_at) }}</span>
+                  <span class="tabular-nums shrink-0">{{ formatDateTime(nb.updated_at) }}</span>
                 </div>
               </router-link>
             </div>
@@ -874,10 +861,10 @@ async function handleDeleteDataset() {
                 :to="`/researchers/${encodeURIComponent(dataset.owner.id)}`"
                 class="mt-1 block text-sm font-semibold text-primary hover:text-accent hover:underline transition-colors truncate no-underline"
               >
-                {{ dataset.owner.display_name || 'Researcher' }}
+                {{ dataset.owner.display_name || t('Researcher') }}
               </RouterLink>
               <div v-else class="mt-1 text-sm font-semibold text-primary truncate">
-                {{ dataset.owner?.display_name || 'Researcher' }}
+                {{ dataset.owner?.display_name || t('Researcher') }}
               </div>
               <p v-if="dataset.owner.organization" class="text-xs text-muted truncate m-0 mt-0.5">
                 {{ dataset.owner.organization }}
@@ -891,7 +878,7 @@ async function handleDeleteDataset() {
               <img
                 v-if="dataset.owner.avatar_url"
                 :src="dataset.owner.avatar_url"
-                :alt="dataset.owner.display_name || 'Host'"
+                :alt="dataset.owner.display_name || t('Host')"
                 class="w-10 h-10 rounded-full object-cover bg-surface-card block"
               />
               <div
@@ -905,7 +892,7 @@ async function handleDeleteDataset() {
               <img
                 v-if="dataset.owner.avatar_url"
                 :src="dataset.owner.avatar_url"
-                :alt="dataset.owner.display_name || 'Host'"
+                :alt="dataset.owner.display_name || t('Host')"
                 class="w-10 h-10 rounded-full object-cover bg-surface-card shrink-0"
               />
               <div
@@ -943,7 +930,7 @@ async function handleDeleteDataset() {
                 class="inline-flex items-center gap-1 rounded-full border border-subtle px-3 py-1 text-xs text-secondary"
               >
                 <Lock v-if="tag === 'private'" class="h-3 w-3" />
-                {{ tag === 'featured' ? t('Featured') : tag }}
+                {{ tag === 'featured' ? t('Featured') : tag === 'private' ? t('Private') : tag === 'public' ? t('Public') : tag }}
               </span>
             </div>
           </div>
@@ -980,7 +967,7 @@ async function handleDeleteDataset() {
                 type="text"
                 required
                 placeholder="v1.0.0"
-                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm font-mono text-primary placeholder-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
+                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm font-mono text-primary placeholder-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
               />
               <p v-if="versionTagError" class="mt-1 text-xs text-danger">{{ versionTagError }}</p>
               <p v-else class="mt-1 text-xs text-muted">
@@ -1013,7 +1000,7 @@ async function handleDeleteDataset() {
               v-model="changelogInput"
               rows="3"
               :placeholder="t('What changed in this release?')"
-              class="w-full rounded-sm border border-subtle bg-page p-3 text-sm text-primary placeholder-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
+              class="w-full rounded-sm border border-subtle bg-page p-3 text-base md:text-sm text-primary placeholder-muted focus:border-accent focus:bg-surface-elevated focus:outline-none"
             />
           </div>
         </form>
@@ -1052,7 +1039,7 @@ async function handleDeleteDataset() {
             type="text"
             required
             maxlength="200"
-            class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-sm text-primary focus:border-accent focus:outline-none"
+            class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
           />
         </div>
 
@@ -1062,7 +1049,7 @@ async function handleDeleteDataset() {
             v-model="editForm.summary"
             type="text"
             maxlength="500"
-            class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-sm text-primary focus:border-accent focus:outline-none"
+            class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
           />
         </div>
 
@@ -1072,7 +1059,7 @@ async function handleDeleteDataset() {
             <input
               v-model="editForm.domain"
               type="text"
-              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-sm text-primary focus:border-accent focus:outline-none"
+              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
             />
           </div>
           <div>
@@ -1080,14 +1067,14 @@ async function handleDeleteDataset() {
             <input
               v-model="editForm.license"
               type="text"
-              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-sm text-primary focus:border-accent focus:outline-none"
+              class="h-10 w-full rounded-lg border border-subtle bg-page px-3.5 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
             />
           </div>
           <div>
             <label class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Visibility') }}</label>
             <select
               v-model="editForm.visibility"
-              class="h-10 w-full rounded-lg border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
+              class="h-10 w-full rounded-lg border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
             >
               <option value="public">{{ t('public') }}</option>
               <option value="private">{{ t('private') }}</option>
@@ -1100,7 +1087,7 @@ async function handleDeleteDataset() {
           <textarea
             v-model="editForm.description"
             rows="4"
-            class="w-full rounded-lg border border-subtle bg-page p-3 text-sm text-primary focus:border-accent focus:outline-none"
+            class="w-full rounded-lg border border-subtle bg-page p-3 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
           />
         </div>
       </form>

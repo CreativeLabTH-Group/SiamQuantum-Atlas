@@ -32,6 +32,7 @@ import {
   Skeleton,
 } from '@/components/ui'
 import { t } from '@/composables/useLocale'
+import { formatDate, formatNumber } from '@/lib/format'
 import { getTagVariant } from '@/lib/tagStyle'
 
 const route = useRoute()
@@ -89,20 +90,11 @@ const metaLine = computed(() => {
   return `${t('Created')} ${formatDate(team.value.created_at)} · ${memberLabel}`
 })
 
-function formatDate(iso?: string | null): string {
-  if (!iso) return '—'
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
-}
-
 function formatScore(score: number | null): string {
   if (score === null || Number.isNaN(score)) return '—'
-  return Number.isInteger(score) ? String(score) : score.toFixed(4)
+  return Number.isInteger(score)
+    ? formatNumber(score)
+    : formatNumber(score, { minimumFractionDigits: 4, maximumFractionDigits: 4 })
 }
 
 function onAvatarError(event: Event) {
@@ -217,7 +209,7 @@ async function handleDelete() {
     </Alert>
     <div>
       <RouterLink to="/teams" class="no-underline">
-        <Button variant="secondary" size="sm" class="rounded-full">
+        <Button variant="secondary" size="sm" class="rounded-full min-h-10">
           {{ t('Back to Teams') }}
         </Button>
       </RouterLink>
@@ -240,7 +232,7 @@ async function handleDelete() {
         <Button
           variant="primary"
           size="sm"
-          class="rounded-full"
+          class="rounded-full min-h-10"
           :disabled="respondMutation.isPending.value"
           @click="handleRespond('accept')"
         >
@@ -250,7 +242,7 @@ async function handleDelete() {
         <Button
           variant="secondary"
           size="sm"
-          class="rounded-full"
+          class="rounded-full min-h-10"
           :disabled="respondMutation.isPending.value"
           @click="handleRespond('decline')"
         >
@@ -265,7 +257,7 @@ async function handleDelete() {
           <Button
             variant="danger"
             size="sm"
-            class="rounded-full"
+            class="rounded-full min-h-10"
             :disabled="deleteTeamMutation.isPending.value"
             @click="handleDelete"
           >
@@ -275,7 +267,7 @@ async function handleDelete() {
           <Button
             variant="ghost"
             size="sm"
-            class="rounded-full"
+            class="rounded-full min-h-10"
             :disabled="deleteTeamMutation.isPending.value"
             @click="confirmDelete = false"
           >
@@ -286,7 +278,7 @@ async function handleDelete() {
           <Button
             variant="secondary"
             size="sm"
-            class="rounded-full"
+            class="rounded-full min-h-10"
             @click="startRename"
           >
             <Pencil class="w-3.5 h-3.5" />
@@ -295,7 +287,7 @@ async function handleDelete() {
           <Button
             variant="danger"
             size="sm"
-            class="rounded-full"
+            class="rounded-full min-h-10"
             @click="confirmDelete = true"
           >
             <Trash2 class="w-3.5 h-3.5" />
@@ -308,7 +300,7 @@ async function handleDelete() {
         v-else-if="isAcceptedMember"
         variant="secondary"
         size="sm"
-        class="rounded-full"
+        class="rounded-full min-h-10"
         :disabled="leaveMutation.isPending.value"
         @click="handleLeave"
       >
@@ -329,13 +321,13 @@ async function handleDelete() {
             type="text"
             maxlength="120"
             :placeholder="t('Team name')"
-            class="h-9 flex-1 min-w-[200px] rounded-sm border border-subtle bg-page px-3 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+            class="h-10 w-full min-w-0 flex-1 basis-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none sm:basis-auto sm:min-w-[200px]"
           />
           <Button
             type="submit"
             variant="primary"
             size="sm"
-            class="rounded-full"
+            class="rounded-full min-h-10"
             :disabled="updateTeamMutation.isPending.value"
           >
             <Check class="w-3.5 h-3.5" />
@@ -345,7 +337,7 @@ async function handleDelete() {
             type="button"
             variant="ghost"
             size="sm"
-            class="rounded-full"
+            class="rounded-full min-h-10"
             :disabled="updateTeamMutation.isPending.value"
             @click="cancelRename"
           >
@@ -372,13 +364,13 @@ async function handleDelete() {
               v-model="inviteIdentifier"
               type="text"
               :placeholder="t('Invite by email, handle, display name, or user ID...')"
-              class="h-9 flex-1 min-w-[220px] rounded-sm border border-subtle bg-page px-3 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+              class="h-10 w-full min-w-0 flex-1 basis-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none sm:basis-auto sm:min-w-[220px]"
             />
             <Button
               type="submit"
               variant="secondary"
               size="sm"
-              class="rounded-full"
+              class="rounded-full min-h-10"
               :disabled="inviteMutation.isPending.value"
             >
               <UserPlus class="w-3.5 h-3.5" />
@@ -474,50 +466,56 @@ async function handleDelete() {
           :title="t('No submissions yet')"
           :description="t('Benchmark and competition submissions by this team will appear here.')"
         />
-        <div v-else class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr class="border-b border-subtle text-xs text-muted">
-                <th class="py-2.5 pr-4 font-medium">{{ t('Benchmark') }}</th>
-                <th class="py-2.5 pr-4 font-medium">{{ t('Submitter') }}</th>
-                <th class="py-2.5 pr-4 font-medium text-right">{{ t('Score') }}</th>
-                <th class="py-2.5 pr-4 font-medium">{{ t('Status') }}</th>
-                <th class="py-2.5 font-medium text-right">{{ t('Submitted') }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-subtle">
-              <tr v-for="sub in team.submissions" :key="sub.id">
-                <td class="py-3 pr-4 max-w-[260px]">
-                  <EntityLink kind="benchmark" :entity="sub.benchmark" />
-                </td>
-                <td class="py-3 pr-4 max-w-[180px]">
-                  <EntityLink
-                    kind="researcher"
-                    :entity="{
-                      id: sub.submitter.id,
-                      display_name: sub.submitter.display_name,
-                    }"
-                    :show-icon="false"
-                  />
-                </td>
-                <td class="py-3 pr-4 text-right font-mono text-primary whitespace-nowrap">
-                  {{ formatScore(sub.score) }}
-                </td>
-                <td class="py-3 pr-4 whitespace-nowrap">
-                  <Badge
-                    :variant="getTagVariant(sub.status)"
-                    :tag="sub.status"
-                    size="sm"
-                  >
-                    {{ sub.status }}
-                  </Badge>
-                </td>
-                <td class="py-3 text-right text-xs text-muted whitespace-nowrap">
-                  {{ formatDate(sub.created_at) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div v-else class="relative">
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[640px] border-collapse text-left text-sm">
+              <thead>
+                <tr class="border-b border-subtle text-xs text-muted">
+                  <th class="py-2.5 pr-4 font-medium">{{ t('Benchmark') }}</th>
+                  <th class="py-2.5 pr-4 font-medium">{{ t('Submitter') }}</th>
+                  <th class="py-2.5 pr-4 font-medium text-right">{{ t('Score') }}</th>
+                  <th class="py-2.5 pr-4 font-medium">{{ t('Status') }}</th>
+                  <th class="py-2.5 font-medium text-right">{{ t('Submitted') }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-subtle">
+                <tr v-for="sub in team.submissions" :key="sub.id">
+                  <td class="py-3 pr-4 max-w-[260px]">
+                    <EntityLink kind="benchmark" :entity="sub.benchmark" />
+                  </td>
+                  <td class="py-3 pr-4 max-w-[180px]">
+                    <EntityLink
+                      kind="researcher"
+                      :entity="{
+                        id: sub.submitter.id,
+                        display_name: sub.submitter.display_name,
+                      }"
+                      :show-icon="false"
+                    />
+                  </td>
+                  <td class="py-3 pr-4 text-right font-mono text-primary whitespace-nowrap">
+                    {{ formatScore(sub.score) }}
+                  </td>
+                  <td class="py-3 pr-4 whitespace-nowrap">
+                    <Badge
+                      :variant="getTagVariant(sub.status)"
+                      :tag="sub.status"
+                      size="sm"
+                    >
+                      {{ sub.status }}
+                    </Badge>
+                  </td>
+                  <td class="py-3 text-right text-xs text-muted whitespace-nowrap">
+                    {{ formatDate(sub.created_at) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-lg bg-gradient-to-l from-page to-transparent lg:hidden"
+          />
         </div>
       </DetailSection>
     </template>
@@ -547,8 +545,8 @@ async function handleDelete() {
       >
         <dl class="m-0 divide-y divide-subtle text-sm">
           <div class="flex items-center justify-between gap-3 py-2.5 first:pt-0">
-            <dt class="text-muted">{{ t('Slug') }}</dt>
-            <dd class="m-0 font-mono text-xs text-secondary truncate">{{ team.slug }}</dd>
+            <dt class="shrink-0 text-muted">{{ t('Slug') }}</dt>
+            <dd class="m-0 min-w-0 truncate font-mono text-xs text-secondary">{{ team.slug }}</dd>
           </div>
           <div class="flex items-center justify-between gap-3 py-2.5">
             <dt class="text-muted">{{ t('Created') }}</dt>

@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { updateDocumentTitle } from '@/lib/pageTitle'
 import AnalyticsPage from '@/pages/AnalyticsPage.vue'
 import DatabasePage from '@/pages/DatabasePage.vue'
 import SubmitPage from '@/pages/SubmitPage.vue'
@@ -104,4 +105,8 @@ router.beforeEach(async (to) => {
   if (!user) return { path: '/login', query: { redirect: to.fullPath } }
   if (to.meta.requiresAdmin) return role === 'admin' ? true : { path: '/home' }
   return true
+})
+
+router.afterEach((to) => {
+  updateDocumentTitle(to.name)
 })

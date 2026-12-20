@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, onUnmounted } from 'vue'
 import { useIntersectionObserver } from '@vueuse/core'
+import { formatNumber } from '@/lib/format'
 
 const props = withDefaults(
   defineProps<{
@@ -90,6 +91,6 @@ onUnmounted(() => {
 
 <template>
   <span ref="rootRef" class="inline-block tabular-nums">
-    {{ prefix }}{{ format ? displayValue.toLocaleString('en-US') : displayValue }}{{ suffix }}
+    {{ prefix }}{{ format ? formatNumber(displayValue) : displayValue }}{{ suffix }}
   </span>
 </template>

@@ -45,6 +45,7 @@ import Skeleton from '@/components/ui/Skeleton.vue'
 import TableOfContents, { type TocItem } from '@/components/ui/TableOfContents.vue'
 import { getTagVariant } from '@/lib/tagStyle'
 import { t } from '@/composables/useLocale'
+import { formatDate, formatDateTime } from '@/lib/format'
 
 type TabId = 'overview' | 'code' | 'discussion'
 const VALID_TABS: readonly TabId[] = ['overview', 'code', 'discussion']
@@ -193,22 +194,10 @@ watch(slug, () => {
   outputSavedNotice.value = false
 })
 
-function formatDate(iso?: string): string {
-  if (!iso) return '—'
-  try {
-    return new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
-}
-
 const notebookMetaLine = computed(() => {
   if (!notebook.value) return ''
-  return `${notebook.value.language.toUpperCase()} · ${notebook.value.visibility} · Updated ${formatDate(notebook.value.updated_at)}`
+  const visibility = notebook.value.visibility === 'private' ? t('Private') : t('Public')
+  return `${notebook.value.language.toUpperCase()} · ${visibility} · ${t('Updated')} ${formatDate(notebook.value.updated_at)}`
 })
 
 const tabs = computed(() => [
@@ -491,7 +480,7 @@ function imageSrc(raw: string): string {
       :description="notebook.summary || undefined"
       :links="headerLinks"
       cover-image="/covers/notebooks.jpg"
-      :host-name="notebook.owner_name || 'Researcher'"
+      :host-name="notebook.owner_name || t('Researcher')"
       :host-avatar="notebook.owner_avatar ?? null"
       :author-to="notebook.owner_id ? `/researchers/${encodeURIComponent(notebook.owner_id)}` : undefined"
       :meta-line="notebookMetaLine"
@@ -617,7 +606,7 @@ function imageSrc(raw: string): string {
                     <Globe v-if="notebook.visibility === 'public'" class="h-3.5 w-3.5" />
                     <Lock v-else class="h-3.5 w-3.5" />
                   </template>
-                  {{ notebook.visibility }}
+                  {{ notebook.visibility === 'private' ? t('Private') : t('Public') }}
                 </Badge>
                 <Badge :variant="getTagVariant(notebook.execution_status)">
                   {{ notebook.execution_status }}
@@ -707,7 +696,7 @@ function imageSrc(raw: string): string {
                   v-model="editTitle"
                   type="text"
                   maxlength="200"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
                 />
               </div>
 
@@ -719,7 +708,7 @@ function imageSrc(raw: string): string {
                   v-model="editSummary"
                   type="text"
                   maxlength="500"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
                 />
               </div>
 
@@ -730,7 +719,7 @@ function imageSrc(raw: string): string {
                   </label>
                   <select
                     v-model="editLanguage"
-                    class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
+                    class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
                   >
                     <option value="python">Python</option>
                     <option value="qasm">OpenQASM</option>
@@ -744,7 +733,7 @@ function imageSrc(raw: string): string {
                   </label>
                   <select
                     v-model="editVisibility"
-                    class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
+                    class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-base md:text-sm text-primary focus:border-accent focus:outline-none"
                   >
                     <option value="public">{{ t('Public') }}</option>
                     <option value="private">{{ t('Private') }}</option>
@@ -761,7 +750,7 @@ function imageSrc(raw: string): string {
                   v-model="editCode"
                   rows="16"
                   spellcheck="false"
-                  class="w-full rounded-sm border border-subtle bg-page p-4 font-mono text-xs leading-relaxed text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+                  class="w-full rounded-sm border border-subtle bg-page p-4 font-mono text-base md:text-sm leading-relaxed text-primary placeholder:text-muted focus:border-accent focus:outline-none"
                   @keydown.tab.prevent="handleCodeTab"
                 />
               </div>
@@ -788,7 +777,7 @@ function imageSrc(raw: string): string {
           <Card
             v-if="isRunning || runError || activeOutput || outputSavedNotice"
             :title="t('Output')"
-            :subtitle="activeOutput?.ran_at ? `Ran ${new Date(activeOutput.ran_at).toLocaleString()}` : undefined"
+            :subtitle="activeOutput?.ran_at ? t('Ran {date}', { date: formatDateTime(activeOutput.ran_at) }) : undefined"
           >
             <template v-if="isOwner && freshOutput && !isRunning" #header-right>
               <Button
@@ -825,12 +814,12 @@ function imageSrc(raw: string): string {
               </Alert>
 
               <div v-if="activeOutput.stdout" class="space-y-1.5">
-                <div class="text-[11px] font-medium uppercase tracking-wider text-sqa-text-muted">stdout</div>
+                <div class="text-[11px] font-medium uppercase tracking-wider text-sqa-text-muted">{{ t('stdout') }}</div>
                 <pre class="m-0 max-h-80 overflow-auto rounded-md border border-subtle bg-page p-3.5 font-mono text-xs leading-relaxed text-primary select-text"><code>{{ activeOutput.stdout }}</code></pre>
               </div>
 
               <div v-if="activeOutput.stderr" class="space-y-1.5">
-                <div class="text-[11px] font-medium uppercase tracking-wider text-amber-400">stderr</div>
+                <div class="text-[11px] font-medium uppercase tracking-wider text-amber-400">{{ t('stderr') }}</div>
                 <pre class="m-0 max-h-60 overflow-auto rounded-md border border-subtle bg-page p-3.5 font-mono text-xs leading-relaxed text-amber-300 select-text"><code>{{ activeOutput.stderr }}</code></pre>
               </div>
 
@@ -846,7 +835,7 @@ function imageSrc(raw: string): string {
                   >
                     <img
                       :src="imageSrc(img)"
-                      :alt="`Notebook output figure ${idx + 1}`"
+                      :alt="t('Notebook output figure {n}', { n: idx + 1 })"
                       class="mx-auto max-h-96 w-auto rounded-sm object-contain"
                     />
                   </div>
@@ -881,10 +870,10 @@ function imageSrc(raw: string): string {
                 :to="`/researchers/${encodeURIComponent(notebook.owner_id)}`"
                 class="mt-1 block text-sm font-semibold text-primary hover:text-accent hover:underline transition-colors truncate no-underline"
               >
-                {{ notebook.owner_name || 'Researcher' }}
+                {{ notebook.owner_name || t('Researcher') }}
               </RouterLink>
               <div v-else class="mt-1 text-sm font-semibold text-primary truncate">
-                {{ notebook.owner_name || 'Researcher' }}
+                {{ notebook.owner_name || t('Researcher') }}
               </div>
             </div>
             <RouterLink
@@ -894,14 +883,14 @@ function imageSrc(raw: string): string {
             >
               <img
                 :src="notebook.owner_avatar || '/default-avatar.svg'"
-                :alt="notebook.owner_name || 'Author avatar'"
+                :alt="notebook.owner_name || t('Author avatar')"
                 class="w-10 h-10 rounded-full object-cover bg-surface-card block"
               />
             </RouterLink>
             <img
               v-else
               :src="notebook.owner_avatar || '/default-avatar.svg'"
-              :alt="notebook.owner_name || 'Author avatar'"
+              :alt="notebook.owner_name || t('Author avatar')"
               class="w-10 h-10 rounded-full object-cover bg-surface-card shrink-0"
             />
           </div>
@@ -917,7 +906,7 @@ function imageSrc(raw: string): string {
             </div>
             <div class="flex items-center justify-between gap-3">
               <dt class="text-muted">{{ t('Visibility') }}</dt>
-              <dd class="m-0 text-primary">{{ notebook.visibility }}</dd>
+              <dd class="m-0 text-primary">{{ notebook.visibility === 'private' ? t('Private') : t('Public') }}</dd>
             </div>
             <div class="flex items-center justify-between gap-3">
               <dt class="text-muted">{{ t('Execution') }}</dt>
@@ -964,7 +953,7 @@ function imageSrc(raw: string): string {
       <p class="m-0 leading-relaxed text-secondary">{{ colabNotice }}</p>
       <button
         type="button"
-        aria-label="Dismiss notice"
+        :aria-label="t('Dismiss notice')"
         class="ml-auto inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-muted hover:text-primary cursor-pointer"
         @click="colabNotice = ''"
       >

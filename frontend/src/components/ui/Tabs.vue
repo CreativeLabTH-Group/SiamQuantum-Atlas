@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { t } from '@/composables/useLocale'
+
 export interface TabItem {
   value: string
   label: string
@@ -15,7 +17,7 @@ withDefaults(
   }>(),
   {
     variant: 'underline',
-    ariaLabel: 'Tabs',
+    ariaLabel: undefined,
   }
 )
 
@@ -27,7 +29,7 @@ const emit = defineEmits<{
 <template>
   <div
     role="tablist"
-    :aria-label="ariaLabel"
+    :aria-label="ariaLabel ?? t('Tabs')"
     :class="
       variant === 'underline'
         ? 'flex items-center gap-7 border-b border-white/[0.10] overflow-x-auto no-scrollbar'

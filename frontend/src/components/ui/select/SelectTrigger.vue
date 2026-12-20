@@ -11,7 +11,7 @@ const props = defineProps<SelectTriggerProps & { class?: HTMLAttributes['class']
   <SelectTrigger
     v-bind="props"
     :class="cn(
-      'flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-subtle bg-surface-card px-3.5 text-xs font-mono text-primary outline-none transition hover:bg-surface-hover focus:border-accent focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted',
+      'flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-subtle bg-surface-card px-3.5 text-base md:text-sm font-mono text-primary outline-none transition hover:bg-surface-hover focus:border-accent focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted',
       props.class
     )"
   >

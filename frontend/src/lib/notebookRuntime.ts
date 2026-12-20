@@ -1,3 +1,5 @@
+import { t } from '@/composables/useLocale'
+
 export interface NotebookExecutionOutput {
   stdout: string
   stderr: string
@@ -90,11 +92,11 @@ export function parseIpynbToCode(rawJson: string): {
   try {
     doc = JSON.parse(rawJson) as IpynbDocument
   } catch {
-    throw new Error('Invalid .ipynb file: could not parse JSON')
+    throw new Error(t('Invalid .ipynb file: could not parse JSON'))
   }
 
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.cells)) {
-    throw new Error('Invalid .ipynb file: missing cells array')
+    throw new Error(t('Invalid .ipynb file: missing cells array'))
   }
 
   const sections: string[] = []
@@ -300,7 +302,7 @@ function loadPyodideScript(): Promise<void> {
       existing.addEventListener('load', () => resolve(), { once: true })
       existing.addEventListener(
         'error',
-        () => reject(new Error('Failed to load Pyodide runtime script')),
+        () => reject(new Error(t('Failed to load Pyodide runtime script'))),
         { once: true }
       )
       return
@@ -311,7 +313,7 @@ function loadPyodideScript(): Promise<void> {
     script.async = true
     script.onload = () => resolve()
     script.onerror = () =>
-      reject(new Error('Failed to load Pyodide runtime script'))
+      reject(new Error(t('Failed to load Pyodide runtime script')))
     document.head.appendChild(script)
   })
 }
@@ -323,13 +325,13 @@ async function getPyodideInstance(
     return window.__sqaPyodide
   }
 
-  onStatus?.('Loading Python runtime (Pyodide)...')
+  onStatus?.(t('Loading Python runtime (Pyodide)...'))
 
   if (!window.__sqaPyodidePromise) {
     window.__sqaPyodidePromise = (async () => {
       await loadPyodideScript()
       if (typeof window.loadPyodide !== 'function') {
-        throw new Error('Pyodide loader did not initialize')
+        throw new Error(t('Pyodide loader did not initialize'))
       }
       const instance = await window.loadPyodide({ indexURL: PYODIDE_BASE_URL })
       window.__sqaPyodide = instance
@@ -349,7 +351,7 @@ export async function runPythonInBrowser(
 ): Promise<NotebookExecutionOutput> {
   const pyodide = await getPyodideInstance(onStatus)
 
-  onStatus?.('Running Python...')
+  onStatus?.(t('Running Python...'))
 
   try {
     await pyodide.loadPackagesFromImports(code)

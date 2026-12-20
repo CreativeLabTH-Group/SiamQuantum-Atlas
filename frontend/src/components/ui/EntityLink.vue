@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-vue-next'
 import type { EntityLinkKind, EntityLinkRef } from './index'
+import { t } from '@/composables/useLocale'
 
 const props = withDefaults(
   defineProps<{
@@ -97,9 +98,9 @@ const displayText = computed<string>(() => {
   if (explicitLabel) return explicitLabel
 
   const item = resolvedEntity.value
-  if (!item) return 'Unavailable'
+  if (!item) return t('Unavailable')
 
-  return item.title || item.name || item.display_name || 'Unavailable'
+  return item.title || item.name || item.display_name || t('Unavailable')
 })
 </script>
 
@@ -127,6 +128,6 @@ const displayText = computed<string>(() => {
       class="w-4 h-4 shrink-0 text-sqa-text-muted"
       aria-hidden="true"
     />
-    <span>Unavailable</span>
+    <span>{{ t('Unavailable') }}</span>
   </span>
 </template>

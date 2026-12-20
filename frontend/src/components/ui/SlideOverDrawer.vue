@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, useId, watch } from 'vue'
 import { X } from 'lucide-vue-next'
+import { t } from '@/composables/useLocale'
 
 const props = withDefaults(
   defineProps<{
@@ -90,7 +91,7 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-modal="true"
         :aria-labelledby="title ? titleId : undefined"
-        :aria-label="title ? undefined : 'Drawer'"
+        :aria-label="title ? undefined : t('Drawer')"
       >
         <header
           v-if="title || description || $slots.header"
@@ -112,8 +113,8 @@ onBeforeUnmount(() => {
           </div>
           <button
             type="button"
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-sqa-text-secondary transition-colors hover:bg-sqa-surface-hover hover:text-sqa-text-primary cursor-pointer focus:outline-none focus:ring-2 focus:ring-sqa-blue/40"
-            aria-label="Close drawer"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-sqa-text-secondary transition-colors hover:bg-sqa-surface-hover hover:text-sqa-text-primary cursor-pointer focus:outline-none focus:ring-2 focus:ring-sqa-blue/40"
+            :aria-label="t('Close drawer')"
             @click="closeDrawer"
           >
             <X class="h-4 w-4" />

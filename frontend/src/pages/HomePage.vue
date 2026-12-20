@@ -98,7 +98,7 @@ const recentModels = computed<ModelItem[]>(() => (modelsData.value ?? []).slice(
 const statsCards = computed(() => [
   {
     key: 'datasets',
-    label: 'Datasets',
+    label: t('Datasets'),
     to: '/datasets',
     icon: Database,
     count: platformStats.value?.datasets ?? 0,
@@ -107,7 +107,7 @@ const statsCards = computed(() => [
   },
   {
     key: 'notebooks',
-    label: 'Notebooks',
+    label: t('Notebooks'),
     to: '/notebooks',
     icon: Code2,
     count: platformStats.value?.notebooks ?? 0,
@@ -116,7 +116,7 @@ const statsCards = computed(() => [
   },
   {
     key: 'competitions',
-    label: 'Competitions',
+    label: t('Competitions'),
     to: '/competitions',
     icon: Flag,
     count: platformStats.value?.competitions ?? 0,
@@ -125,7 +125,7 @@ const statsCards = computed(() => [
   },
   {
     key: 'courses',
-    label: 'Courses',
+    label: t('Courses'),
     to: '/courses',
     icon: BookOpen,
     count: platformStats.value?.courses ?? 0,
@@ -134,7 +134,7 @@ const statsCards = computed(() => [
   },
   {
     key: 'discussions',
-    label: 'Discussions',
+    label: t('Discussions'),
     to: '/competitions',
     icon: MessageSquare,
     count: platformStats.value?.discussions ?? 0,
@@ -143,38 +143,38 @@ const statsCards = computed(() => [
   },
 ])
 
-const starterLinks = [
+const starterLinks = computed(() => [
   {
-    title: 'Explore Datasets',
-    description: 'Browse versioned quantum research datasets, schemas, and downloadable artifacts.',
+    title: t('Explore Datasets'),
+    description: t('Browse versioned quantum research datasets, schemas, and downloadable artifacts.'),
     to: '/datasets',
   },
   {
-    title: 'Join Competitions',
-    description: 'Enter time-boxed quantum challenges with official rules, teams, and live leaderboards.',
+    title: t('Join Competitions'),
+    description: t('Enter time-boxed quantum challenges with official rules, teams, and live leaderboards.'),
     to: '/competitions',
   },
   {
-    title: 'Learn with Courses',
-    description: 'Follow structured quantum computing tracks with linked datasets and exercises.',
+    title: t('Learn with Courses'),
+    description: t('Follow structured quantum computing tracks with linked datasets and exercises.'),
     to: '/courses',
   },
   {
-    title: 'Run Notebooks',
-    description: 'Inspect and launch Python, QASM, and TypeScript quantum research notebooks.',
+    title: t('Run Notebooks'),
+    description: t('Inspect and launch Python, QASM, and TypeScript quantum research notebooks.'),
     to: '/notebooks',
   },
   {
-    title: 'Evaluate Benchmarks',
-    description: 'Review deterministic scoring tasks and live researcher leaderboards.',
+    title: t('Evaluate Benchmarks'),
+    description: t('Review deterministic scoring tasks and live researcher leaderboards.'),
     to: '/benchmarks',
   },
   {
-    title: 'Discover Models',
-    description: 'Explore shared quantum circuits, Qiskit artifacts, and model versions.',
+    title: t('Discover Models'),
+    description: t('Explore shared quantum circuits, Qiskit artifacts, and model versions.'),
     to: '/models',
   },
-]
+])
 
 const hasAnyFeedError = computed(
   () =>
@@ -219,11 +219,11 @@ function modelLink(m: ModelItem) {
   <PageShell>
     <PageHeader
       variant="home"
-      :title="authPending ? 'Welcome' : authUser ? `Welcome, ${displayName}` : 'Welcome, Guest'"
+      :title="authPending ? t('Welcome') : authUser ? t('Welcome, {name}', { name: displayName }) : t('Welcome, Guest')"
       :description="
         authUser
-          ? 'Jump back into datasets, notebooks, courses, benchmarks, and models across the SiamQuantum workspace.'
-          : 'Sign in to publish datasets, run notebooks, track course progress, and submit benchmark evaluations.'
+          ? t('Jump back into datasets, notebooks, courses, benchmarks, and models across the SiamQuantum workspace.')
+          : t('Sign in to publish datasets, run notebooks, track course progress, and submit benchmark evaluations.')
       "
     >
       <template #actions>
@@ -248,7 +248,7 @@ function modelLink(m: ModelItem) {
 
     <div class="space-y-11 max-md:space-y-8">
       <!-- Live Local Stats Row -->
-      <section aria-label="Platform statistics" class="grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
+      <section :aria-label="t('Platform statistics')" class="grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
         <StatItem
           v-for="stat in statsCards"
           :key="stat.key"
@@ -260,8 +260,8 @@ function modelLink(m: ModelItem) {
         />
       </section>
 
-      <Alert v-if="hasAnyFeedError" variant="warning" title="Some live workspace feeds could not be loaded">
-        <span>Check that the local API server is running to see all live counts and items.</span>
+      <Alert v-if="hasAnyFeedError" variant="warning" :title="t('Some live workspace feeds could not be loaded')">
+        <span>{{ t('Check that the local API server is running to see all live counts and items.') }}</span>
       </Alert>
 
       <!-- Starter Directory -->
@@ -270,7 +270,7 @@ function modelLink(m: ModelItem) {
           <div class="flex min-w-0 items-center gap-2.5">
             <Compass class="w-5 h-5 shrink-0 text-white" />
             <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">
-              Get started
+              {{ t('Get started') }}
             </h2>
           </div>
         </div>
@@ -289,29 +289,29 @@ function modelLink(m: ModelItem) {
                 {{ plainTextSummary(item.description, 160) }}
               </p>
             </div>
-            <span class="shrink-0 text-xs font-medium text-accent">Open</span>
+            <span class="shrink-0 text-xs font-medium text-accent">{{ t('Open') }}</span>
           </RouterLink>
         </div>
       </section>
 
       <!-- Live Content Sections -->
-      <div class="grid gap-8 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <!-- Courses -->
-        <section class="space-y-4">
+        <section class="min-w-0 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <div class="flex min-w-0 items-center gap-2.5">
               <BookOpen class="w-5 h-5 shrink-0 text-white" />
-              <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">Courses</h2>
+              <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">{{ t('Courses') }}</h2>
             </div>
             <RouterLink to="/courses" class="shrink-0 text-xs font-medium text-accent hover:underline no-underline whitespace-nowrap">
-              All courses
+              {{ t('All courses') }}
             </RouterLink>
           </div>
 
           <div v-if="coursesPending" class="space-y-2.5">
             <Skeleton v-for="n in 3" :key="n" class="h-14 w-full" />
           </div>
-          <EmptyState v-else-if="publishedCourses.length === 0" title="No published courses yet" />
+          <EmptyState v-else-if="publishedCourses.length === 0" :title="t('No published courses yet')" />
           <div v-else class="rounded-2xl border border-subtle bg-page divide-y divide-subtle overflow-hidden">
             <RouterLink
               v-for="course in publishedCourses.slice(0, 4)"
@@ -342,14 +342,14 @@ function modelLink(m: ModelItem) {
                 </div>
               </div>
               <span class="shrink-0 text-xs text-secondary">
-                {{ course.lesson_count }} {{ course.lesson_count === 1 ? 'lesson' : 'lessons' }}
+                {{ course.lesson_count }} {{ course.lesson_count === 1 ? t('lesson') : t('lessons') }}
               </span>
             </RouterLink>
           </div>
         </section>
 
         <!-- Notebooks -->
-        <section class="space-y-4">
+        <section class="min-w-0 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <div class="flex min-w-0 items-center gap-2.5">
               <Code2 class="w-5 h-5 shrink-0 text-white" />
@@ -363,7 +363,7 @@ function modelLink(m: ModelItem) {
           <div v-if="notebooksPending" class="space-y-2.5">
             <Skeleton v-for="n in 3" :key="n" class="h-14 w-full" />
           </div>
-          <EmptyState v-else-if="recentNotebooks.length === 0" title="No notebooks available yet" />
+          <EmptyState v-else-if="recentNotebooks.length === 0" :title="t('No notebooks available yet')" />
           <div v-else class="rounded-2xl border border-subtle bg-page divide-y divide-subtle overflow-hidden">
             <RouterLink
               v-for="nb in recentNotebooks"
@@ -395,32 +395,32 @@ function modelLink(m: ModelItem) {
                       type="button"
                       class="truncate max-w-full bg-transparent border-0 p-0 text-left text-inherit cursor-pointer hover:text-accent hover:underline transition-colors"
                       @click.prevent.stop="router.push('/researchers/' + encodeURIComponent(nb.owner_id))"
-                    >{{ nb.owner_name || 'Researcher' }}</button>
-                    <template v-else>{{ nb.owner_name || 'Researcher' }}</template>
+                    >{{ nb.owner_name || t('Researcher') }}</button>
+                    <template v-else>{{ nb.owner_name || t('Researcher') }}</template>
                   </p>
                 </div>
               </div>
-              <span class="shrink-0 font-mono text-xs text-sqa-text-muted">Open</span>
+              <span class="shrink-0 font-mono text-xs text-sqa-text-muted">{{ t('Open') }}</span>
             </RouterLink>
           </div>
         </section>
 
         <!-- Models -->
-        <section class="space-y-4">
+        <section class="min-w-0 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <div class="flex min-w-0 items-center gap-2.5">
               <Boxes class="w-5 h-5 shrink-0 text-white" />
-              <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">Models</h2>
+              <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">{{ t('Models') }}</h2>
             </div>
             <RouterLink to="/models" class="shrink-0 text-xs font-medium text-accent hover:underline no-underline whitespace-nowrap">
-              All models
+              {{ t('All models') }}
             </RouterLink>
           </div>
 
           <div v-if="modelsPending" class="space-y-2.5">
             <Skeleton v-for="n in 3" :key="n" class="h-14 w-full" />
           </div>
-          <EmptyState v-else-if="recentModels.length === 0" title="No models published yet" />
+          <EmptyState v-else-if="recentModels.length === 0" :title="t('No models published yet')" />
           <div v-else class="rounded-2xl border border-subtle bg-page divide-y divide-subtle overflow-hidden">
             <RouterLink
               v-for="model in recentModels"
@@ -478,15 +478,15 @@ function modelLink(m: ModelItem) {
         </section>
 
         <!-- Datasets & Benchmarks -->
-        <section class="space-y-4">
+        <section class="min-w-0 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <div class="flex min-w-0 items-center gap-2.5">
               <Database class="w-5 h-5 shrink-0 text-white" />
-              <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">Datasets &amp; Benchmarks</h2>
+              <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">{{ t('Datasets & Benchmarks') }}</h2>
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-3 text-xs font-medium">
-              <RouterLink to="/datasets" class="text-accent hover:underline no-underline">Datasets</RouterLink>
-              <RouterLink to="/benchmarks" class="text-accent hover:underline no-underline">Benchmarks</RouterLink>
+              <RouterLink to="/datasets" class="text-accent hover:underline no-underline">{{ t('Datasets') }}</RouterLink>
+              <RouterLink to="/benchmarks" class="text-accent hover:underline no-underline">{{ t('Benchmarks') }}</RouterLink>
             </div>
           </div>
 
@@ -495,7 +495,7 @@ function modelLink(m: ModelItem) {
           </div>
           <EmptyState
             v-else-if="recentDatasets.length === 0 && recentBenchmarks.length === 0"
-            title="No datasets or benchmarks published yet"
+            :title="t('No datasets or benchmarks published yet')"
           />
           <div v-else class="rounded-2xl border border-subtle bg-page divide-y divide-subtle overflow-hidden">
             <RouterLink
@@ -517,7 +517,7 @@ function modelLink(m: ModelItem) {
                   <p class="line-clamp-2 text-xs text-sqa-text-secondary m-0 leading-relaxed">{{ ds.summary || ds.domain }}</p>
                 </div>
               </div>
-              <Badge :variant="getTagVariant('dataset')" size="sm" class="shrink-0">Dataset</Badge>
+              <Badge :variant="getTagVariant('dataset')" size="sm" class="shrink-0">{{ t('Dataset') }}</Badge>
             </RouterLink>
 
             <RouterLink
@@ -537,11 +537,11 @@ function modelLink(m: ModelItem) {
                 <div class="min-w-0 flex-1 space-y-0.5">
                   <p class="text-base font-medium text-sqa-text-primary m-0 leading-snug">{{ bm.title }}</p>
                   <p class="line-clamp-2 text-xs text-sqa-text-secondary m-0 leading-relaxed">
-                    {{ bm.metric_name }} ({{ bm.submission_count }} submissions) · {{ bm.task_type }}
+                    {{ bm.metric_name }} ({{ bm.submission_count }} {{ t('submissions') }}) · {{ bm.task_type }}
                   </p>
                 </div>
               </div>
-              <Badge :variant="getTagVariant('benchmark')" size="sm" class="shrink-0">Benchmark</Badge>
+              <Badge :variant="getTagVariant('benchmark')" size="sm" class="shrink-0">{{ t('Benchmark') }}</Badge>
             </RouterLink>
           </div>
         </section>

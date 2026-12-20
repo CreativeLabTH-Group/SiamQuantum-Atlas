@@ -1,4 +1,5 @@
 import type { GeoItem } from '@/api/queries'
+import { t } from '@/composables/useLocale'
 
 export const DOMAIN_LABELS: Record<string, string> = {
   quantum_computing: 'Quantum Computing',
@@ -76,7 +77,46 @@ const KNOWN_PLACES = [
 
 export function countryLabel(code?: string | null) {
   if (!code) return ''
-  return COUNTRY_LABELS[code] ?? code
+  switch (code) {
+    case 'TH': return t('Thailand')
+    case 'US': return t('United States')
+    case 'GB': return t('United Kingdom')
+    case 'CN': return t('China')
+    case 'JP': return t('Japan')
+    case 'SG': return t('Singapore')
+    case 'DE': return t('Germany')
+    case 'KR': return t('South Korea')
+    case 'AU': return t('Australia')
+    case 'IN': return t('India')
+    case 'FR': return t('France')
+    case 'CA': return t('Canada')
+    case 'NL': return t('Netherlands')
+    case 'CH': return t('Switzerland')
+    case 'SE': return t('Sweden')
+    case 'IL': return t('Israel')
+    default: return COUNTRY_LABELS[code] ?? code
+  }
+}
+
+function placeLabel(name: string): string {
+  switch (name) {
+    case 'Bangkok': return t('Bangkok')
+    case 'Nonthaburi': return t('Nonthaburi')
+    case 'Pathum Thani': return t('Pathum Thani')
+    case 'Samut Prakan': return t('Samut Prakan')
+    case 'Ayutthaya': return t('Ayutthaya')
+    case 'Saraburi': return t('Saraburi')
+    case 'Nakhon Ratchasima': return t('Nakhon Ratchasima')
+    case 'Khon Kaen': return t('Khon Kaen')
+    case 'Chiang Mai': return t('Chiang Mai')
+    case 'Chiang Rai': return t('Chiang Rai')
+    case 'Phitsanulok': return t('Phitsanulok')
+    case 'Chonburi': return t('Chonburi')
+    case 'Rayong': return t('Rayong')
+    case 'Songkhla': return t('Songkhla')
+    case 'Phuket': return t('Phuket')
+    default: return name
+  }
 }
 
 export function nearestPlaceLabel(lat: number, lng: number) {
@@ -89,7 +129,7 @@ export function nearestPlaceLabel(lat: number, lng: number) {
     }
   }
 
-  return nearest?.name ?? ''
+  return nearest ? placeLabel(nearest.name) : ''
 }
 
 export interface GeoFilters {
@@ -211,7 +251,7 @@ export function aggregateGeoClusters(items: GeoItem[]) {
       city ??
       region ??
       (!exact && country
-        ? `${countryLabel(country)} centroid`
+        ? t('{country} (approximate centroid)', { country: countryLabel(country) })
         : nearestPlace || `${lat.toFixed(2)}°, ${lng.toFixed(2)}°`)
 
     clusters.push({

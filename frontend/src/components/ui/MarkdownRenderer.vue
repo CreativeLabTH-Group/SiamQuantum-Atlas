@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/composables/useLocale'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { marked, type Tokens } from 'marked'
@@ -69,7 +70,7 @@ function buildRenderer() {
     if (depth === 2 || depth === 3) {
       const slug = slugFor(stripTags(innerHtml))
       const anchorBtn = props.headingAnchors
-        ? `<button type="button" class="sqa-heading-anchor" data-copy-anchor="${escapeHtml(slug)}" aria-label="Copy link to section" title="Copy link">${LINK_ICON_SVG}</button>`
+        ? `<button type="button" class="sqa-heading-anchor" data-copy-anchor="${escapeHtml(slug)}" aria-label="${escapeHtml(t('Copy link to section'))}" title="${escapeHtml(t('Copy link'))}">${LINK_ICON_SVG}</button>`
         : ''
       return `<h${depth} id="${escapeHtml(slug)}" class="sqa-heading scroll-mt-24">${innerHtml}${anchorBtn}</h${depth}>\n`
     }
@@ -93,7 +94,7 @@ function buildRenderer() {
       '<div class="sqa-code-block">',
       '  <div class="sqa-code-header">',
       `    ${langLabel}`,
-      '    <button type="button" class="sqa-code-copy rounded-full" data-copy-code aria-label="Copy code">Copy</button>',
+      `    <button type="button" class="sqa-code-copy rounded-full" data-copy-code aria-label="${escapeHtml(t('Copy code'))}">${escapeHtml(t('Copy'))}</button>`,
       '  </div>',
       `  <pre class="sqa-code-pre font-mono overflow-x-auto"><code${langClass}>${escapedCode}</code></pre>`,
       '</div>\n',
@@ -112,9 +113,9 @@ function buildRenderer() {
         const rest = calloutMatch[3]
         const contentHtml = `${firstParagraph ? `<p>${firstParagraph}</p>` : ''}${rest}`
         const label =
-          kind === 'note' ? 'Note' : kind === 'tip' ? 'Tip' : 'Warning'
+          kind === 'note' ? t('Note') : kind === 'tip' ? t('Tip') : t('Warning')
 
-        return `<div class="sqa-callout sqa-callout--${kind}" data-callout="${kind}"><div class="sqa-callout-label">${label}</div><div class="sqa-callout-body">${contentHtml}</div></div>\n`
+        return `<div class="sqa-callout sqa-callout--${kind}" data-callout="${kind}"><div class="sqa-callout-label">${escapeHtml(label)}</div><div class="sqa-callout-body">${contentHtml}</div></div>\n`
       }
     }
     return `<blockquote>\n${bodyHtml}</blockquote>\n`
@@ -261,10 +262,10 @@ function handleContainerClick(event: MouseEvent) {
     const block = copyCodeBtn.closest('.sqa-code-block')
     const codeText = block?.querySelector('pre code')?.textContent ?? ''
     void copyText(codeText).then(() => {
-      copyCodeBtn.textContent = 'Copied'
+      copyCodeBtn.textContent = t('Copied')
       copyCodeBtn.dataset.copied = 'true'
       scheduleReset(copyCodeBtn, () => {
-        copyCodeBtn.textContent = 'Copy'
+        copyCodeBtn.textContent = t('Copy')
         delete copyCodeBtn.dataset.copied
       })
     })
@@ -278,10 +279,10 @@ function handleContainerClick(event: MouseEvent) {
     const url = `${window.location.origin}${window.location.pathname}${window.location.search}#${slug}`
     void copyText(url).then(() => {
       copyAnchorBtn.dataset.copied = 'true'
-      copyAnchorBtn.setAttribute('title', 'Copied')
+      copyAnchorBtn.setAttribute('title', t('Copied'))
       scheduleReset(copyAnchorBtn, () => {
         delete copyAnchorBtn.dataset.copied
-        copyAnchorBtn.setAttribute('title', 'Copy link')
+        copyAnchorBtn.setAttribute('title', t('Copy link'))
       })
     })
     window.history.replaceState(null, '', `#${slug}`)
