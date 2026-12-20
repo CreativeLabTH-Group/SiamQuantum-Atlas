@@ -29,20 +29,22 @@ defineEmits<{
       :to="to"
       :type="to ? undefined : 'button'"
       @click="$emit('click', $event)"
-      class="flex h-10 w-full items-center rounded-md text-sm font-medium no-underline transition-colors cursor-pointer border-0"
+      class="flex h-10 w-full items-center justify-start px-6 rounded-none text-[14px] font-medium no-underline transition-colors cursor-pointer border-0 focus:outline-none"
       :class="[
-        collapsed ? 'justify-center px-0' : 'gap-3 px-3',
+        collapsed ? 'gap-0' : 'gap-3',
         active
-          ? 'bg-accent-tint text-primary'
-          : 'bg-transparent text-secondary hover:bg-surface-hover hover:text-primary',
+          ? 'bg-sqa-blue-subtle text-sqa-text-primary'
+          : 'bg-transparent text-sqa-text-secondary hover:bg-sqa-surface hover:text-sqa-text-primary',
       ]"
     >
       <component
         :is="icon"
-        class="h-5 w-5 shrink-0"
-        :class="active ? 'text-accent' : 'text-secondary'"
+        class="w-5 h-5 shrink-0 text-white"
       />
-      <span v-if="!collapsed" class="truncate">{{ label }}</span>
+      <span
+        class="truncate whitespace-nowrap overflow-hidden transition-opacity duration-150"
+        :class="collapsed ? 'opacity-0 w-0 pointer-events-none' : 'opacity-100'"
+      >{{ label }}</span>
     </component>
   </AppTooltip>
 </template>

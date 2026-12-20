@@ -2,13 +2,13 @@
 import { computed } from 'vue'
 import Card from '@/components/ui/Card.vue'
 import CountTo from '@/components/ui/CountTo.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
+import PageHeroBanner from '@/components/ui/PageHeroBanner.vue'
 import PageShell from '@/components/ui/PageShell.vue'
-import QuantumCat from '@/components/visual/QuantumCat.vue'
+import Skeleton from '@/components/ui/Skeleton.vue'
 import { useStatsSummaryQuery } from '@/api/queries'
 import { lang } from '@/composables/useLocale'
 
-const { data: stats } = useStatsSummaryQuery()
+const { data: stats, isPending: statsPending } = useStatsSummaryQuery()
 const isThai = computed(() => lang.value === 'th')
 const yearRange = computed(() => {
   const range = stats.value?.year_range
@@ -95,27 +95,23 @@ const copy = computed(() =>
 <template>
   <PageShell>
     <div class="w-full space-y-8 pb-10">
-      <PageHeader :title="copy.title" :description="copy.principlesLead">
-        <template #actions>
-          <router-link
-            to="/dashboard"
-            class="inline-flex h-9 items-center justify-center rounded-sm bg-accent px-4 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
-          >
-            {{ copy.secondary }}
-          </router-link>
-        </template>
-      </PageHeader>
+      <PageHeroBanner
+        :title="copy.title"
+        :description="copy.principlesLead"
+        image="/covers/models.jpg"
+        :image-alt="copy.title"
+      />
 
       <Card padding="none" custom-class="relative overflow-hidden">
         <div class="relative flex min-h-[320px] flex-col justify-between gap-8 p-6 sm:p-8">
           <div class="relative z-10 grid gap-6 lg:grid-cols-2">
             <div>
-              <h2 class="text-lg font-semibold text-primary m-0">{{ copy.principlesTitle }}</h2>
+              <h2 class="text-xl font-medium text-primary m-0">{{ copy.principlesTitle }}</h2>
               <p class="mt-2 text-sm leading-6 text-secondary m-0">{{ copy.principlesLead }}</p>
             </div>
             <div class="space-y-3">
               <div v-for="principle in copy.principles" :key="principle.title">
-                <h3 class="text-sm font-semibold text-primary m-0">{{ principle.title }}</h3>
+                <h3 class="text-base font-medium text-primary m-0">{{ principle.title }}</h3>
                 <p class="mt-1 text-xs leading-5 text-secondary m-0">{{ principle.description }}</p>
               </div>
             </div>
@@ -126,37 +122,39 @@ const copy = computed(() =>
               <span v-for="(line, index) in copy.titleLines" :key="index" class="block">{{ line }}</span>
             </p>
           </div>
-
-          <div class="pointer-events-none absolute bottom-0 right-4 z-0 h-[200px] w-[200px] opacity-85 sm:h-[240px] sm:w-[240px]">
-            <QuantumCat height="100%" />
-          </div>
         </div>
       </Card>
 
       <section class="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Card padding="compact" custom-class="items-center justify-center text-center min-h-[112px]">
           <strong class="text-3xl font-semibold text-primary tabular-nums leading-none">
-            <CountTo v-if="stats" :value="stats.total_sources" :duration="1000" />
+            <Skeleton v-if="statsPending" height="h-8" width="w-24" />
+            <CountTo v-else-if="stats" :value="stats.total_sources" :duration="1000" />
             <span v-else>—</span>
           </strong>
           <span class="text-xs font-medium text-secondary">{{ copy.stats.sources }}</span>
         </Card>
         <Card padding="compact" custom-class="items-center justify-center text-center min-h-[112px]">
           <strong class="text-3xl font-semibold text-primary tabular-nums leading-none">
-            <CountTo v-if="stats" :value="stats.total_triplets" format :duration="1200" />
+            <Skeleton v-if="statsPending" height="h-8" width="w-24" />
+            <CountTo v-else-if="stats" :value="stats.total_triplets" format :duration="1200" />
             <span v-else>—</span>
           </strong>
           <span class="text-xs font-medium text-secondary">{{ copy.stats.triplets }}</span>
         </Card>
         <Card padding="compact" custom-class="items-center justify-center text-center min-h-[112px]">
           <strong class="text-3xl font-semibold text-primary tabular-nums leading-none">
-            <CountTo v-if="stats" :value="stats.geo_count" :duration="900" />
+            <Skeleton v-if="statsPending" height="h-8" width="w-24" />
+            <CountTo v-else-if="stats" :value="stats.geo_count" :duration="900" />
             <span v-else>—</span>
           </strong>
           <span class="text-xs font-medium text-secondary">{{ copy.stats.sites }}</span>
         </Card>
         <Card padding="compact" custom-class="items-center justify-center text-center min-h-[112px]">
-          <strong class="text-2xl font-semibold text-primary tabular-nums leading-none">{{ yearRange }}</strong>
+          <strong class="text-2xl font-semibold text-primary tabular-nums leading-none">
+            <Skeleton v-if="statsPending" height="h-7" width="w-28" />
+            <template v-else>{{ yearRange }}</template>
+          </strong>
           <span class="text-xs font-medium text-secondary">{{ copy.stats.span }}</span>
         </Card>
       </section>
@@ -169,7 +167,7 @@ const copy = computed(() =>
         </template>
         <div class="grid gap-4 md:grid-cols-3">
           <div v-for="step in copy.steps" :key="step.title" class="rounded-md border border-subtle bg-page p-4">
-            <h3 class="text-sm font-semibold text-primary m-0">{{ step.title }}</h3>
+            <h3 class="text-base font-medium text-primary m-0">{{ step.title }}</h3>
             <p class="mt-1.5 text-xs leading-5 text-secondary m-0">{{ step.description }}</p>
           </div>
         </div>
@@ -178,7 +176,7 @@ const copy = computed(() =>
       <Card>
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 class="text-lg font-semibold text-primary m-0">{{ copy.ctaTitle }}</h2>
+            <h2 class="text-xl font-medium text-primary m-0">{{ copy.ctaTitle }}</h2>
             <p class="mt-1 text-sm text-secondary m-0">{{ copy.ctaLead }}</p>
           </div>
           <router-link

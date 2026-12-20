@@ -2,12 +2,15 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useApprovedSubmissionsQuery, useSourcesQuery, type AdminSubmission, type SourceItem } from '@/api/queries'
+import { ListingCard } from '@/components/ui'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import FilterFab from '@/components/ui/FilterFab.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
+import PageHeroBanner from '@/components/ui/PageHeroBanner.vue'
 import PageShell from '@/components/ui/PageShell.vue'
+import SearchInput from '@/components/ui/SearchInput.vue'
+import TechLogo from '@/components/ui/TechLogo.vue'
 import SegmentedToggle from '@/components/ui/SegmentedToggle.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -185,70 +188,63 @@ function formatCount(value?: number): string {
 
 <template>
   <PageShell>
-    <PageHeader
+    <PageHeroBanner
       :title="t('Quantum Corpus Database')"
       :description="t('Raw Archive & NLP Records — Raw archive and NLP ingested records from academic journals, news, and official press releases')"
-    >
-      <template #actions>
-        <SegmentedToggle
-          class="hidden md:flex [&>button]:flex-1 md:w-auto md:[&>button]:flex-none"
-          :model-value="viewMode"
-          :options="viewOptions"
-          :aria-label="t('View mode')"
-          @update:model-value="setViewMode"
-        />
-        <router-link to="/submit-data" class="no-underline">
-          <Button variant="primary" size="sm">
-            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="17 8 12 3 7 8" />
-              <line x1="12" y1="3" x2="12" y2="15" />
-            </svg>
-            <span>{{ t('Research Input') }}</span>
-          </Button>
-        </router-link>
-        <AppTooltip :content="t('Download XLSX')" side="bottom">
-          <a
-            href="/api/export/xlsx"
-            target="_blank"
-            class="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-sm border border-subtle bg-surface text-primary no-underline transition-colors hover:bg-surface-hover"
-            :aria-label="t('Download XLSX')"
-          >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3v12" />
-              <path d="m7 10 5 5 5-5" />
-              <path d="M5 21h14" />
-            </svg>
-          </a>
-        </AppTooltip>
-      </template>
-    </PageHeader>
+      image="/covers/datasets.jpg"
+      :image-alt="t('Quantum Corpus Database')"
+    />
 
     <div class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <span class="text-[14px] font-normal text-sqa-text-muted tabular-nums">
+          {{ filteredSources.length }} {{ t('records') }}
+        </span>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <SegmentedToggle
+            class="hidden md:flex [&>button]:flex-1 md:w-auto md:[&>button]:flex-none"
+            :model-value="viewMode"
+            :options="viewOptions"
+            :aria-label="t('View mode')"
+            @update:model-value="setViewMode"
+          />
+          <router-link to="/submit-data" class="no-underline">
+            <Button variant="primary" size="sm">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>{{ t('Research Input') }}</span>
+            </Button>
+          </router-link>
+          <AppTooltip :content="t('Download XLSX')" side="bottom">
+            <a
+              href="/api/export/xlsx"
+              target="_blank"
+              class="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-sm border border-subtle bg-surface text-primary no-underline transition-colors hover:bg-surface-hover"
+              :aria-label="t('Download XLSX')"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 21h14" />
+              </svg>
+            </a>
+          </AppTooltip>
+        </div>
+      </div>
       <!-- Filters Bar -->
       <div
         class="flex flex-col gap-3 w-full sm:flex-row sm:items-center sm:justify-end"
         :class="filtersOpen ? '' : 'hidden lg:flex'"
       >
-        <div class="relative order-1 w-full max-w-[420px] sm:order-1">
-          <svg
-            class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <input
+        <div class="order-1 w-full max-w-[420px] sm:order-1">
+          <SearchInput
             v-model="searchQuery"
-            type="text"
             :placeholder="t('Search by keywords, title, author, URL...')"
-            class="h-10 w-full rounded-sm border border-subtle bg-surface pl-10 pr-4 text-sm text-primary placeholder-muted transition-colors hover:bg-surface-hover focus:border-accent focus:outline-none"
+            :aria-label="t('Search')"
           />
         </div>
 
@@ -296,7 +292,7 @@ function formatCount(value?: number): string {
               <col style="width: 70px">
               <col style="width: 112px">
             </colgroup>
-            <thead class="border-b border-subtle bg-page/60 text-muted uppercase text-[11px] font-medium">
+            <thead class="border-b border-subtle bg-page/60 text-muted text-xs font-medium">
               <tr>
                 <th class="p-3.5 pl-5">{{ t('ID') }}</th>
                 <th class="p-3.5">{{ t('Title / Subject') }}</th>
@@ -332,7 +328,7 @@ function formatCount(value?: number): string {
               >
                 <td class="p-3.5 pl-5 font-mono text-accent text-xs whitespace-nowrap">#{{ item.display_id ?? item.id }}</td>
                 <td class="p-3.5">
-                  <div class="line-clamp-2 break-words font-medium text-primary group-hover:text-accent transition-colors text-[13px] leading-snug">
+                  <div class="line-clamp-2 break-words font-medium text-primary text-[13px] leading-snug">
                     {{ item.title || item.url }}
                   </div>
                   <div v-if="item.raw_text" class="text-xs text-secondary line-clamp-1 mt-0.5">
@@ -340,16 +336,7 @@ function formatCount(value?: number): string {
                   </div>
                 </td>
                 <td class="p-3.5 whitespace-nowrap">
-                  <span
-                    class="inline-flex w-24 items-center justify-center whitespace-nowrap px-2.5 py-0.5 rounded-sm text-[11px] font-medium"
-                    :class="
-                      item.platform.toLowerCase() === 'youtube'
-                        ? 'bg-danger/15 text-danger border border-danger/30'
-                        : 'bg-page text-secondary border border-subtle'
-                    "
-                  >
-                    {{ platformName(item.platform) }}
-                  </span>
+                  <TechLogo :name="platformName(item.platform)" variant="chip" />
                 </td>
                 <td class="p-3.5 text-secondary tabular-nums whitespace-nowrap">{{ item.published_year }}</td>
                 <td class="p-3.5 text-right pr-5 whitespace-nowrap">
@@ -399,55 +386,51 @@ function formatCount(value?: number): string {
               :href="item.url"
               target="_blank"
               rel="noopener noreferrer"
-              class="group flex flex-col overflow-hidden rounded-md border border-subtle bg-surface no-underline transition-colors hover:bg-surface-hover"
+              class="group block h-full no-underline"
             >
-              <div class="relative aspect-video overflow-hidden bg-page">
-                <img
-                  v-if="item.thumb"
-                  :src="item.thumb ?? ''"
-                  :alt="item.title || t('Source thumbnail')"
-                  loading="lazy"
-                  decoding="async"
-                  class="h-full w-full object-cover"
-                  @error="markThumbFailed(item.id)"
-                />
-                <div v-else class="h-full w-full bg-page" />
-                <span
-                  class="absolute left-2.5 top-2.5 rounded-sm px-2 py-0.5 text-[11px] font-medium"
-                  :class="
-                    item.platform.toLowerCase() === 'youtube'
-                      ? 'bg-danger text-white'
-                      : 'bg-surface/95 border border-subtle text-primary'
-                  "
-                >
-                  {{ platformName(item.platform) }}
-                </span>
-                <span class="absolute right-2.5 top-2.5 rounded-sm border border-subtle bg-surface/95 px-2 py-0.5 text-[11px] tabular-nums text-primary">
-                  {{ item.published_year }}
-                </span>
-              </div>
+              <ListingCard body-class="gap-2">
+                <template #cover>
+                  <div class="relative aspect-video overflow-hidden bg-page">
+                    <img
+                      v-if="item.thumb"
+                      :src="item.thumb ?? ''"
+                      :alt="item.title || t('Source thumbnail')"
+                      loading="lazy"
+                      decoding="async"
+                      class="h-full w-full object-cover"
+                      @error="markThumbFailed(item.id)"
+                    />
+                    <div v-else class="h-full w-full bg-page" />
+                    <div class="absolute left-2.5 top-2.5">
+                      <TechLogo :name="platformName(item.platform)" variant="chip" />
+                    </div>
+                    <span class="absolute right-2.5 top-2.5 rounded-sm border border-subtle bg-surface/95 px-2 py-0.5 text-xs tabular-nums text-primary">
+                      {{ item.published_year }}
+                    </span>
+                  </div>
+                </template>
 
-              <div class="flex flex-1 flex-col gap-2 p-4">
-                <h3 class="m-0 line-clamp-2 text-sm font-semibold leading-snug text-primary transition-colors group-hover:text-accent">
+                <h3 class="m-0 line-clamp-2 text-base font-medium leading-snug text-primary">
                   {{ item.title || item.url }}
                 </h3>
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary">
                   <span class="truncate">{{ item.channel_title || hostOf(item.url) }}</span>
                   <span v-if="item.view_count" class="inline-flex items-center gap-1 text-muted tabular-nums">
                     {{ formatCount(item.view_count) }}
-                    <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="views">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="views">
                       <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
                       <circle cx="12" cy="12" r="2.5" />
                     </svg>
                   </span>
                 </div>
-                <div class="mt-auto flex items-center justify-between pt-3 border-t border-subtle">
+
+                <template #footer>
                   <span class="font-mono text-xs text-muted">#{{ item.display_id ?? item.id }}</span>
                   <span class="inline-flex items-center gap-1 text-xs font-medium text-accent">
                     {{ t('Source') }} <span aria-hidden="true">↗</span>
                   </span>
-                </div>
-              </div>
+                </template>
+              </ListingCard>
             </a>
           </div>
         </div>

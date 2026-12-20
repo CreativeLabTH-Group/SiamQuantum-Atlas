@@ -19,28 +19,97 @@ import { teamRoutes } from './routes/teams'
 import { modelRoutes } from './routes/models'
 import { courseRoutes } from './routes/courses'
 import { communityRoutes } from './routes/community'
+import { apiTokenRoutes } from './routes/apiTokens'
+import { resolveAuth } from './lib/auth'
 import type { AppEnv } from './db/client'
+
+type OriginEnv = {
+  ALLOWED_ORIGINS?: string
+  APP_ENV?: string
+  NODE_ENV?: string
+}
+
+const DEFAULT_LOCAL_ORIGIN_PATTERN = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i
+
+function isProductionEnv(env?: OriginEnv): boolean {
+  return (
+    env?.NODE_ENV === 'production' ||
+    env?.APP_ENV === 'production' ||
+    process.env.NODE_ENV === 'production' ||
+    process.env.APP_ENV === 'production'
+  )
+}
+
+function getAllowedOrigins(env?: OriginEnv): string[] {
+  const raw: string | undefined = env?.ALLOWED_ORIGINS ?? process.env.ALLOWED_ORIGINS
+  if (!raw || !raw.trim()) return []
+  return raw
+    .split(',')
+    .map((origin: string) => origin.trim())
+    .filter(Boolean)
+}
+
+function requestOriginFrom(url: string): string | null {
+  try {
+    return new URL(url).origin
+  } catch {
+    return null
+  }
+}
+
+function isOriginAllowed(origin: string, requestOrigin: string | null, env?: OriginEnv): boolean {
+  if (!origin) return false
+  if (requestOrigin && origin === requestOrigin) return true
+  if (getAllowedOrigins(env).includes(origin)) return true
+  if (!isProductionEnv(env) && DEFAULT_LOCAL_ORIGIN_PATTERN.test(origin)) return true
+  return false
+}
 
 export const app = new Hono<AppEnv>()
 
 app.use('*', logger())
-app.use('*', secureHeaders())
+app.use(
+  '*',
+  secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+  })
+)
 app.use(
   '/api/*',
   cors({
-    origin: [
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-      'http://localhost:8765',
-      'http://127.0.0.1:8765',
-      'http://localhost:8766',
-      'http://127.0.0.1:8766',
-    ],
+    origin: (origin: string, c) =>
+      isOriginAllowed(origin, requestOriginFrom(c.req.url), c.env) ? origin : null,
     credentials: true,
     allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
   })
 )
+app.use('/api/*', async (c, next) => {
+  const method = c.req.method.toUpperCase()
+  if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {
+    const origin = c.req.header('origin')
+    if (origin && !isOriginAllowed(origin, requestOriginFrom(c.req.url), c.env)) {
+      return c.json(
+        {
+          ok: false,
+          data: null,
+          error: { code: 'csrf_origin_denied', message: 'Origin not allowed.' },
+        },
+        403
+      )
+    }
+  }
+  await next()
+})
+
+app.use('/api/*', async (c, next) => {
+  const auth = await resolveAuth(c)
+  if (auth instanceof Response) return auth
+  await next()
+})
 
 app.get('/', (c) => c.text('SiamQuantum Atlas Hono API'))
 app.get('/healthz', (c) =>
@@ -53,6 +122,7 @@ app.get('/healthz', (c) =>
 
 app.route('/api', publicRoutes)
 app.route('/api', authRoutes)
+app.route('/api', apiTokenRoutes)
 app.route('/api', avatarRoutes)
 app.route('/api', submissionRoutes)
 app.route('/api', datasetRoutes)
@@ -75,11 +145,14 @@ app.notFound((c) =>
 
 app.onError((error, c) => {
   console.error(error)
+  const message = isProductionEnv(c.env)
+    ? 'Internal server error'
+    : error.message || 'Internal server error'
   return c.json(
     {
       ok: false,
       data: null,
-      error: { code: 'internal_error', message: error.message || 'Internal server error' },
+      error: { code: 'internal_error', message },
     },
     500
   )

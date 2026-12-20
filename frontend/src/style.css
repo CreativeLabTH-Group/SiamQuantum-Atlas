@@ -5,41 +5,163 @@
 :root {
   color-scheme: dark;
 
-  /* Backgrounds */
-  --bg-page: #0b111b;
-  --bg-surface: #111927;
-  --bg-surface-hover: #172234;
+  /* CI v2.0 — Canvas, Surfaces & Borders */
+  --sqa-sidebar: #080F1B;
+  --sqa-canvas: #080F1B;
+  --sqa-surface: #080F1B;
+  --sqa-surface-card: #0F1B2E;
+  --sqa-surface-elevated: #132038;
+  --sqa-surface-hover: #172742;
+  --sqa-border: #1F304D;
+  --sqa-border-strong: #2B3F63;
 
-  /* Border */
-  --border-subtle: #1f2b3d;
+  /* CI v2.0 — Text */
+  --sqa-text-primary: #F1F5F9;
+  --sqa-text-secondary: #94A3B8;
+  --sqa-text-muted: #64748B;
 
-  /* Text */
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  /* CI v2.0 — 30% Siam Blue */
+  --sqa-blue: #329DD2;
+  --sqa-blue-hover: #2888B8;
+  --sqa-blue-active: #22759E;
+  --sqa-blue-subtle: rgba(50, 157, 210, 0.12);
 
-  /* Accent & semantic */
-  --accent: #329dd2;
-  --accent-hover: #2888b8;
-  --accent-tint: rgba(50, 157, 210, 0.14);
-  --danger: #ef4444;
-  --success: #10b981;
+  /* CI v2.0 — 10% Signal Orange */
+  --sqa-orange: #FF4C2B;
+  --sqa-orange-hover: #E04022;
+  --sqa-orange-active: #C4351A;
+  --sqa-orange-subtle: rgba(255, 76, 43, 0.14);
 
-  /* Radii */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  /* CI v2.0 — Semantic Status (status only) */
+  --sqa-success: #10B981;
+  --sqa-warning: #F59E0B;
+  --sqa-danger: #EF4444;
+  --sqa-danger-subtle: rgba(239, 68, 68, 0.15);
+  --sqa-danger-border: rgba(239, 68, 68, 0.35);
+  --sqa-danger-hover: rgba(239, 68, 68, 0.25);
 
-  /* Shadow (menus & popovers only) */
-  --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.35);
+  /* CI v2.0 — Typography */
+  --sqa-font-sans: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+  --sqa-font-mono: "JetBrains Mono", monospace;
+  --sqa-text-home-h1: 44px;
+  --sqa-text-page-h1: 36px;
+  --sqa-text-home-h2: 32px;
+  --sqa-text-h2: 20px;
+  --sqa-text-h3: 18px;
+  --sqa-text-card-title: 16px;
+  --sqa-text-body: 14px;
+  --sqa-text-meta: 12px;
+  --sqa-text-stat: 24px;
+
+  /* CI v2.0 — Spacing, Radii, Layout & Overlay Shadow */
+  --sqa-space-unit: 4px;
+  --sqa-space-10: 40px;
+  --sqa-section-gap: 44px;
+  --sqa-radius-sm: 6px;
+  --sqa-radius-md: 10px;
+  --sqa-radius-lg: 14px;
+  --sqa-container-max: 1120px;
+  --sqa-sidebar-expanded: 240px;
+  --sqa-sidebar-collapsed: 64px;
+  --sqa-topbar-height: 56px;
+  --sqa-shadow-overlay: 0 4px 16px rgba(0, 0, 0, 0.35);
+
+  /* Semantic aliases mapped to --sqa-* tokens */
+  --bg-page: var(--sqa-canvas);
+  --bg-surface: var(--sqa-surface);
+  --bg-surface-card: var(--sqa-surface-card);
+  --bg-surface-elevated: var(--sqa-surface-elevated);
+  --bg-surface-hover: var(--sqa-surface-hover);
+  --border-subtle: var(--sqa-border);
+  --border-strong: var(--sqa-border-strong);
+  --text-primary: var(--sqa-text-primary);
+  --text-secondary: var(--sqa-text-secondary);
+  --text-muted: var(--sqa-text-muted);
+  --accent: var(--sqa-blue);
+  --accent-hover: var(--sqa-blue-hover);
+  --accent-tint: var(--sqa-blue-subtle);
+  --danger: var(--sqa-danger);
+  --success: var(--sqa-success);
+  --radius-sm: var(--sqa-radius-sm);
+  --radius-md: var(--sqa-radius-md);
+  --radius-lg: var(--sqa-radius-lg);
+  --shadow-popover: var(--sqa-shadow-overlay);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  text-transform: none;
+}
+
+h1 {
+  font-size: 36px;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 767px) {
+  h1 {
+    font-size: 28px;
+  }
+}
+
+h2 {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 body {
-  background-color: var(--bg-page);
-  color: var(--text-primary);
-  font-family: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+  background-color: var(--sqa-canvas);
+  color: var(--sqa-text-primary);
+  font-family: var(--sqa-font-sans);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+/* CI v2.0 — Decluttered utility classes */
+.sqa-topbar {
+  background-color: var(--sqa-canvas);
+  border-bottom: 1px solid transparent;
+  transition: border-color 150ms ease;
+}
+
+.sqa-topbar--scrolled {
+  border-bottom-color: var(--sqa-border);
+}
+
+.sqa-stat-item {
+  border-left: 1px solid var(--sqa-border);
+  padding-left: 20px;
+}
+
+.sqa-stat-item:first-child {
+  border-left: none;
+  padding-left: 0;
+}
+
+.sqa-discussion-row {
+  background-color: transparent;
+  border-bottom: 1px solid var(--sqa-border);
+  transition: background-color 150ms ease;
+}
+
+.sqa-discussion-row:hover {
+  background-color: rgba(15, 25, 43, 0.6);
+}
+
+.sqa-progress-track {
+  height: 5px;
+  width: 100%;
+  border-radius: 9999px;
+  background-color: var(--sqa-surface-elevated);
+  overflow: hidden;
+}
+
+.sqa-progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background-color: var(--sqa-blue);
 }
 
 /* Custom scrollbars */
@@ -67,4 +189,11 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Force all currentColor SVG icon strokes to white */
+svg[stroke="currentColor"],
+svg[stroke="currentColor"] *:not([stroke="none"]),
+svg *[stroke="currentColor"]:not([stroke="none"]) {
+  stroke: #ffffff;
 }

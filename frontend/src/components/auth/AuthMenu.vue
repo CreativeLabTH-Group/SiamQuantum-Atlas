@@ -1,22 +1,39 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import {
   useAuthConfigQuery,
   useAuthUserQuery,
+  useForgotPasswordMutation,
   useLocalLoginMutation,
   useLocalLogoutMutation,
   useLocalRegisterMutation,
+  useResetPasswordMutation,
 } from '@/api/queries'
 import Alert from '@/components/ui/Alert.vue'
 import Button from '@/components/ui/Button.vue'
+import GoogleSignInButton from '@/components/auth/GoogleSignInButton.vue'
 import { t } from '@/composables/useLocale'
 
-const props = withDefaults(defineProps<{ variant?: 'default' | 'profile' | 'cta'; autoOpen?: boolean; hideTrigger?: boolean }>(), {
-  variant: 'default',
-  autoOpen: false,
-  hideTrigger: false,
-})
+type AuthMode = 'login' | 'register' | 'forgot' | 'reset'
+
+const props = withDefaults(
+  defineProps<{
+    variant?: 'default' | 'profile' | 'cta'
+    autoOpen?: boolean
+    hideTrigger?: boolean
+    initialMode?: AuthMode
+    initialToken?: string
+  }>(),
+  {
+    variant: 'default',
+    autoOpen: false,
+    hideTrigger: false,
+    initialMode: 'login',
+    initialToken: '',
+  }
+)
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 
@@ -26,12 +43,31 @@ const { data: authConfig } = useAuthConfigQuery()
 const loginMutation = useLocalLoginMutation()
 const registerMutation = useLocalRegisterMutation()
 const logoutMutation = useLocalLogoutMutation()
+const forgotMutation = useForgotPasswordMutation()
+const resetMutation = useResetPasswordMutation()
 
 const storedEmail =
   typeof localStorage !== 'undefined' ? localStorage.getItem('sq_remember_email') ?? '' : ''
 
 const showLoginModal = ref(false)
-const mode = ref<'login' | 'register'>('login')
+const mode = ref<AuthMode>(props.initialMode)
+const resetToken = ref(props.initialToken)
+const hasPrefilledToken = ref(Boolean(props.initialToken))
+
+watch(
+  () => props.initialMode,
+  (nextMode) => {
+    mode.value = nextMode
+  }
+)
+
+watch(
+  () => props.initialToken,
+  (nextToken) => {
+    resetToken.value = nextToken ?? ''
+    hasPrefilledToken.value = Boolean(nextToken)
+  }
+)
 const loginEmail = ref(storedEmail)
 const rememberEmail = ref(Boolean(storedEmail))
 const loginPassword = ref('')
@@ -39,6 +75,8 @@ const confirmPassword = ref('')
 const fullName = ref('')
 const username = ref('')
 const loginError = ref('')
+const infoMessage = ref('')
+const successMessage = ref('')
 const isLoggingIn = ref(false)
 const showPassword = ref(false)
 const showConfirmPassword = ref(false)
@@ -47,70 +85,17 @@ onMounted(() => {
   if (props.autoOpen) showLoginModal.value = true
 })
 
-const googleButton = ref<HTMLElement | null>(null)
-const googleClientId = ref('')
-let googleScriptPromise: Promise<void> | null = null
+const googleClientId = computed(() => authConfig.value?.google_client_id ?? '')
 
-function loadGoogleScript(): Promise<void> {
-  if (typeof window === 'undefined') return Promise.resolve()
-  if ((window as any).google?.accounts?.id) return Promise.resolve()
-  if (!googleScriptPromise) {
-    googleScriptPromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script')
-      script.src = 'https://accounts.google.com/gsi/client'
-      script.async = true
-      script.defer = true
-      script.onload = () => resolve()
-      script.onerror = () => reject(new Error('Failed to load Google Identity Services'))
-      document.head.appendChild(script)
-    })
-  }
-  return googleScriptPromise
-}
-
-async function renderGoogleButton() {
-  if (!googleClientId.value || !googleButton.value) return
-  try {
-    await loadGoogleScript()
-    const google = (window as any).google
-    if (!google?.accounts?.id) return
-    google.accounts.id.initialize({
-      client_id: googleClientId.value,
-      callback: handleGoogleCredential,
-      ux_mode: 'popup',
-    })
-    google.accounts.id.renderButton(googleButton.value, {
-      theme: 'outline',
-      size: 'large',
-      shape: 'pill',
-      text: 'continue_with',
-      width: 320,
-    })
-  } catch {
-    // Fall back to email sign-in when Google Identity Services is unavailable.
-  }
-}
-
-watch(
-  [authConfig, showLoginModal],
-  () => {
-    googleClientId.value = (authConfig.value as { google_client_id?: string } | undefined)?.google_client_id ?? ''
-    if (showLoginModal.value) {
-      void nextTick(() => renderGoogleButton())
-    }
-  },
-  { immediate: true }
-)
-
-async function handleGoogleCredential(response: { credential?: string }) {
-  if (!response?.credential) return
+async function handleGoogleCredential(credential: string) {
+  if (!credential) return
   isLoggingIn.value = true
   loginError.value = ''
   try {
     const res = await fetch('/api/auth/google', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential: response.credential }),
+      body: JSON.stringify({ credential }),
     })
     const json = await res.json().catch(() => null)
     if (!res.ok || !json?.ok) {
@@ -130,14 +115,85 @@ const displayName = computed(
   () => user.value?.display_name || user.value?.email?.split('@')[0] || 'Researcher'
 )
 
-async function handleLogin() {
-  if (!loginEmail.value) return
+async function handleForgotSubmit() {
+  const email = loginEmail.value.trim()
+  if (!email) return
+  isLoggingIn.value = true
+  loginError.value = ''
+  infoMessage.value = ''
+  successMessage.value = ''
+  try {
+    const res = await forgotMutation.mutateAsync({ email })
+    if (res.reset_token) {
+      resetToken.value = res.reset_token
+      hasPrefilledToken.value = true
+      mode.value = 'reset'
+    } else {
+      hasPrefilledToken.value = false
+      infoMessage.value = t('Check your email for a reset link.')
+    }
+  } catch (err: unknown) {
+    loginError.value = err instanceof Error ? err.message : t('Failed to send reset instructions')
+  } finally {
+    isLoggingIn.value = false
+  }
+}
+
+async function handleResetSubmit() {
+  const token = resetToken.value.trim()
+  if (!token) {
+    loginError.value = t('Reset token is required')
+    return
+  }
+  if (loginPassword.value.length < 6) {
+    loginError.value = t('Password must be at least 6 characters')
+    return
+  }
   if (loginPassword.value !== confirmPassword.value) {
     loginError.value = t('Passwords do not match')
     return
   }
   isLoggingIn.value = true
   loginError.value = ''
+  infoMessage.value = ''
+  successMessage.value = ''
+  try {
+    await resetMutation.mutateAsync({
+      token,
+      password: loginPassword.value,
+    })
+    mode.value = 'login'
+    loginPassword.value = ''
+    confirmPassword.value = ''
+    resetToken.value = ''
+    showPassword.value = false
+    showConfirmPassword.value = false
+    successMessage.value = t('Password updated. Sign in with your new password.')
+  } catch (err: unknown) {
+    loginError.value = err instanceof Error ? err.message : t('Failed to reset password')
+  } finally {
+    isLoggingIn.value = false
+  }
+}
+
+async function handleLogin() {
+  if (mode.value === 'forgot') {
+    await handleForgotSubmit()
+    return
+  }
+  if (mode.value === 'reset') {
+    await handleResetSubmit()
+    return
+  }
+  if (!loginEmail.value) return
+  if (mode.value === 'register' && loginPassword.value !== confirmPassword.value) {
+    loginError.value = t('Passwords do not match')
+    return
+  }
+  isLoggingIn.value = true
+  loginError.value = ''
+  infoMessage.value = ''
+  successMessage.value = ''
   try {
     if (mode.value === 'register') {
       await registerMutation.mutateAsync({
@@ -164,7 +220,29 @@ async function handleLogin() {
 }
 
 function handleForgotPassword() {
-  loginError.value = t('Password reset is not available yet.')
+  mode.value = 'forgot'
+  loginError.value = ''
+  infoMessage.value = ''
+  successMessage.value = ''
+}
+
+function goToResetMode() {
+  mode.value = 'reset'
+  hasPrefilledToken.value = Boolean(resetToken.value.trim())
+  loginError.value = ''
+  infoMessage.value = ''
+  successMessage.value = ''
+}
+
+function backToSignIn() {
+  mode.value = 'login'
+  loginError.value = ''
+  infoMessage.value = ''
+  successMessage.value = ''
+  loginPassword.value = ''
+  confirmPassword.value = ''
+  showPassword.value = false
+  showConfirmPassword.value = false
 }
 
 function closeModal() {
@@ -173,8 +251,12 @@ function closeModal() {
 }
 
 function openAuth() {
-  mode.value = 'login'
+  mode.value = props.initialMode
+  resetToken.value = props.initialToken ?? ''
+  hasPrefilledToken.value = Boolean(props.initialToken)
   loginError.value = ''
+  infoMessage.value = ''
+  successMessage.value = ''
   showPassword.value = false
   showConfirmPassword.value = false
   showLoginModal.value = true
@@ -183,6 +265,8 @@ function openAuth() {
 function switchMode() {
   mode.value = mode.value === 'login' ? 'register' : 'login'
   loginError.value = ''
+  infoMessage.value = ''
+  successMessage.value = ''
   loginEmail.value = ''
   loginPassword.value = ''
   confirmPassword.value = ''
@@ -205,9 +289,21 @@ async function handleLogout() {
       <span class="hidden max-w-[160px] truncate text-xs text-secondary sm:inline">
         {{ t('Welcome ') }}<span class="font-semibold text-primary">{{ displayName }}</span>
       </span>
+      <RouterLink
+        :to="user.handle ? '/u/' + encodeURIComponent(user.handle) : '/profile'"
+        class="rounded-sm border border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-secondary transition-colors hover:border-accent/40 hover:text-primary"
+      >
+        {{ t('Your profile') }}
+      </RouterLink>
+      <RouterLink
+        to="/settings/profile"
+        class="rounded-sm border border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-secondary transition-colors hover:border-accent/40 hover:text-primary"
+      >
+        {{ t('Settings') }}
+      </RouterLink>
       <button
         type="button"
-        class="flex h-8 w-8 items-center justify-center rounded-sm border border-subtle bg-surface text-secondary transition-colors hover:border-danger/40 hover:bg-danger/15 hover:text-danger cursor-pointer"
+        class="flex h-8 w-8 items-center justify-center rounded-full border border-subtle bg-surface text-secondary transition-colors hover:border-danger/40 hover:bg-danger/15 hover:text-danger cursor-pointer"
         :aria-label="t('Sign Out')"
         :title="t('Sign Out')"
         @click="handleLogout"
@@ -261,7 +357,7 @@ async function handleLogout() {
           <button
             type="button"
             :aria-label="t('Close')"
-            class="absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-sm border border-subtle bg-page text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+            class="absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-subtle bg-page text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
             @click="closeModal"
           >
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -270,6 +366,18 @@ async function handleLogout() {
           </button>
 
           <div class="relative hidden h-full min-h-0 flex-col justify-between overflow-hidden border-r border-subtle bg-page p-8 text-primary lg:flex xl:p-10">
+            <img
+              src="/hero-aurora-1200.webp"
+              srcset="/hero-aurora-1200.webp 1x, /hero-aurora-2400.webp 2x"
+              alt=""
+              aria-hidden="true"
+              class="absolute inset-0 h-full w-full object-cover object-center pointer-events-none select-none"
+              width="1200"
+              height="900"
+              decoding="async"
+            />
+            <div class="absolute inset-0 auth-hero-scrim" aria-hidden="true" />
+
             <div class="relative z-10">
               <img
                 src="/SQAlogo.png"
@@ -301,18 +409,44 @@ async function handleLogout() {
               />
 
               <h2 id="login-modal-title" class="m-0 text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
-                {{ mode === 'register' ? t('Sign up') : t('Sign In') }}
+                {{
+                  mode === 'register'
+                    ? t('Sign up')
+                    : mode === 'forgot'
+                      ? t('Forgot password')
+                      : mode === 'reset'
+                        ? t('Reset password')
+                        : t('Sign In')
+                }}
               </h2>
               <p class="mt-2 text-sm leading-6 text-secondary">
-                {{ mode === 'register' ? t('Free signup and workspace setup in under 2 minutes.') : t('Sign in to access your corpus and AI quality workspace.') }}
+                {{
+                  mode === 'register'
+                    ? t('Free signup and workspace setup in under 2 minutes.')
+                    : mode === 'forgot'
+                      ? t('Enter your email to receive password reset instructions.')
+                      : mode === 'reset'
+                        ? t('Enter your reset token and choose a new password.')
+                        : t('Sign in to access your corpus and AI quality workspace.')
+                }}
               </p>
 
               <Alert v-if="loginError" variant="danger" class="mt-5">
                 {{ loginError }}
               </Alert>
+              <Alert v-if="successMessage" variant="success" class="mt-5">
+                {{ successMessage }}
+              </Alert>
+              <Alert v-if="infoMessage" variant="info" class="mt-5">
+                {{ infoMessage }}
+              </Alert>
 
-              <div v-if="googleClientId" class="mt-6">
-                <div ref="googleButton" class="flex w-full justify-center overflow-hidden rounded-md" />
+              <div v-if="googleClientId && (mode === 'login' || mode === 'register')" class="mt-6">
+                <GoogleSignInButton
+                  :client-id="googleClientId"
+                  class="mx-auto"
+                  @credential="handleGoogleCredential"
+                />
                 <div class="mt-5 flex items-center gap-3 text-xs font-medium text-muted">
                   <span class="h-px flex-1 bg-subtle" />
                   {{ t('or continue with email') }}
@@ -321,6 +455,153 @@ async function handleLogout() {
               </div>
 
               <form @submit.prevent="handleLogin" class="mt-6 space-y-4">
+                <template v-if="mode === 'forgot'">
+                  <div>
+                    <label for="forgot-email" class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Email') }}</label>
+                    <input
+                      id="forgot-email"
+                      v-model="loginEmail"
+                      type="email"
+                      name="email"
+                      autocomplete="email"
+                      required
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                      placeholder="you@company.com"
+                    />
+                  </div>
+
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    class="w-full h-10"
+                    :disabled="isLoggingIn"
+                  >
+                    <span v-if="isLoggingIn" class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span>{{ isLoggingIn ? t('Sending...') : t('Send reset instructions') }}</span>
+                  </Button>
+
+                  <div class="space-y-1 pt-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      class="w-full"
+                      @click="goToResetMode"
+                    >
+                      {{ t('Have a reset token? Enter it') }}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      class="w-full"
+                      @click="backToSignIn"
+                    >
+                      {{ t('Back to sign in') }}
+                    </Button>
+                  </div>
+                </template>
+
+                <template v-else-if="mode === 'reset'">
+                  <div v-if="!hasPrefilledToken">
+                    <label for="reset-token" class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Reset token') }}</label>
+                    <input
+                      id="reset-token"
+                      v-model="resetToken"
+                      type="text"
+                      name="reset-token"
+                      autocomplete="one-time-code"
+                      required
+                      class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                      :placeholder="t('Paste reset token')"
+                    />
+                  </div>
+                  <div>
+                    <label for="reset-password" class="mb-1.5 block text-xs font-medium text-secondary">{{ t('New password') }}</label>
+                    <div class="relative">
+                      <input
+                        id="reset-password"
+                        v-model="loginPassword"
+                        :type="showPassword ? 'text' : 'password'"
+                        name="new-password"
+                        autocomplete="new-password"
+                        minlength="6"
+                        required
+                        class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                        :placeholder="t('At least 6 characters')"
+                      />
+                      <button
+                        type="button"
+                        class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                        :aria-label="showPassword ? t('Hide password') : t('Show password')"
+                        @click="showPassword = !showPassword"
+                      >
+                        <svg v-if="!showPassword" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+                          <circle cx="12" cy="12" r="2.5" />
+                        </svg>
+                        <svg v-else class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="m3 3 18 18" />
+                          <path d="M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.1 3.8" />
+                          <path d="M6.2 6.7A17.4 17.4 0 0 0 2 12s3.5 6 10 6a10.7 10.7 0 0 0 4.4-.9" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="reset-confirm-password" class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Confirm new password') }}</label>
+                    <div class="relative">
+                      <input
+                        id="reset-confirm-password"
+                        v-model="confirmPassword"
+                        :type="showConfirmPassword ? 'text' : 'password'"
+                        name="confirm-new-password"
+                        autocomplete="new-password"
+                        minlength="6"
+                        required
+                        class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 pr-11 text-sm text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+                        :placeholder="t('Re-enter your new password')"
+                      />
+                      <button
+                        type="button"
+                        class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                        :aria-label="showConfirmPassword ? t('Hide password') : t('Show password')"
+                        @click="showConfirmPassword = !showConfirmPassword"
+                      >
+                        <svg v-if="!showConfirmPassword" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+                          <circle cx="12" cy="12" r="2.5" />
+                        </svg>
+                        <svg v-else class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="m3 3 18 18" />
+                          <path d="M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.1 3.8" />
+                          <path d="M6.2 6.7A17.4 17.4 0 0 0 2 12s3.5 6 10 6a10.7 10.7 0 0 0 4.4-.9" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    class="w-full h-10"
+                    :disabled="isLoggingIn"
+                  >
+                    <span v-if="isLoggingIn" class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span>{{ isLoggingIn ? t('Updating password...') : t('Reset password') }}</span>
+                  </Button>
+
+                  <div class="pt-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      class="w-full"
+                      @click="backToSignIn"
+                    >
+                      {{ t('Back to sign in') }}
+                    </Button>
+                  </div>
+                </template>
+
+                <template v-else>
                 <template v-if="mode === 'register'">
                   <div>
                     <label for="login-fullname" class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Full name') }}</label>
@@ -376,7 +657,7 @@ async function handleLogout() {
                     />
                     <button
                       type="button"
-                      class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                      class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                       :aria-label="showPassword ? t('Hide password') : t('Show password')"
                       @click="showPassword = !showPassword"
                     >
@@ -392,7 +673,7 @@ async function handleLogout() {
                     </button>
                   </div>
                 </div>
-                <div>
+                <div v-if="mode === 'register'">
                   <label for="login-confirm-password" class="mb-1.5 block text-xs font-medium text-secondary">{{ t('Confirm password') }}</label>
                   <div class="relative">
                     <input
@@ -407,7 +688,7 @@ async function handleLogout() {
                     />
                     <button
                       type="button"
-                      class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                      class="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                       :aria-label="showConfirmPassword ? t('Hide password') : t('Show password')"
                       @click="showConfirmPassword = !showConfirmPassword"
                     >
@@ -463,6 +744,7 @@ async function handleLogout() {
                     {{ mode === 'register' ? t('Already have an account? Sign in') : t('Don’t have an account? Sign up free') }}
                   </Button>
                 </div>
+                </template>
               </form>
 
               <p class="mt-6 flex items-center justify-center gap-2 text-[11px] text-muted">
@@ -476,3 +758,22 @@ async function handleLogout() {
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+.auth-hero-scrim {
+  background:
+    radial-gradient(
+      120% 90% at 0% 50%,
+      color-mix(in srgb, var(--sqa-canvas) 55%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--sqa-canvas) 92%, transparent) 0%,
+      color-mix(in srgb, var(--sqa-canvas) 32%, transparent) 30%,
+      color-mix(in srgb, var(--sqa-canvas) 10%, transparent) 52%,
+      color-mix(in srgb, var(--sqa-canvas) 82%, transparent) 78%,
+      color-mix(in srgb, var(--sqa-canvas) 100%, transparent) 100%
+    );
+}
+</style>

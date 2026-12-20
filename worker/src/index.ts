@@ -15,6 +15,11 @@ interface D1Database {
   prepare(query: string): D1Statement
 }
 
+interface KVNamespaceLike {
+  get(key: string): Promise<string | null>
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
+}
+
 interface AssetsFetcher {
   fetch(request: Request): Promise<Response>
 }
@@ -28,6 +33,12 @@ export interface Env {
   DB: D1Database
   ASSETS: AssetsFetcher
   STORAGE?: unknown
+  RATE_LIMIT_KV?: KVNamespaceLike
+  APP_ENV?: string
+  APP_URL?: string
+  ALLOWED_ORIGINS?: string
+  RESEND_API_KEY?: string
+  EMAIL_FROM?: string
   YOUTUBE_API_KEY?: string
   OPENCODE_API_KEY?: string
   GDELT_BASE_URL?: string
@@ -90,7 +101,7 @@ export default {
     const asset = await env.ASSETS.fetch(request)
     if (asset.status !== 404) return asset
 
-    const indexUrl = new URL('/index.html', url)
+    const indexUrl = new URL('/', url)
     return env.ASSETS.fetch(new Request(indexUrl, request))
   },
 

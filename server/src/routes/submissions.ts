@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { getSql, type AppEnv, type SqlClient } from '../db/client'
-import { profilePayload, requireAdmin, requireUser, type LocalUser } from '../lib/auth'
+import { profilePayload, requireAdmin, requireScope, requireUser, type LocalUser } from '../lib/auth'
 import { THAI_PROVINCE_SET } from '../lib/provinces'
 import { fail, intParam, nowIso, ok, safeJsonParse } from '../lib/http'
 
@@ -100,6 +100,8 @@ submissionRoutes.get('/submitted-data/mine', async (c) => {
   const sql = getSql(c)
   const user = await requireUser(c)
   if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'read')
+  if (scopeError) return scopeError
   const limit = intParam(c.req.query('limit'), 100, 1, 500)
   const rows = await sql<SubmissionRow[]>`
     SELECT * FROM local_submitted_data
@@ -126,6 +128,8 @@ submissionRoutes.post('/submitted-data', async (c) => {
   const sql = getSql(c)
   const user = await requireUser(c)
   if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'submissions:write')
+  if (scopeError) return scopeError
   const parsed = submitSchema.safeParse(await c.req.json().catch(() => ({})))
   if (!parsed.success) return fail(c, 422, 'submission_invalid', 'Title, URL, and category are required.')
   const now = nowIso()
@@ -147,16 +151,6 @@ submissionRoutes.post('/submitted-data', async (c) => {
   return c.json({ ok: true, data: submissionPayload(row), error: null }, 201)
 })
 
-submissionRoutes.post('/submitted-data/analyze-url', async (c) => {
-  const sql = getSql(c)
-  return fail(
-    c,
-    501,
-    'analysis_not_implemented',
-    'URL analysis is not enabled in the local Hono runtime yet. The submission can still be reviewed by an admin.'
-  )
-})
-
 submissionRoutes.get('/categories', async (c) => {
   const sql = getSql(c)
   const rows = await sql<{ id: number; name: string; slug: string; description: string | null }[]>`
@@ -169,6 +163,8 @@ submissionRoutes.post('/categories', async (c) => {
   const sql = getSql(c)
   const user = await requireUser(c)
   if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'submissions:write')
+  if (scopeError) return scopeError
   const body = await c.req.json().catch(() => ({}))
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   if (!name) return fail(c, 422, 'category_invalid', 'Category name is required.')

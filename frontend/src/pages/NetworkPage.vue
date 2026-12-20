@@ -4,6 +4,7 @@ import { useNetworkGraphQuery, type NetworkData, type NetworkNode, type NetworkL
 import NetworkGraph from '@/components/NetworkGraph.vue'
 import Alert from '@/components/ui/Alert.vue'
 import Button from '@/components/ui/Button.vue'
+import Skeleton from '@/components/ui/Skeleton.vue'
 import { t } from '@/composables/useLocale'
 
 const { data: graphData, isPending, isError, error, refetch } = useNetworkGraphQuery()
@@ -111,11 +112,19 @@ function onNodeClick(node: any) {
 <template>
   <div class="h-full w-full relative overflow-hidden bg-page">
     <!-- 1. isPending -->
-    <div v-if="isPending" class="h-full w-full flex flex-col items-center justify-center gap-4 bg-page">
-      <div class="w-8 h-8 rounded-full border-2 border-accent/30 border-t-accent animate-spin" />
-      <div class="text-center space-y-1">
-        <p class="text-xs font-medium text-secondary">{{ t('Initializing 2D Force-Directed Simulation...') }}</p>
-        <p class="text-xs text-muted">{{ t('Computing 2,090+ triplet edges & clustering') }}</p>
+    <div v-if="isPending" class="relative h-full w-full overflow-hidden bg-page p-6" aria-busy="true">
+      <div class="absolute inset-0 flex items-center justify-center">
+        <Skeleton variant="circle" width="w-[min(55vh,55vw)]" height="h-[min(55vh,55vw)]" />
+      </div>
+      <div class="absolute left-5 top-5 hidden w-72 space-y-3 rounded-md border border-subtle bg-surface p-4 md:block">
+        <Skeleton height="h-4" width="w-24" />
+        <Skeleton height="h-10" width="w-full" />
+        <Skeleton height="h-10" width="w-full" />
+        <Skeleton height="h-10" width="w-full" />
+      </div>
+      <div class="absolute right-5 top-5 hidden w-80 space-y-2 rounded-md border border-subtle bg-surface p-4 lg:block">
+        <Skeleton height="h-4" width="w-32" />
+        <Skeleton v-for="i in 3" :key="i" height="h-14" width="w-full" />
       </div>
     </div>
 
@@ -157,7 +166,7 @@ function onNodeClick(node: any) {
         >
           <button
             @click="selectedNode = null"
-            class="absolute right-4 top-4 z-10 w-7 h-7 rounded-sm border border-subtle bg-surface-hover hover:bg-page text-secondary hover:text-primary flex items-center justify-center text-xs transition-colors cursor-pointer"
+            class="absolute right-4 top-4 z-10 w-7 h-7 rounded-full border border-subtle bg-surface-hover hover:bg-page text-secondary hover:text-primary flex items-center justify-center text-xs transition-colors cursor-pointer"
           >
             ✕
           </button>

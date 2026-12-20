@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import type { GraphNode, GraphLink } from '@/types'
+import { getCanvasColor } from '@/lib/utils'
 
 const props = defineProps<{
   nodes: GraphNode[]
@@ -41,7 +42,7 @@ async function initGraph() {
   const compact = width < 768
 
   graphInstance = ForceGraph()(containerRef.value)
-    .backgroundColor('#080f1b')
+    .backgroundColor(getCanvasColor())
     .width(width)
     .height(height)
     .nodeId('id')
@@ -127,7 +128,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="containerRef" class="graph-enter relative h-full w-full overflow-hidden bg-black" />
+  <div ref="containerRef" class="graph-enter relative h-full w-full overflow-hidden bg-page" />
 </template>
 
 <style scoped>

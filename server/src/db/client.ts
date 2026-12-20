@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import type { Scope } from '../lib/apiTokens'
 
 export interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement
@@ -22,7 +23,18 @@ export interface R2BucketLike {
   delete(key: string): Promise<void>
 }
 
+export interface KVNamespaceLike {
+  get(key: string): Promise<string | null>
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
+}
+
 export interface AppBindings {
+  RATE_LIMIT_KV?: KVNamespaceLike
+  ALLOWED_ORIGINS?: string
+  RESEND_API_KEY?: string
+  EMAIL_FROM?: string
+  APP_ENV?: string
+  APP_URL?: string
   DB?: D1Database
   STORAGE?: R2BucketLike
   SESSION_COOKIE_SECURE?: string
@@ -44,6 +56,11 @@ export type AppEnv = {
   Bindings: AppBindings
   Variables: {
     sql: SqlClient
+    authResolved?: boolean
+    authMethod?: 'cookie' | 'token'
+    tokenScopes?: Scope[]
+    tokenId?: string
+    authUser?: unknown
   }
 }
 

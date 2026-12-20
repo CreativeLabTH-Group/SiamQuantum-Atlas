@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { useAuthUserQuery, useSubmitDataMutation } from '@/api/queries'
+import { useAuthUserQuery, useCategoriesQuery, useSubmitDataMutation } from '@/api/queries'
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
@@ -9,34 +9,44 @@ import Card from '@/components/ui/Card.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import PageShell from '@/components/ui/PageShell.vue'
+import Skeleton from '@/components/ui/Skeleton.vue'
 import AuthMenu from '@/components/auth/AuthMenu.vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { t } from '@/composables/useLocale'
 import { THAI_PROVINCES } from '@/lib/provinces'
 
-const { data: authUser } = useAuthUserQuery()
+const { data: authUser, isPending: isAuthPending } = useAuthUserQuery()
+const { data: apiCategories, isPending: isCategoriesPending } = useCategoriesQuery()
 const queryClient = useQueryClient()
 const mutation = useSubmitDataMutation()
 
 const title = ref('')
 const url = ref('')
-const category = ref('')
+const selectedCategory = ref('')
+const customCategory = ref('')
 const handle = ref('')
 const province = ref('none')
 const isSubmitting = ref(false)
 const statusMessage = ref<{ type: 'success' | 'error'; text: string } | null>(null)
 
-const categories = [
-  'Quantum Computing',
-  'Quantum Sensing',
-  'Quantum Communications',
-  'Quantum Information',
-  'Quantum Hardware & Materials',
-  'Quantum Education & Policy',
-]
+const categories = computed(() => {
+  const names = new Set<string>()
+  for (const cat of apiCategories.value ?? []) {
+    if (cat.name?.trim()) names.add(cat.name.trim())
+  }
+  return Array.from(names).sort((a, b) => a.localeCompare(b))
+})
+
+const isCustomCategory = computed(
+  () => categories.value.length === 0 || selectedCategory.value === '__custom__'
+)
+
+const resolvedCategory = computed(() =>
+  isCustomCategory.value ? customCategory.value.trim() : selectedCategory.value.trim()
+)
 
 function submitResearch() {
-  if (!title.value || !url.value || !category.value) return
+  if (!title.value || !url.value || !resolvedCategory.value) return
   isSubmitting.value = true
   statusMessage.value = null
 
@@ -44,7 +54,7 @@ function submitResearch() {
     {
       title: title.value.trim(),
       url: url.value.trim(),
-      category: category.value,
+      category: resolvedCategory.value,
       handle: handle.value.trim() || undefined,
       province_code: province.value === 'none' ? null : province.value,
     },
@@ -56,7 +66,8 @@ function submitResearch() {
         }
         title.value = ''
         url.value = ''
-        category.value = ''
+        selectedCategory.value = ''
+        customCategory.value = ''
         handle.value = ''
         province.value = 'none'
         isSubmitting.value = false
@@ -82,9 +93,19 @@ function submitResearch() {
         :description="t('Community Research Ingest — Contribute articles, lab papers, university announcements, or lecture videos to expand the Thai quantum knowledge graph.')"
       />
 
+      <div
+        v-if="isAuthPending || (authUser && isCategoriesPending)"
+        class="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-5 items-stretch"
+        aria-busy="true"
+        aria-hidden="true"
+      >
+        <Skeleton class="h-[28rem] w-full rounded-2xl" />
+        <Skeleton class="h-[28rem] w-full rounded-2xl" />
+      </div>
+
       <!-- Signed out -->
       <EmptyState
-        v-if="!authUser"
+        v-else-if="!authUser"
         :title="t('Sign in to submit research.')"
         :description="t('Sign in to access submission features and analyst privileges.')"
       >
@@ -132,16 +153,27 @@ function submitResearch() {
                 <label class="text-xs font-medium text-secondary block">
                   {{ t('Category') }} <span class="text-accent">*</span>
                 </label>
-                <Select v-model="category">
-                  <SelectTrigger class="w-full min-w-0 h-10 text-sm overflow-hidden [&>span]:min-w-0 [&>span]:truncate">
-                    <SelectValue :placeholder="t('Select a category')" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem v-for="item in categories" :key="item" :value="item">
-                      {{ t(item) }}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                <div class="space-y-2 min-w-0">
+                  <Select v-if="categories.length > 0" v-model="selectedCategory">
+                    <SelectTrigger class="w-full min-w-0 h-10 text-sm overflow-hidden [&>span]:min-w-0 [&>span]:truncate">
+                      <SelectValue :placeholder="t('Select a category')" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem v-for="item in categories" :key="item" :value="item">
+                        {{ t(item) }}
+                      </SelectItem>
+                      <SelectItem value="__custom__">{{ t('Other / Custom...') }}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <input
+                    v-if="isCustomCategory"
+                    v-model="customCategory"
+                    type="text"
+                    required
+                    :placeholder="t('Enter category name')"
+                    class="h-10 w-full min-w-0 px-3 rounded-sm border border-subtle bg-page hover:bg-surface-hover/50 focus:bg-page text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors"
+                  >
+                </div>
               </div>
 
               <div class="grid min-w-0 gap-1.5 sm:row-span-2 sm:grid-rows-subgrid">

@@ -17,7 +17,7 @@ const props = withDefaults(
     <SelectContent
       v-bind="props"
       :class="cn(
-        'relative z-[2600] max-h-[min(22rem,var(--reka-select-content-available-height))] min-w-[10rem] overflow-hidden rounded-md border border-subtle bg-surface text-primary shadow-popover',
+        'relative z-[2600] max-h-[min(22rem,var(--reka-select-content-available-height))] min-w-[10rem] overflow-hidden rounded-md border border-subtle bg-surface-elevated text-primary shadow-popover',
         props.class
       )"
     >

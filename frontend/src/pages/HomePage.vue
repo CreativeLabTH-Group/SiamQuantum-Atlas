@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import {
   BookOpen,
   Boxes,
   Code2,
+  Compass,
   Database,
   Flag,
-  LogIn,
   MessageSquare,
   User as UserIcon,
 } from 'lucide-vue-next'
@@ -28,13 +28,18 @@ import {
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
+import CardThumbnail from '@/components/ui/CardThumbnail.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import StatItem from '@/components/ui/StatItem.vue'
+import QuantumCat from '@/components/visual/QuantumCat.vue'
+import { getTagVariant } from '@/lib/tagStyle'
+import { plainTextSummary } from '@/lib/markdownText'
 import { t } from '@/composables/useLocale'
 
+const router = useRouter()
 const { data: authUser, isPending: authPending } = useAuthUserQuery()
 
 const datasetsParams = ref({ page: 1, limit: 4 })
@@ -86,14 +91,14 @@ const publishedCourses = computed<CourseItem[]>(() =>
 )
 
 const recentNotebooks = computed<NotebookItem[]>(() => (notebooksData.value ?? []).slice(0, 4))
-const recentDatasets = computed<Dataset[]>(() => (datasetsData.value?.items ?? []).slice(0, 3))
-const recentBenchmarks = computed<Benchmark[]>(() => (benchmarksData.value?.items ?? []).slice(0, 3))
+const recentDatasets = computed<Dataset[]>(() => (datasetsData.value?.items ?? []).slice(0, 2))
+const recentBenchmarks = computed<Benchmark[]>(() => (benchmarksData.value?.items ?? []).slice(0, 2))
 const recentModels = computed<ModelItem[]>(() => (modelsData.value ?? []).slice(0, 4))
 
 const statsCards = computed(() => [
   {
     key: 'datasets',
-    label: t('Datasets'),
+    label: 'Datasets',
     to: '/datasets',
     icon: Database,
     count: platformStats.value?.datasets ?? 0,
@@ -102,7 +107,7 @@ const statsCards = computed(() => [
   },
   {
     key: 'notebooks',
-    label: t('Notebooks'),
+    label: 'Notebooks',
     to: '/notebooks',
     icon: Code2,
     count: platformStats.value?.notebooks ?? 0,
@@ -111,7 +116,7 @@ const statsCards = computed(() => [
   },
   {
     key: 'competitions',
-    label: t('Competitions'),
+    label: 'Competitions',
     to: '/competitions',
     icon: Flag,
     count: platformStats.value?.competitions ?? 0,
@@ -120,7 +125,7 @@ const statsCards = computed(() => [
   },
   {
     key: 'courses',
-    label: t('Courses'),
+    label: 'Courses',
     to: '/courses',
     icon: BookOpen,
     count: platformStats.value?.courses ?? 0,
@@ -129,7 +134,7 @@ const statsCards = computed(() => [
   },
   {
     key: 'discussions',
-    label: t('Discussions'),
+    label: 'Discussions',
     to: '/competitions',
     icon: MessageSquare,
     count: platformStats.value?.discussions ?? 0,
@@ -213,6 +218,7 @@ function modelLink(m: ModelItem) {
 <template>
   <PageShell>
     <PageHeader
+      variant="home"
       :title="authPending ? 'Welcome' : authUser ? `Welcome, ${displayName}` : 'Welcome, Guest'"
       :description="
         authUser
@@ -222,37 +228,27 @@ function modelLink(m: ModelItem) {
     >
       <template #actions>
         <RouterLink
-          v-if="!authPending && !authUser"
-          to="/login?redirect=/home"
-          class="no-underline"
-        >
-          <Button variant="primary" size="sm">
-            <LogIn class="h-4 w-4" />
-            <span>Sign in</span>
-          </Button>
-        </RouterLink>
-        <RouterLink
-          v-else-if="authUser"
+          v-if="authUser"
           to="/profile"
           class="no-underline"
         >
           <Button variant="secondary" size="sm">
-            <UserIcon class="h-4 w-4 text-accent" />
-            <span>View Profile</span>
+            <UserIcon class="w-4 h-4 text-white" />
+            <span>{{ t('View Profile') }}</span>
           </Button>
         </RouterLink>
         <RouterLink to="/datasets" class="no-underline">
           <Button variant="secondary" size="sm">
-            <Database class="h-4 w-4 text-accent" />
-            <span>Explore Datasets</span>
+            <Database class="w-4 h-4 text-white" />
+            <span>{{ t('Explore Datasets') }}</span>
           </Button>
         </RouterLink>
       </template>
     </PageHeader>
 
-    <div class="space-y-6">
+    <div class="space-y-11 max-md:space-y-8">
       <!-- Live Local Stats Row -->
-      <section aria-label="Platform statistics" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <section aria-label="Platform statistics" class="grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
         <StatItem
           v-for="stat in statsCards"
           :key="stat.key"
@@ -260,6 +256,7 @@ function modelLink(m: ModelItem) {
           :value="stat.pending ? '—' : stat.error ? '—' : stat.count"
           :icon="stat.icon"
           :to="stat.to"
+          class="sm:border-l sm:border-subtle sm:pl-5 first:sm:border-l-0 first:sm:pl-0"
         />
       </section>
 
@@ -268,25 +265,28 @@ function modelLink(m: ModelItem) {
       </Alert>
 
       <!-- Starter Directory -->
-      <section class="space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-primary m-0">
-            Get started
-          </h2>
+      <section class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div class="flex min-w-0 items-center gap-2.5">
+            <Compass class="w-5 h-5 shrink-0 text-white" />
+            <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">
+              Get started
+            </h2>
+          </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 border-t border-subtle">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8">
           <RouterLink
             v-for="item in starterLinks"
             :key="item.to"
             :to="item.to"
-            class="group flex items-baseline justify-between gap-4 border-b border-subtle py-3.5 px-1 no-underline transition-colors hover:bg-surface-hover"
+            class="group flex items-baseline justify-between gap-4 border-b border-subtle py-3.5 px-1 hover:bg-surface-card/40 no-underline transition-colors"
           >
             <div class="min-w-0 space-y-0.5">
-              <h3 class="text-sm font-semibold text-primary group-hover:text-accent transition-colors m-0">
+              <h3 class="text-base font-medium text-sqa-text-primary m-0">
                 {{ item.title }}
               </h3>
               <p class="text-xs leading-relaxed text-secondary m-0">
-                {{ item.description }}
+                {{ plainTextSummary(item.description, 160) }}
               </p>
             </div>
             <span class="shrink-0 text-xs font-medium text-accent">Open</span>
@@ -295,15 +295,15 @@ function modelLink(m: ModelItem) {
       </section>
 
       <!-- Live Content Sections -->
-      <div class="grid gap-8 lg:grid-cols-2 pt-2">
+      <div class="grid gap-8 lg:grid-cols-2">
         <!-- Courses -->
-        <section class="border-t border-subtle pt-4 space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-              <BookOpen class="h-4 w-4 text-accent" />
-              <h2 class="text-base font-semibold text-primary m-0">Courses</h2>
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <BookOpen class="w-5 h-5 shrink-0 text-white" />
+              <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">Courses</h2>
             </div>
-            <RouterLink to="/courses" class="text-xs font-medium text-accent hover:underline no-underline">
+            <RouterLink to="/courses" class="shrink-0 text-xs font-medium text-accent hover:underline no-underline whitespace-nowrap">
               All courses
             </RouterLink>
           </div>
@@ -312,33 +312,51 @@ function modelLink(m: ModelItem) {
             <Skeleton v-for="n in 3" :key="n" class="h-14 w-full" />
           </div>
           <EmptyState v-else-if="publishedCourses.length === 0" title="No published courses yet" />
-          <div v-else class="divide-y divide-subtle border-b border-subtle">
+          <div v-else class="rounded-2xl border border-subtle bg-page divide-y divide-subtle overflow-hidden">
             <RouterLink
               v-for="course in publishedCourses.slice(0, 4)"
               :key="course.id"
               :to="`/courses/${encodeURIComponent(course.slug)}`"
-              class="flex items-center justify-between gap-3 px-1.5 py-2.5 no-underline transition-colors hover:bg-surface-hover"
+              class="group flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-hover no-underline transition-colors"
             >
-              <div class="min-w-0">
-                <p class="truncate text-sm font-medium text-primary m-0">{{ course.title }}</p>
-                <p class="truncate text-xs text-secondary m-0">{{ course.summary || course.owner_name }}</p>
+              <div class="flex min-w-0 items-center gap-3">
+                <CardThumbnail
+                  kind="course"
+                  :src="(course as any).coverImage || (course as any).cover_image_url || (course as any).thumbnail || (course as any).thumbnail_url"
+                  :alt="course.title"
+                  :seed="course.slug"
+                  container-class="w-28 aspect-[16/9] rounded-md border-0 shrink-0"
+                />
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-medium text-primary m-0">{{ course.title }}</p>
+                  <p v-if="course.summary" class="truncate text-xs text-secondary m-0">{{ course.summary }}</p>
+                  <p v-else-if="course.owner_name" class="truncate text-xs text-secondary m-0">
+                    <button
+                      v-if="(course as any).owner_id"
+                      type="button"
+                      class="truncate max-w-full bg-transparent border-0 p-0 text-left text-inherit cursor-pointer hover:text-accent hover:underline transition-colors"
+                      @click.prevent.stop="router.push('/researchers/' + encodeURIComponent((course as any).owner_id))"
+                    >{{ course.owner_name }}</button>
+                    <template v-else>{{ course.owner_name }}</template>
+                  </p>
+                </div>
               </div>
-              <Badge variant="neutral" class="shrink-0">
+              <span class="shrink-0 text-xs text-secondary">
                 {{ course.lesson_count }} {{ course.lesson_count === 1 ? 'lesson' : 'lessons' }}
-              </Badge>
+              </span>
             </RouterLink>
           </div>
         </section>
 
         <!-- Notebooks -->
-        <section class="border-t border-subtle pt-4 space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-              <Code2 class="h-4 w-4 text-accent" />
-              <h2 class="text-base font-semibold text-primary m-0">Recent Notebooks</h2>
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <Code2 class="w-5 h-5 shrink-0 text-white" />
+              <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">{{ t('Recent Notebooks') }}</h2>
             </div>
-            <RouterLink to="/notebooks" class="text-xs font-medium text-accent hover:underline no-underline">
-              All notebooks
+            <RouterLink to="/notebooks" class="shrink-0 text-xs font-medium text-accent hover:underline no-underline whitespace-nowrap">
+              {{ t('All notebooks') }}
             </RouterLink>
           </div>
 
@@ -346,30 +364,55 @@ function modelLink(m: ModelItem) {
             <Skeleton v-for="n in 3" :key="n" class="h-14 w-full" />
           </div>
           <EmptyState v-else-if="recentNotebooks.length === 0" title="No notebooks available yet" />
-          <div v-else class="divide-y divide-subtle border-b border-subtle">
+          <div v-else class="rounded-2xl border border-subtle bg-page divide-y divide-subtle overflow-hidden">
             <RouterLink
               v-for="nb in recentNotebooks"
               :key="nb.id"
               :to="notebookLink(nb)"
-              class="flex items-center justify-between gap-3 px-1.5 py-2.5 no-underline transition-colors hover:bg-surface-hover"
+              class="group flex min-h-[64px] items-center justify-between gap-3 px-4 py-3 hover:bg-surface-hover no-underline transition-colors"
             >
-              <div class="min-w-0">
-                <p class="truncate text-sm font-medium text-primary m-0">{{ nb.title }}</p>
-                <p class="truncate text-xs text-secondary m-0">{{ nb.owner_name || 'Researcher' }}</p>
+              <div class="flex min-w-0 items-center gap-3">
+                <CardThumbnail
+                  kind="notebook"
+                  :src="(nb as any).coverImage || (nb as any).cover_image_url || (nb as any).thumbnail || (nb as any).thumbnail_url"
+                  :alt="nb.title"
+                  :seed="nb.slug"
+                  container-class="w-28 aspect-[16/9] rounded-md border-0 shrink-0"
+                />
+                <Badge
+                  :variant="getTagVariant(nb.language)"
+                  :tag="nb.language"
+                  size="sm"
+                  class="shrink-0 font-mono"
+                >
+                  {{ nb.language }}
+                </Badge>
+                <div class="min-w-0">
+                  <p class="truncate text-base font-medium text-sqa-text-primary m-0">{{ nb.title }}</p>
+                  <p class="truncate text-xs text-sqa-text-secondary m-0">
+                    <button
+                      v-if="nb.owner_id"
+                      type="button"
+                      class="truncate max-w-full bg-transparent border-0 p-0 text-left text-inherit cursor-pointer hover:text-accent hover:underline transition-colors"
+                      @click.prevent.stop="router.push('/researchers/' + encodeURIComponent(nb.owner_id))"
+                    >{{ nb.owner_name || 'Researcher' }}</button>
+                    <template v-else>{{ nb.owner_name || 'Researcher' }}</template>
+                  </p>
+                </div>
               </div>
-              <Badge variant="primary" class="shrink-0 uppercase">{{ nb.language }}</Badge>
+              <span class="shrink-0 font-mono text-xs text-sqa-text-muted">Open</span>
             </RouterLink>
           </div>
         </section>
 
         <!-- Models -->
-        <section class="border-t border-subtle pt-4 space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-              <Boxes class="h-4 w-4 text-accent" />
-              <h2 class="text-base font-semibold text-primary m-0">Models</h2>
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <Boxes class="w-5 h-5 shrink-0 text-white" />
+              <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">Models</h2>
             </div>
-            <RouterLink to="/models" class="text-xs font-medium text-accent hover:underline no-underline">
+            <RouterLink to="/models" class="shrink-0 text-xs font-medium text-accent hover:underline no-underline whitespace-nowrap">
               All models
             </RouterLink>
           </div>
@@ -378,77 +421,135 @@ function modelLink(m: ModelItem) {
             <Skeleton v-for="n in 3" :key="n" class="h-14 w-full" />
           </div>
           <EmptyState v-else-if="recentModels.length === 0" title="No models published yet" />
-          <div v-else class="divide-y divide-subtle border-b border-subtle">
+          <div v-else class="rounded-2xl border border-subtle bg-page divide-y divide-subtle overflow-hidden">
             <RouterLink
               v-for="model in recentModels"
               :key="model.id"
               :to="modelLink(model)"
-              class="flex items-center justify-between gap-3 px-1.5 py-2.5 no-underline transition-colors hover:bg-surface-hover"
+              class="group flex items-center gap-3.5 px-4 py-3 hover:bg-surface-hover no-underline transition-colors"
             >
-              <div class="min-w-0">
-                <p class="truncate text-sm font-medium text-primary m-0">{{ model.title }}</p>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-secondary">
-                  <span>{{ model.task_type }}</span>
-                  <span class="text-muted">{{ model.owner_name }}</span>
+              <CardThumbnail
+                kind="model"
+                :src="(model as any).coverImage || (model as any).cover_image_url || (model as any).thumbnail || (model as any).thumbnail_url"
+                :alt="model.title"
+                :seed="model.slug"
+                container-class="w-28 aspect-[16/9] rounded-md border-0 shrink-0"
+              />
+              <div class="min-w-0 flex-1 flex flex-col gap-1.5">
+                <div class="flex items-baseline justify-between gap-3">
+                  <p class="truncate text-[15px] font-medium text-primary m-0">{{ model.title }}</p>
+                  <button
+                    v-if="model.owner_id && model.owner_name"
+                    type="button"
+                    class="shrink-0 text-xs text-sqa-text-muted bg-transparent border-0 p-0 text-left cursor-pointer hover:text-accent hover:underline transition-colors"
+                    @click.prevent.stop="router.push('/researchers/' + encodeURIComponent(model.owner_id))"
+                  >{{ model.owner_name }}</button>
+                  <span v-else class="shrink-0 text-xs text-sqa-text-muted">{{ model.owner_name }}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <Badge
+                    :variant="getTagVariant(model.framework)"
+                    :tag="model.framework"
+                    size="sm"
+                    class="font-mono"
+                  >
+                    {{ model.framework }}
+                  </Badge>
+                  <Badge
+                    :variant="getTagVariant(model.task_type)"
+                    :tag="model.task_type"
+                    size="sm"
+                    class="font-mono"
+                  >
+                    {{ model.task_type }}
+                  </Badge>
+                  <Badge
+                    v-if="model.latest_version"
+                    :variant="getTagVariant('version')"
+                    size="sm"
+                    class="font-mono"
+                  >
+                    {{ model.latest_version }}
+                  </Badge>
                 </div>
               </div>
-              <Badge variant="info" class="shrink-0">{{ model.framework }}</Badge>
             </RouterLink>
           </div>
         </section>
 
         <!-- Datasets & Benchmarks -->
-        <section class="border-t border-subtle pt-4 space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-              <Database class="h-4 w-4 text-accent" />
-              <h2 class="text-base font-semibold text-primary m-0">Datasets &amp; Benchmarks</h2>
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <Database class="w-5 h-5 shrink-0 text-white" />
+              <h2 class="text-[20px] leading-[1.4] font-medium sm:whitespace-nowrap text-sqa-text-primary m-0">Datasets &amp; Benchmarks</h2>
             </div>
-            <div class="flex items-center gap-3 text-xs font-medium">
+            <div class="flex shrink-0 flex-wrap items-center gap-3 text-xs font-medium">
               <RouterLink to="/datasets" class="text-accent hover:underline no-underline">Datasets</RouterLink>
               <RouterLink to="/benchmarks" class="text-accent hover:underline no-underline">Benchmarks</RouterLink>
             </div>
           </div>
 
           <div v-if="datasetsPending || benchmarksPending" class="space-y-2.5">
-            <Skeleton v-for="n in 2" :key="n" class="h-14 w-full" />
+            <Skeleton v-for="n in 3" :key="n" class="h-14 w-full" />
           </div>
           <EmptyState
             v-else-if="recentDatasets.length === 0 && recentBenchmarks.length === 0"
             title="No datasets or benchmarks published yet"
           />
-          <div v-else class="divide-y divide-subtle border-b border-subtle">
+          <div v-else class="rounded-2xl border border-subtle bg-page divide-y divide-subtle overflow-hidden">
             <RouterLink
               v-for="ds in recentDatasets"
               :key="`ds-${ds.id}`"
               :to="datasetLink(ds)"
-              class="flex items-center justify-between gap-3 px-1.5 py-2.5 no-underline transition-colors hover:bg-surface-hover"
+              class="group flex min-h-[64px] items-center justify-between gap-3 px-4 py-3 hover:bg-surface-hover no-underline transition-colors"
             >
-              <div class="min-w-0">
-                <p class="truncate text-sm font-medium text-primary m-0">{{ ds.title }}</p>
-                <p class="truncate text-xs text-secondary m-0">{{ ds.summary || ds.domain }}</p>
+              <div class="flex min-w-0 flex-1 items-center gap-3.5">
+                <CardThumbnail
+                  kind="dataset"
+                  :src="(ds as any).coverImage || (ds as any).cover_image_url || (ds as any).thumbnail || (ds as any).thumbnail_url"
+                  :alt="ds.title"
+                  :seed="ds.slug"
+                  container-class="w-28 aspect-[16/9] rounded-md border-0 shrink-0"
+                />
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <p class="text-base font-medium text-sqa-text-primary m-0 leading-snug">{{ ds.title }}</p>
+                  <p class="line-clamp-2 text-xs text-sqa-text-secondary m-0 leading-relaxed">{{ ds.summary || ds.domain }}</p>
+                </div>
               </div>
-              <Badge variant="neutral" class="shrink-0">Dataset</Badge>
+              <Badge :variant="getTagVariant('dataset')" size="sm" class="shrink-0">Dataset</Badge>
             </RouterLink>
 
             <RouterLink
               v-for="bm in recentBenchmarks"
               :key="`bm-${bm.id}`"
               :to="benchmarkLink(bm)"
-              class="flex items-center justify-between gap-3 px-1.5 py-2.5 no-underline transition-colors hover:bg-surface-hover"
+              class="group flex min-h-[64px] items-center justify-between gap-3 px-4 py-3 hover:bg-surface-hover no-underline transition-colors"
             >
-              <div class="min-w-0">
-                <p class="truncate text-sm font-medium text-primary m-0">{{ bm.title }}</p>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-secondary">
-                  <span>{{ bm.metric_name }}</span>
-                  <span class="text-muted tabular-nums">{{ bm.submission_count }} submissions</span>
+              <div class="flex min-w-0 flex-1 items-center gap-3.5">
+                <CardThumbnail
+                  kind="competition"
+                  :src="(bm as any).coverImage || (bm as any).cover_image_url || (bm as any).thumbnail || (bm as any).thumbnail_url"
+                  :alt="bm.title"
+                  :seed="bm.slug"
+                  container-class="w-28 aspect-[16/9] rounded-md border-0 shrink-0"
+                />
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <p class="text-base font-medium text-sqa-text-primary m-0 leading-snug">{{ bm.title }}</p>
+                  <p class="line-clamp-2 text-xs text-sqa-text-secondary m-0 leading-relaxed">
+                    {{ bm.metric_name }} ({{ bm.submission_count }} submissions) · {{ bm.task_type }}
+                  </p>
                 </div>
               </div>
-              <Badge variant="warning" class="shrink-0">Benchmark</Badge>
+              <Badge :variant="getTagVariant('benchmark')" size="sm" class="shrink-0">Benchmark</Badge>
             </RouterLink>
           </div>
         </section>
       </div>
+    </div>
+
+    <div class="pointer-events-none fixed bottom-3 right-5 z-20 hidden h-[160px] w-[160px] md:block lg:h-[190px] lg:w-[190px]">
+      <QuantumCat height="100%" />
     </div>
   </PageShell>
 </template>

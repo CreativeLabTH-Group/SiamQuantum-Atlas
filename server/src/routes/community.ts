@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
-import { getSql, type AppEnv } from '../db/client'
-import { requireAdmin, requireUser } from '../lib/auth'
+import { getSql, type AppEnv, type SqlClient } from '../db/client'
+import { requireAdmin, requireCookieAuth, requireScope, requireUser } from '../lib/auth'
 import { fail, intParam, nowIso, ok } from '../lib/http'
 
 export const communityRoutes = new Hono<AppEnv>()
@@ -9,11 +9,9 @@ export const communityRoutes = new Hono<AppEnv>()
 // - Benchmark rank 1 -> gold
 // - Benchmark rank 2-3 -> silver
 // - Benchmark rank 4-10 -> bronze
-communityRoutes.post('/admin/medals/sync', async (c) => {
-  const admin = await requireAdmin(c)
-  if (admin instanceof Response) return admin
-
-  const sql = getSql(c)
+export async function syncMedalsForAll(
+  sql: SqlClient
+): Promise<{ evaluated: number; newly_awarded: number }> {
   const placements = await sql<
     {
       benchmark_id: number
@@ -91,7 +89,16 @@ communityRoutes.post('/admin/medals/sync', async (c) => {
     }
   }
 
-  return ok(c, { evaluated: placements.length, newly_awarded: awarded })
+  return { evaluated: placements.length, newly_awarded: awarded }
+}
+
+communityRoutes.post('/admin/medals/sync', async (c) => {
+  const admin = await requireAdmin(c)
+  if (admin instanceof Response) return admin
+
+  const sql = getSql(c)
+  const result = await syncMedalsForAll(sql)
+  return ok(c, result)
 })
 
 communityRoutes.get('/rankings/users', async (c) => {
@@ -152,6 +159,8 @@ communityRoutes.get('/rankings/users', async (c) => {
 communityRoutes.get('/notifications', async (c) => {
   const user = await requireUser(c)
   if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'read')
+  if (scopeError) return scopeError
 
   const sql = getSql(c)
   const items = await sql<Record<string, unknown>[]>`
@@ -161,7 +170,7 @@ communityRoutes.get('/notifications', async (c) => {
 })
 
 communityRoutes.patch('/notifications/:id/read', async (c) => {
-  const user = await requireUser(c)
+  const user = await requireCookieAuth(c)
   if (user instanceof Response) return user
 
   const id = Number(c.req.param('id'))
@@ -174,7 +183,7 @@ communityRoutes.patch('/notifications/:id/read', async (c) => {
 })
 
 communityRoutes.post('/notifications/read-all', async (c) => {
-  const user = await requireUser(c)
+  const user = await requireCookieAuth(c)
   if (user instanceof Response) return user
 
   const sql = getSql(c)

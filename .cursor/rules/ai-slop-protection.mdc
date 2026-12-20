@@ -1,0 +1,35 @@
+---
+description: Strict anti-slop guardrails for UI, microcopy, code quality, and verification in SiamQuantum Atlas
+alwaysApply: true
+---
+
+# AI Slop Protection Rules
+
+These rules are strict and non-negotiable across all UI, copy, code, and verification work.
+
+## 1. No UI Slop
+
+- **Zero hover zoom/scale/lift**: Never use `hover:scale-*`, `group-hover:scale-*`, or `hover:-translate-y-*`. Hover states must use subtle color, surface, or border transitions only.
+- **Zero box-in-a-box ("card inception")**: Never nest a bordered `<Card>` or bordered dark panel inside another bordered card. Use flat dividers, spacing, or borderless sub-sections inside a single card container.
+- **Zero generic AI aesthetics**:
+  - No purple/cyan neon glow blobs or decorative background blur orbs.
+  - No decorative gradients behind text.
+  - No emoji icons in UI labels, headings, or buttons — use `lucide-vue-next`, `TechLogo.vue`, or `HexBadge.vue` only.
+- **Zero scattered raw hex colors or hand-rolled primitives**: Never hardcode hex colors or hand-roll tag/button `<span>` elements in page files. Always use semantic design tokens and shared components from `frontend/src/components/ui/`.
+- **No redundant labels or duplicate chrome**: Do not stamp redundant category labels on every row inside an already-scoped section (e.g. stamping `"Dataset"` on every row inside a Datasets section), and never duplicate titles or icons in the same view.
+
+## 2. No Copy Slop
+
+- **Crisp, technical microcopy**: Write direct, factual, concise UI copy.
+- **No external platform brand leaks ("Kaggle")**: Never use the word `"Kaggle"` (case-insensitive) in `frontend/src/` user-facing copy, templates, docs, or assets.
+- **Banned cliché AI filler**: Never use `delve`, `unleash`, `elevate`, `seamlessly`, `revolutionary`, `cutting-edge`, `next-generation`, `game-changer`, `harness the power`, `empower your`, `comprehensive suite`, `unlock the potential`, or `lorem ipsum` in UI text or documentation.
+- **No marketing fluff**: Avoid vague promotional subtitles or filler empty states. State exact facts, counts, constraints, or the next concrete action.
+
+## 3. No Code or Verification Slop
+
+- **Zero stubbed UI**: Never ship stub buttons (`alert(...)`, no-op handlers, `setTimeout` faking API saves, or `TODO` placeholders in live UI).
+- **Zero silent failures or type escapes**:
+  - No empty `catch {}` blocks that swallow errors silently.
+  - No leftover `console.log` statements.
+  - No new `: any` type escapes.
+- **Real verification before completion**: Never declare work done without running real local checks (`vue-tsc --noEmit`, `vite build`, `bun test`, `bun run check:slop`) and observing them pass.

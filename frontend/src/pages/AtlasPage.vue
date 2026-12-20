@@ -7,6 +7,7 @@ import GeoMap from '@/components/map/GeoMap.vue'
 import NetworkPage from '@/pages/NetworkPage.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import FilterFab from '@/components/ui/FilterFab.vue'
+import Skeleton from '@/components/ui/Skeleton.vue'
 import {
   Select as UiSelect,
   SelectContent as UiSelectContent,
@@ -31,7 +32,7 @@ type AtlasMode = 'globe' | 'network'
 
 const route = useRoute()
 const router = useRouter()
-const { data: geoData, isError, error, refetch } = useGeoListQuery('strict')
+const { data: geoData, isPending: geoPending, isError, error, refetch } = useGeoListQuery('strict')
 
 const mode = ref<AtlasMode>(route.query.view === 'network' ? 'network' : 'globe')
 const isGlobe = computed(() => mode.value === 'globe')
@@ -252,66 +253,82 @@ watch(mode, () => {
 </script>
 
 <template>
-  <div class="relative h-full w-full overflow-hidden bg-page text-primary">
-    <template v-if="isGlobe">
-      <QuantumGlobe
-        v-if="webglAvailable"
-        ref="globeRef"
-        :clusters="clusters"
-        :selected-key="selectedKey"
-        class="absolute inset-0"
-        @select-cluster="selectCluster"
-      />
-      <GeoMap
-        v-else
-        :points="filteredItems"
-        :selected-id="selectedCluster?.primary.source_id ?? null"
-        height="100%"
-        class="absolute inset-0"
-        @select-point="onGeoPointSelect"
-        @select-source="onGeoSourceSelect"
-      />
-
-      <div class="pointer-events-none absolute inset-0 z-20">
-        <header class="flex flex-wrap items-start justify-between gap-3 p-5 md:p-7">
-          <div class="pointer-events-auto flex w-full items-center justify-between gap-3 lg:w-auto lg:justify-start">
-            <h1 class="pointer-events-auto whitespace-nowrap text-xl font-semibold tracking-tight text-primary sm:text-2xl leading-tight m-0 lg:ml-6">SIAM QUANTUM ATLAS</h1>
-          </div>
-
-          <div class="pointer-events-auto flex w-full items-center gap-1 overflow-hidden atlas-ci-bar rounded-md p-1 sm:w-auto">
-            <button
-              type="button"
-              class="min-h-[36px] flex-1 justify-center rounded-sm px-4 py-1.5 text-sm font-medium transition-colors sm:flex-none cursor-pointer"
-              :class="isGlobe ? 'bg-accent text-white' : 'text-secondary hover:text-primary hover:bg-surface-hover'"
-              @click="setMode('globe')"
-            >
-              {{ t('Globe') }}
-            </button>
-            <button
-              type="button"
-              class="min-h-[36px] flex-1 justify-center rounded-sm px-4 py-1.5 text-sm font-medium transition-colors sm:flex-none cursor-pointer"
-              :class="!isGlobe ? 'bg-accent text-white' : 'text-secondary hover:text-primary hover:bg-surface-hover'"
-              @click="setMode('network')"
-            >
-              {{ t('Network') }}
-            </button>
-          </div>
-        </header>
-
-        <div class="pointer-events-auto absolute bottom-24 right-5 z-40 hidden md:block lg:hidden">
-          <FilterFab :count="activeFilterCount" @toggle="filtersOpen = !filtersOpen" />
+  <div class="flex h-full w-full flex-col overflow-hidden bg-page text-primary">
+    <div class="shrink-0 px-4 pt-3 md:px-7 md:pt-4">
+      <div class="flex items-center justify-end pb-2">
+        <div class="flex w-full items-center gap-1 overflow-hidden atlas-ci-bar rounded-full p-1 sm:w-auto">
+          <button
+            type="button"
+            class="min-h-[36px] flex-1 justify-center rounded-full px-4 py-1.5 text-sm font-medium transition-colors sm:flex-none cursor-pointer"
+            :class="isGlobe ? 'bg-accent text-white' : 'text-secondary hover:text-primary hover:bg-surface-hover'"
+            @click="setMode('globe')"
+          >
+            {{ t('Globe') }}
+          </button>
+          <button
+            type="button"
+            class="min-h-[36px] flex-1 justify-center rounded-full px-4 py-1.5 text-sm font-medium transition-colors sm:flex-none cursor-pointer"
+            :class="!isGlobe ? 'bg-accent text-white' : 'text-secondary hover:text-primary hover:bg-surface-hover'"
+            @click="setMode('network')"
+          >
+            {{ t('Network') }}
+          </button>
         </div>
+      </div>
+    </div>
 
-        <aside
-          class="pointer-events-auto absolute left-5 right-5 top-32 w-auto max-w-none atlas-ci-panel rounded-md p-4 text-primary md:left-7 md:right-auto md:top-24 md:max-w-[19rem] lg:ml-6"
-          :class="filtersOpen ? 'block' : 'hidden lg:block'"
-        >
+    <div class="relative flex-1 min-h-0 w-full overflow-hidden">
+      <div v-if="geoPending" class="h-full w-full bg-page p-4 md:p-7" aria-busy="true">
+        <div class="relative h-full w-full overflow-hidden rounded-md border border-subtle bg-surface">
+          <div class="absolute inset-0 flex items-center justify-center">
+            <Skeleton variant="circle" width="w-[min(55vh,55vw)]" height="h-[min(55vh,55vw)]" />
+          </div>
+          <div class="absolute left-4 top-4 hidden w-72 space-y-3 rounded-md border border-subtle bg-page p-4 md:block">
+            <Skeleton height="h-4" width="w-24" />
+            <Skeleton height="h-10" width="w-full" />
+            <Skeleton height="h-10" width="w-full" />
+            <Skeleton height="h-10" width="w-full" />
+          </div>
+          <div class="absolute right-4 top-4 hidden w-80 space-y-2 rounded-md border border-subtle bg-page p-4 lg:block">
+            <Skeleton height="h-4" width="w-32" />
+            <Skeleton v-for="i in 3" :key="i" height="h-14" width="w-full" />
+          </div>
+        </div>
+      </div>
+      <template v-else-if="isGlobe">
+        <QuantumGlobe
+          v-if="webglAvailable"
+          ref="globeRef"
+          :clusters="clusters"
+          :selected-key="selectedKey"
+          class="absolute inset-0"
+          @select-cluster="selectCluster"
+        />
+        <GeoMap
+          v-else
+          :points="filteredItems"
+          :selected-id="selectedCluster?.primary.source_id ?? null"
+          height="100%"
+          class="absolute inset-0"
+          @select-point="onGeoPointSelect"
+          @select-source="onGeoSourceSelect"
+        />
+
+        <div class="pointer-events-none absolute inset-0 z-20">
+          <div class="pointer-events-auto absolute bottom-24 right-5 z-40 hidden md:block lg:hidden">
+            <FilterFab :count="activeFilterCount" @toggle="filtersOpen = !filtersOpen" />
+          </div>
+
+          <aside
+            class="pointer-events-auto absolute left-5 right-5 top-4 w-auto max-w-none atlas-ci-panel rounded-md p-4 text-primary md:left-7 md:right-auto md:top-5 md:max-w-[19rem] lg:ml-6"
+            :class="filtersOpen ? 'block' : 'hidden lg:block'"
+          >
           <div class="flex items-center justify-between gap-3">
             <h2 class="text-xs font-semibold text-secondary m-0">{{ t('Filters') }}</h2>
             <div class="flex items-center gap-3">
               <button
                 type="button"
-                class="flex h-6 w-6 items-center justify-center rounded-sm border border-subtle bg-surface-hover text-xs text-secondary transition-colors hover:text-primary lg:hidden cursor-pointer"
+                class="flex h-6 w-6 items-center justify-center rounded-full border border-subtle bg-surface-hover text-xs text-secondary transition-colors hover:text-primary lg:hidden cursor-pointer"
                 :aria-label="t('Close')"
                 @click="filtersOpen = false"
               >
@@ -376,21 +393,21 @@ watch(mode, () => {
 
         <section
           ref="panelRef"
-          class="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+92px)] left-4 right-4 z-30 max-h-[42%] flex-col overflow-hidden atlas-ci-panel rounded-md text-primary md:bottom-auto md:right-7 md:left-auto md:top-24 md:max-h-[calc(100%-9rem)] md:w-[22rem]"
+          class="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+92px)] left-4 right-4 z-30 max-h-[42%] flex-col overflow-hidden atlas-ci-panel rounded-md text-primary md:bottom-auto md:right-7 md:left-auto md:top-5 md:max-h-[calc(100%-2.5rem)] md:w-[22rem]"
           :class="selectedCluster ? 'flex' : 'hidden md:flex'"
         >
           <template v-if="selectedCluster && selectedSource">
             <div class="flex items-center justify-between gap-2 border-b border-subtle px-3 py-2.5">
               <button
                 type="button"
-                class="rounded-sm px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+                class="rounded-full px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
                 @click="clearSelectedSource"
               >
                 ← {{ t('Back to sources') }}
               </button>
               <button
                 type="button"
-                class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-sm border border-subtle bg-surface-hover text-xs text-secondary transition-colors hover:text-primary cursor-pointer"
+                class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-subtle bg-surface-hover text-xs text-secondary transition-colors hover:text-primary cursor-pointer"
                 :aria-label="t('Close')"
                 @click="clearSelection"
               >
@@ -480,7 +497,7 @@ watch(mode, () => {
               </div>
               <button
                 type="button"
-                class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-sm border border-subtle bg-surface-hover text-xs text-secondary transition-colors hover:text-primary cursor-pointer"
+                class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-subtle bg-surface-hover text-xs text-secondary transition-colors hover:text-primary cursor-pointer"
                 :aria-label="t('Close')"
                 @click="clearSelection"
               >
@@ -531,7 +548,7 @@ watch(mode, () => {
                   <AppTooltip :content="t('Click a cluster to inspect its sources.')" side="bottom">
                     <button
                       type="button"
-                      class="flex h-5 w-5 items-center justify-center rounded-sm bg-surface-hover text-secondary transition-colors hover:text-primary cursor-pointer"
+                      class="flex h-5 w-5 items-center justify-center rounded-full bg-surface-hover text-secondary transition-colors hover:text-primary cursor-pointer"
                       :aria-label="t('More information')"
                     >
                       <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -576,10 +593,10 @@ watch(mode, () => {
           </template>
         </section>
 
-        <div class="pointer-events-auto absolute bottom-5 left-5 z-30 hidden items-center gap-1 atlas-ci-panel rounded-md p-1 md:left-7 md:flex lg:ml-6">
+        <div class="pointer-events-auto absolute bottom-5 left-5 z-30 hidden items-center gap-1 atlas-ci-panel rounded-full p-1 md:left-7 md:flex lg:ml-6">
           <button
             type="button"
-            class="rounded-sm px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+            class="rounded-full px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
             @click="globeRef?.resetView()"
           >
             {{ t('Reset view') }}
@@ -590,10 +607,10 @@ watch(mode, () => {
           class="pointer-events-auto absolute right-4 z-40 flex flex-col items-end gap-2 md:hidden"
           :class="selectedCluster ? 'bottom-[calc(42%+calc(env(safe-area-inset-bottom)+92px)+0.75rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+92px)]'"
         >
-          <div class="flex items-center gap-1 atlas-ci-panel rounded-md p-1">
+          <div class="flex items-center gap-1 atlas-ci-panel rounded-full p-1">
             <button
               type="button"
-              class="rounded-sm px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+              class="rounded-full px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
               @click="globeRef?.resetView()"
             >
               {{ t('Reset view') }}
@@ -610,7 +627,7 @@ watch(mode, () => {
           <p class="mt-1 text-xs text-secondary m-0">{{ error?.message }}</p>
           <button
             type="button"
-            class="mt-4 rounded-sm bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover cursor-pointer"
+            class="mt-4 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover cursor-pointer"
             @click="() => refetch()"
           >
             {{ t('Retry') }}
@@ -619,31 +636,12 @@ watch(mode, () => {
       </div>
     </template>
 
-    <template v-else>
-      <div class="absolute inset-0">
-        <NetworkPage />
-      </div>
-      <div class="pointer-events-none absolute inset-x-0 top-0 z-40 flex flex-wrap items-start justify-between gap-3 p-5 md:p-7">
-        <h1 class="pointer-events-auto whitespace-nowrap text-xl font-semibold tracking-tight text-primary sm:text-2xl leading-tight m-0 lg:ml-6">
-          SIAM QUANTUM ATLAS
-        </h1>
-        <div class="pointer-events-auto flex w-full flex-shrink-0 items-center gap-1 overflow-hidden atlas-ci-bar rounded-md p-1 sm:w-auto">
-          <button
-            type="button"
-            class="min-h-[36px] flex-1 justify-center whitespace-nowrap rounded-sm px-4 py-1.5 text-sm font-medium transition-colors text-secondary hover:text-primary hover:bg-surface-hover sm:flex-none cursor-pointer"
-            @click="setMode('globe')"
-          >
-            {{ t('Globe') }}
-          </button>
-          <button
-            type="button"
-            class="min-h-[36px] flex-1 justify-center whitespace-nowrap rounded-sm bg-accent px-4 py-1.5 text-sm font-medium text-white sm:flex-none cursor-pointer"
-          >
-            {{ t('Network') }}
-          </button>
+      <template v-else>
+        <div class="absolute inset-0">
+          <NetworkPage />
         </div>
-      </div>
-    </template>
+      </template>
+    </div>
   </div>
 </template>
 

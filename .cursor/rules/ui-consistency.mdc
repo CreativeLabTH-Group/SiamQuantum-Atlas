@@ -1,0 +1,66 @@
+---
+description: UI consistency guardrails, semantic design tokens, and shared component primitives for SiamQuantum Atlas
+globs:
+  - "frontend/src/**/*.vue"
+  - "frontend/src/**/*.ts"
+alwaysApply: false
+---
+
+# UI Consistency & Design System Rules
+
+## 1. Shared UI Primitives (`frontend/src/components/ui/index.ts`)
+
+Always import and use the shared primitives exported from `@/components/ui` (`frontend/src/components/ui/index.ts`) instead of re-implementing raw HTML/Tailwind equivalents:
+
+| Primitive | When to use |
+| --- | --- |
+| `Button` | All clickable actions, form submits, toolbar buttons, and link-styled buttons. Extend variants instead of writing raw `<button class="...">`. |
+| `Card` | Standard surface containers, list cards, and detail panels with consistent borders and hover states. |
+| `Badge` | Vibrant solid-filled rounded pill for all status pills, category tags, counts, and metadata labels. Use `getTagVariant(tag)` from `@/lib/tagStyle` + `<Badge :variant="getTagVariant(tag)" :tag="tag">`; tech logos render as monochrome currentColor icons automatically. Never hand-roll custom `<span>` badges. |
+| `Alert` | Inline informational, warning, success, or error banners. Never build custom alert boxes. |
+| `EmptyState` | Zero-result, empty collection, or unpopulated view placeholders with icon, title, description, and optional action. |
+| `Skeleton` | Loading placeholders for cards, tables, text lines, and KPI blocks. |
+| `PageShell` | Top-level page container enforcing max-width (`1120px`), responsive padding, and consistent vertical rhythm. |
+| `PageHeader` | Standard page title, subtitle, breadcrumb/eyebrow, and right-aligned action slot. |
+| `PageHeroBanner` | Full-width hero/overview banner at the top of major directory or landing pages. |
+| `Modal` | Dialogs, confirmation prompts, and detail overlays. Never write raw modal backdrops or fixed overlay `<div>`s. |
+| `Tabs` | Section or view switching tabs within pages or panels. |
+| `Input` | Standard text, email, number, and form inputs with consistent border, focus ring, and label/error states. |
+| `TechLogo` | Technology, framework, and ecosystem brand marks. |
+| `CardThumbnail` | Consistent media/preview thumbnail header for resource cards. |
+| `SearchInput` | Search bars with leading search icon, clear button, and keyboard shortcut hints. |
+| `SegmentedToggle` | Mutually exclusive view/mode switchers (e.g. Grid vs. List, All vs. Verified). |
+| `FilterChips` | Multi-option or single-option filter pill bars. |
+| `StatItem` | Borderless inline metric item with left hairline (`.sqa-stat-item`) for summary stat rows. |
+| `MarkdownRenderer` | Rendering sanitized markdown + math (KaTeX) content safely. |
+| `AppTooltip` | Accessible hover/focus tooltips for icon buttons, truncated labels, and metadata hints. |
+| `KpiCard` | Dashboard KPI summary card with label, value, optional delta, and sparkline. |
+| `Sparkline` | Compact inline trend chart inside KPI cards or table rows. |
+| `CountTo` | Animated numeric counter for KPI and hero metrics. |
+
+## 2. Semantic Color Tokens (No Hardcoded Hex)
+
+- **NEVER** hardcode hex colors (`#[0-9a-fA-F]{3,8}`) in `frontend/src/pages/` or feature components.
+- Always use semantic Tailwind tokens defined in `frontend/tailwind.config.ts` and `frontend/src/style.css`:
+  - Surfaces & backgrounds: `bg-page`, `bg-surface`, `bg-surface-card`, `bg-surface-elevated`, `bg-surface-hover` (and `bg-sqa-canvas`, `bg-sqa-surface`, `bg-sqa-surface-elevated`, `bg-sqa-surface-hover`)
+  - Borders: `border-subtle` (and `border-sqa-border`, `border-sqa-border-strong`)
+  - Text: `text-primary`, `text-secondary`, `text-muted`, `text-accent`, `text-danger`, `text-success` (and `text-sqa-text-*`, `text-sqa-blue`, `text-sqa-orange`, `text-sqa-warning`)
+- Run `bun run check:ui` inside `frontend/` to verify zero raw hex color violations in `frontend/src/pages/`.
+
+## 3. Extend Primitives Instead of Raw Markup
+
+- **NEVER** write raw styled `<button>`, modal backdrops, alert banners, or custom badges when a `components/ui/` primitive exists.
+- If a page or feature needs a new variant, size, or slot on a `components/ui/` primitive, extend the primitive itself rather than bypassing it with one-off markup.
+
+## 4. Tag & Badge Pills
+
+- All tags and badges use `Badge.vue` with the vibrant solid-filled rounded pill palette (`blue`, `violet`, `pink`, `yellow`, `coral`, `emerald`, `danger`, `neutral`) defined once in `Badge.vue`.
+- For tag strings, use the deterministic `getTagVariant(tag)` helper from `frontend/src/lib/tagStyle.ts` so known frameworks, licenses, domains, levels, and statuses render the correct variant and unknown tags hash consistently.
+- Pass the tag with `:tag="tag"` so mapped framework logos render as crisp monochrome currentColor icons inside the pill. Use the `#icon` slot (14px icons) for leading Lucide icons.
+- Never hand-style tag chips as raw `<span class="rounded-full border border-subtle ...">` or add palette hex values in pages; keep palette hex only in the shared `Badge.vue` primitive.
+
+## 5. Border Radius Standard
+
+- **Buttons & icon buttons**: Always use `rounded-full` (pill shape) across all button variants (`primary`, `secondary`, `outline`, `ghost`, `danger`, `orange`) and sizes (`sm`, `md`, `lg`, `icon`), including any standalone icon buttons.
+- **Cards**: Use `rounded-2xl` (`16px`) for card containers (`Card.vue` and section card containers).
+- **Other non-button containers**: Use `rounded-lg` or `rounded-xl` for inputs, textareas, code blocks, dropdowns, dialogs, and sidebar nav rows.

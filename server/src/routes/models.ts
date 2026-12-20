@@ -1,7 +1,7 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import { getSql, type AppEnv } from '../db/client'
-import { currentUser, requireUser } from '../lib/auth'
+import { currentUser, requireScope, requireUser, type LocalUser } from '../lib/auth'
 import { MAX_ARTIFACT_BYTES, contentTypeForArtifact, safeFileName, sha256Hex } from '../lib/artifacts'
 import { fail, intParam, nowIso, ok } from '../lib/http'
 import { compareSemver, pickLatestSemver, versionTagSchema } from '../lib/semver'
@@ -37,6 +37,10 @@ modelRoutes.get('/models', async (c) => {
     conditions.push(`((m.visibility = 'public' AND m.moderation_status = 'approved') OR m.owner_id = $${params.length})`)
   } else {
     conditions.push("m.visibility = 'public' AND m.moderation_status = 'approved'")
+  }
+  if (user && c.req.query('mine') === '1') {
+    params.push(user.id)
+    conditions.push(`m.owner_id = $${params.length}`)
   }
   if (framework) {
     params.push(framework)
@@ -101,6 +105,8 @@ modelRoutes.get('/models/:slug', async (c) => {
 modelRoutes.post('/models', async (c) => {
   const user = await requireUser(c)
   if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'models:write')
+  if (scopeError) return scopeError
 
   const body = await c.req.json().catch(() => null)
   const parsed = createModelSchema.safeParse(body)
@@ -132,6 +138,8 @@ modelRoutes.post('/models', async (c) => {
 modelRoutes.post('/models/:slug/versions', async (c) => {
   const user = await requireUser(c)
   if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'models:write')
+  if (scopeError) return scopeError
 
   const sql = getSql(c)
   const slug = c.req.param('slug').trim()
@@ -183,6 +191,100 @@ modelRoutes.post('/models/:slug/versions', async (c) => {
   await sql`UPDATE models SET latest_version = ${latest}, updated_at = ${now} WHERE id = ${model.id}`
 
   return c.json({ ok: true, data: { version }, error: null }, 201)
+})
+
+const patchModelSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    summary: z.string().trim().max(500).nullable(),
+    framework: z.string().trim().min(1).max(64),
+    task_type: z.string().trim().min(1).max(64),
+    license: z.string().trim().min(1).max(64),
+    visibility: z.enum(['public', 'private']),
+  })
+  .partial()
+  .strict()
+
+type ModelWriteRow = {
+  id: number
+  slug: string
+  owner_id: string
+  title: string
+  summary: string | null
+  framework: string
+  task_type: string
+  license: string
+  visibility: string
+}
+
+async function loadModelForWrite(c: Context<AppEnv>, user: LocalUser) {
+  const sql = getSql(c)
+  const slug = c.req.param('slug')!.trim()
+  const ownerId = c.req.query('owner')?.trim()
+  const rows = ownerId
+    ? await sql<ModelWriteRow[]>`SELECT * FROM models WHERE slug = ${slug} AND owner_id = ${ownerId} LIMIT 1`
+    : await sql<ModelWriteRow[]>`SELECT * FROM models WHERE slug = ${slug} ORDER BY id ASC`
+  const model = rows.find((row) => row.owner_id === user.id) ?? (rows.length === 1 ? rows[0] : undefined)
+  if (!model) {
+    if (rows.length > 1) {
+      return { error: fail(c, 409, 'model_slug_ambiguous', 'Multiple models share this slug; pass ?owner=<user_id>.') }
+    }
+    return { error: fail(c, 404, 'model_not_found', 'Model not found.') }
+  }
+  if (model.owner_id !== user.id && user.role !== 'admin') {
+    return { error: fail(c, 403, 'model_forbidden', 'Only the owner can modify this model.') }
+  }
+  return { model }
+}
+
+modelRoutes.patch('/models/:slug', async (c) => {
+  const user = await requireUser(c)
+  if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'models:write')
+  if (scopeError) return scopeError
+
+  const loaded = await loadModelForWrite(c, user)
+  if ('error' in loaded) return loaded.error
+  const model = loaded.model
+
+  const parsed = patchModelSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return fail(c, 422, 'model_invalid', 'Invalid model payload.', parsed.error.flatten())
+  const d = parsed.data
+  const sql = getSql(c)
+  await sql`
+    UPDATE models
+    SET title = ${d.title ?? model.title},
+        summary = ${d.summary === undefined ? model.summary : d.summary},
+        framework = ${d.framework ?? model.framework},
+        task_type = ${d.task_type ?? model.task_type},
+        license = ${d.license ?? model.license},
+        visibility = ${d.visibility ?? model.visibility},
+        updated_at = ${nowIso()}
+    WHERE id = ${model.id}
+  `
+  const [updated] = await sql<Record<string, unknown>[]>`SELECT * FROM models WHERE id = ${model.id}`
+  return ok(c, { model: updated })
+})
+
+modelRoutes.delete('/models/:slug', async (c) => {
+  const user = await requireUser(c)
+  if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'models:write')
+  if (scopeError) return scopeError
+
+  const loaded = await loadModelForWrite(c, user)
+  if ('error' in loaded) return loaded.error
+  const model = loaded.model
+
+  const sql = getSql(c)
+  const versions = await sql<{ storage_key: string }[]>`SELECT storage_key FROM model_versions WHERE model_id = ${model.id}`
+  await sql`DELETE FROM model_versions WHERE model_id = ${model.id}`
+  await sql`DELETE FROM models WHERE id = ${model.id}`
+  const storage = getStorage(c)
+  if (storage) {
+    for (const v of versions) await storage.delete(v.storage_key).catch(() => undefined)
+  }
+  return ok(c, { deleted: true, slug: model.slug })
 })
 
 modelRoutes.get('/models/:slug/versions/:tag/download', async (c) => {

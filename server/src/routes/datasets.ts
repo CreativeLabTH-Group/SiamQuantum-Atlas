@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { getSql, type AppEnv, type SqlClient } from '../db/client'
-import { currentUser, requireUser, type LocalUser } from '../lib/auth'
+import { currentUser, requireScope, requireUser, type LocalUser } from '../lib/auth'
 import {
   MAX_ARTIFACT_BYTES,
   contentTypeForArtifact,
@@ -11,6 +11,7 @@ import {
   sha256Hex,
 } from '../lib/artifacts'
 import { fail, intParam, nowIso, ok, safeJsonParse } from '../lib/http'
+import { getBenchmarkRef, getCourseRef, type EntityRef } from '../lib/refs'
 import { compareSemver, pickLatestSemver, versionTagSchema } from '../lib/semver'
 import { allocateSuffixedSlug, slugify, slugSchema } from '../lib/slug'
 import { getStorage } from '../lib/storage'
@@ -214,6 +215,11 @@ datasetRoutes.get('/datasets', async (c) => {
     conditions.push("d.visibility = 'public'", "d.moderation_status = 'approved'")
   }
 
+  if (user && c.req.query('mine') === '1') {
+    params.push(user.id)
+    conditions.push(`d.owner_id = $${params.length}`)
+  }
+
   if (q) {
     const escapedQ = q.replace(/[\\%_]/g, '\\$&')
     params.push(`%${escapedQ}%`)
@@ -278,9 +284,71 @@ datasetRoutes.get('/datasets/:slug', async (c) => {
   `
   versions.sort((a, b) => compareSemver(b.version_tag, a.version_tag) || b.id - a.id)
 
+  const [benchmarkRows, notebookCountRow, courseRows] = await Promise.all([
+    sql<{ id: number }[]>`
+      SELECT DISTINCT id FROM benchmarks
+      WHERE dataset_id = ${dataset.id}
+      ORDER BY id ASC
+    `,
+    user?.role === 'admin'
+      ? sql<{ count: number }[]>`
+          SELECT COUNT(*) AS count FROM notebooks
+          WHERE dataset_id = ${dataset.id}
+        `
+      : user
+        ? sql<{ count: number }[]>`
+            SELECT COUNT(*) AS count FROM notebooks
+            WHERE dataset_id = ${dataset.id}
+              AND ((visibility = 'public' AND moderation_status = 'approved') OR owner_id = ${user.id})
+          `
+        : sql<{ count: number }[]>`
+            SELECT COUNT(*) AS count FROM notebooks
+            WHERE dataset_id = ${dataset.id}
+              AND visibility = 'public'
+              AND moderation_status = 'approved'
+          `,
+    user?.role === 'admin'
+      ? sql<{ course_id: number }[]>`
+          SELECT DISTINCT cl.course_id
+          FROM course_lessons cl
+          WHERE cl.dataset_id = ${dataset.id}
+          ORDER BY cl.course_id ASC
+        `
+      : user
+        ? sql<{ course_id: number }[]>`
+            SELECT DISTINCT cl.course_id
+            FROM course_lessons cl
+            INNER JOIN courses c ON c.id = cl.course_id
+            WHERE cl.dataset_id = ${dataset.id}
+              AND (c.status = 'published' OR c.owner_id = ${user.id})
+            ORDER BY cl.course_id ASC
+          `
+        : sql<{ course_id: number }[]>`
+            SELECT DISTINCT cl.course_id
+            FROM course_lessons cl
+            INNER JOIN courses c ON c.id = cl.course_id
+            WHERE cl.dataset_id = ${dataset.id}
+              AND c.status = 'published'
+            ORDER BY cl.course_id ASC
+          `,
+  ])
+
+  const [benchmarkRefs, courseRefs] = await Promise.all([
+    Promise.all(benchmarkRows.map((row) => getBenchmarkRef(sql, row.id, user))),
+    Promise.all(courseRows.map((row) => getCourseRef(sql, row.course_id, user))),
+  ])
+
+  const benchmarks = benchmarkRefs.filter((ref): ref is EntityRef => ref !== null)
+  const courses = courseRefs.filter((ref): ref is EntityRef => ref !== null)
+
   return ok(c, {
     dataset: datasetPayload(dataset),
     versions: versions.map((version) => versionPayload(version, dataset.slug)),
+    used_by: {
+      benchmarks,
+      notebooks_count: Number(notebookCountRow[0]?.count ?? 0),
+      courses,
+    },
   })
 })
 
@@ -288,6 +356,8 @@ datasetRoutes.post('/datasets', async (c) => {
   const sql = getSql(c)
   const user = await requireUser(c)
   if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'datasets:write')
+  if (scopeError) return scopeError
 
   const parsed = createDatasetSchema.safeParse(await c.req.json().catch(() => ({})))
   if (!parsed.success) {
@@ -300,6 +370,10 @@ datasetRoutes.post('/datasets', async (c) => {
   }
   const slug = slugResult.slug
   const now = nowIso()
+  const moderationDefault =
+    (c.env as Record<string, string | undefined> | undefined)?.DATASET_MODERATION_DEFAULT ??
+    process.env.DATASET_MODERATION_DEFAULT
+  const defaultModerationStatus = moderationDefault === 'pending' ? 'pending' : 'approved'
 
   let row: DatasetRow | undefined
   try {
@@ -310,7 +384,7 @@ datasetRoutes.post('/datasets', async (c) => {
       VALUES
         (${slug}, ${user.id}, ${parsed.data.title}, ${parsed.data.summary ?? null},
          ${parsed.data.description ?? null}, ${parsed.data.domain}, ${parsed.data.license},
-         ${parsed.data.visibility}, 'approved', 0, NULL, 0, ${now}, ${now})
+         ${parsed.data.visibility}, ${defaultModerationStatus}, 0, NULL, 0, ${now}, ${now})
       RETURNING *
     `
   } catch (error) {
@@ -342,6 +416,8 @@ datasetRoutes.post('/datasets/:slug/versions', async (c) => {
   const sql = getSql(c)
   const user = await requireUser(c)
   if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'datasets:write')
+  if (scopeError) return scopeError
 
   const ownerId = c.req.query('owner')?.trim() || undefined
   const lookup = await findDatasetForWrite(sql, c.req.param('slug'), user, ownerId)
@@ -449,6 +525,99 @@ datasetRoutes.post('/datasets/:slug/versions', async (c) => {
     { ok: true, data: { version: versionPayload(version, dataset.slug) }, error: null },
     201
   )
+})
+
+const patchDatasetSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    summary: z.string().trim().max(2000).nullable(),
+    description: z.string().trim().max(20_000).nullable(),
+    domain: z.string().trim().min(1).max(64),
+    license: z.string().trim().min(1).max(64),
+    visibility: z.enum(['public', 'private']),
+  })
+  .partial()
+  .strict()
+
+datasetRoutes.patch('/datasets/:slug', async (c) => {
+  const sql = getSql(c)
+  const user = await requireUser(c)
+  if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'datasets:write')
+  if (scopeError) return scopeError
+
+  const ownerId = c.req.query('owner')?.trim() || undefined
+  const lookup = await findDatasetForWrite(sql, c.req.param('slug'), user, ownerId)
+  if (lookup.status === 'not_found') return fail(c, 404, 'dataset_not_found', 'Dataset not found.')
+  if (lookup.status === 'ambiguous') {
+    return fail(c, 409, 'dataset_slug_ambiguous', 'Multiple datasets share this slug; specify ?owner=<owner_id>.')
+  }
+  const dataset = lookup.dataset
+  if (user.id !== dataset.owner_id && user.role !== 'admin') {
+    return fail(c, 403, 'dataset_forbidden', 'Only the dataset owner can edit this dataset.')
+  }
+
+  const parsed = patchDatasetSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) {
+    return fail(c, 422, 'dataset_invalid', 'Invalid dataset fields.', parsed.error.flatten())
+  }
+  const d = parsed.data
+  const next = {
+    title: d.title ?? dataset.title,
+    summary: d.summary === undefined ? dataset.summary : d.summary,
+    description: d.description === undefined ? dataset.description : d.description,
+    domain: d.domain ?? dataset.domain,
+    license: d.license ?? dataset.license,
+    visibility: d.visibility ?? dataset.visibility,
+  }
+  await sql`
+    UPDATE datasets
+    SET title = ${next.title}, summary = ${next.summary}, description = ${next.description},
+        domain = ${next.domain}, license = ${next.license}, visibility = ${next.visibility},
+        updated_at = ${nowIso()}
+    WHERE id = ${dataset.id}
+  `
+  const [row] = await findDatasetsBySlug(sql, dataset.slug, dataset.owner_id)
+  return ok(c, { dataset: datasetPayload(row ?? dataset) })
+})
+
+datasetRoutes.delete('/datasets/:slug', async (c) => {
+  const sql = getSql(c)
+  const user = await requireUser(c)
+  if (user instanceof Response) return user
+  const scopeError = await requireScope(c, 'datasets:write')
+  if (scopeError) return scopeError
+
+  const ownerId = c.req.query('owner')?.trim() || undefined
+  const lookup = await findDatasetForWrite(sql, c.req.param('slug'), user, ownerId)
+  if (lookup.status === 'not_found') return fail(c, 404, 'dataset_not_found', 'Dataset not found.')
+  if (lookup.status === 'ambiguous') {
+    return fail(c, 409, 'dataset_slug_ambiguous', 'Multiple datasets share this slug; specify ?owner=<owner_id>.')
+  }
+  const dataset = lookup.dataset
+  if (user.id !== dataset.owner_id && user.role !== 'admin') {
+    return fail(c, 403, 'dataset_forbidden', 'Only the dataset owner can delete this dataset.')
+  }
+
+  const versions = await sql<{ id: number; storage_key: string }[]>`
+    SELECT id, storage_key FROM dataset_versions WHERE dataset_id = ${dataset.id}
+  `
+  // Detach nullable references before deleting (safe even without FK enforcement).
+  await sql`UPDATE benchmarks SET dataset_version_id = NULL WHERE dataset_id = ${dataset.id}`
+  await sql`UPDATE benchmarks SET dataset_id = NULL WHERE dataset_id = ${dataset.id}`
+  await sql`UPDATE notebooks SET dataset_version_id = NULL WHERE dataset_id = ${dataset.id}`
+  await sql`UPDATE notebooks SET dataset_id = NULL WHERE dataset_id = ${dataset.id}`
+  await sql`UPDATE course_lessons SET dataset_id = NULL WHERE dataset_id = ${dataset.id}`
+  await sql`DELETE FROM dataset_versions WHERE dataset_id = ${dataset.id}`
+  await sql`DELETE FROM datasets WHERE id = ${dataset.id}`
+
+  const storage = getStorage(c)
+  if (storage) {
+    for (const version of versions) {
+      await storage.delete(version.storage_key).catch(() => undefined)
+    }
+  }
+  return ok(c, { deleted: true, slug: dataset.slug })
 })
 
 datasetRoutes.get('/datasets/:slug/versions/:tag/download', async (c) => {

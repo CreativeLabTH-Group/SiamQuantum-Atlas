@@ -97,7 +97,7 @@ The same SQLite schema is used for Cloudflare D1 under `server/migrations/d1/`.
 
 Do not commit `.env`, database files, database dumps, or credentials.
 
-## Kaggle-for-Quantum API Contract (#18)
+## SiamQuantum Atlas API Contract (#18)
 
 All JSON endpoints return the standard envelope:
 ```json
@@ -105,7 +105,15 @@ All JSON endpoints return the standard envelope:
 ```
 Errors return `{ "ok": false, "data": null, "error": { "code": "...", "message": "...", "details"?: ... } }` with `401` (`auth_required`), `403` (`admin_required` / `*_forbidden`), `404` (`*_not_found`), `409` (`*_slug_taken` / `*_exists` / `benchmark_ended` / `benchmark_submission_limit_exceeded`), `422` (`*_invalid`), or `500` (`dataset_artifact_corrupted`).
 
-- **Datasets**: `GET /api/datasets`, `GET /api/datasets/:slug`, `POST /api/datasets` (auth), `POST /api/datasets/:slug/versions` (owner/admin multipart `file` + `vMAJOR.MINOR.PATCH`), `GET /api/datasets/:slug/versions/:tag/download` (SHA-256 verified stream).
-- **Benchmarks & Leaderboards**: `GET /api/benchmarks`, `GET /api/benchmarks/:slug`, `POST /api/benchmarks` (admin), `POST /api/benchmarks/:slug/submissions` (auth multipart `file` + `title`), `GET /api/benchmarks/:slug/leaderboard`, `GET /api/leaderboards/researchers`.
+- **Datasets**: `GET /api/datasets`, `GET /api/datasets/:slug`, `POST /api/datasets` (auth), `POST /api/datasets/:slug/versions` (owner/admin multipart `file` + `version_tag` `vMAJOR.MINOR.PATCH`), `GET /api/datasets/:slug/versions/:tag/download` (SHA-256 verified stream).
+- **Benchmarks & Leaderboards**: `GET /api/benchmarks`, `GET /api/benchmarks/:slug`, `GET /api/benchmarks/:slug/participation`, `POST /api/benchmarks/:slug/join` (auth), `POST /api/benchmarks` (admin), `POST /api/benchmarks/:slug/submissions` (auth multipart `file` + `title`), `GET /api/benchmarks/:slug/leaderboard`, `GET /api/leaderboards/researchers`.
+- **Notebooks**: `GET /api/notebooks`, `GET /api/notebooks/:slug`, `POST /api/notebooks` (auth), `POST /api/notebooks/:slug/queue` (auth owner; queues for external runner — see `docs/NOTEBOOK_EXECUTION_CONTRACT.md`).
+- **Discussions**: `GET /api/discussions?target_type=dataset|benchmark&target_id=<id>`, `POST /api/discussions` (auth), `POST /api/discussions/:id/replies` (auth), `PATCH /api/discussions/:id` (author), `PATCH /api/discussions/replies/:id` (author), `PATCH /api/admin/discussions/:id/moderate` (admin), `PATCH /api/admin/discussion-replies/:id/moderate` (admin).
+- **Teams**: `GET /api/teams/mine` (auth), `POST /api/teams` (auth), `POST /api/teams/:id/invite` (owner), `POST /api/teams/:id/respond` (auth), `POST /api/teams/:id/leave` (auth member).
+- **Models**: `GET /api/models`, `GET /api/models/:slug`, `POST /api/models` (auth), `POST /api/models/:slug/versions` (owner multipart `file` + `version_tag` `vMAJOR.MINOR.PATCH`), `GET /api/models/:slug/versions/:tag/download` (SHA-256 verified stream).
+- **Courses**: `GET /api/courses`, `GET /api/courses/:slug`, `POST /api/courses` (admin), `POST /api/courses/:slug/lessons/:lessonId/complete` (auth).
+- **Rankings & Medals**: `GET /api/leaderboards/researchers`, `GET /api/rankings/users`, `POST /api/admin/medals/sync` (admin).
+- **Notifications**: `GET /api/notifications` (auth), `PATCH /api/notifications/:id/read` (auth), `POST /api/notifications/read-all` (auth).
 - **Profiles & Moderation**: `GET /api/researchers/:id`, `GET/PATCH /api/admin/datasets`, `GET/PATCH /api/admin/benchmarks`, `GET/PATCH /api/admin/benchmark-submissions`.
+- **Dataset Moderation Default**: `DATASET_MODERATION_DEFAULT` (`approved` | `pending`, default `approved`) controls the initial `moderation_status` assigned to newly created datasets in `POST /api/datasets`.
 - **D1 / R2 vs Local Fallback**: Production uses Cloudflare D1 (`DB`) and R2 (`STORAGE`); local Bun development uses `SQLITE_PATH` and `STORAGE_LOCAL_PATH` (`server/src/lib/storage.ts`).

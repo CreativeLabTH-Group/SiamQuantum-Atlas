@@ -20,8 +20,8 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
       type="button"
       class="rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer"
       :class="modelValue === option.value
-        ? 'bg-[#ff4c2b] text-white'
-        : 'bg-white/[0.06] text-white/60 hover:bg-white/[0.1] hover:text-white'"
+        ? 'bg-sqa-blue text-white'
+        : 'border border-sqa-border bg-sqa-surface text-sqa-text-secondary hover:bg-sqa-surface-hover hover:text-sqa-text-primary'"
       @click="emit('update:modelValue', option.value)"
     >
       {{ option.label }}

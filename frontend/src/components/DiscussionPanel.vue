@@ -15,11 +15,12 @@ import {
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
-import Card from '@/components/ui/Card.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import Skeleton from '@/components/ui/Skeleton.vue'
+import { t } from '@/composables/useLocale'
 
 const props = defineProps<{
-  targetType: 'dataset' | 'benchmark'
+  targetType: 'dataset' | 'benchmark' | 'model' | 'notebook' | 'course' | 'team'
   targetId: number
 }>()
 
@@ -76,6 +77,44 @@ const repliesByThread = computed(() => {
 function formatTimestamp(iso: string): string {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString()
+}
+
+function formatActivityTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date)
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
+function lastActivityAt(thread: DiscussionThread): string {
+  const replies = repliesByThread.value.get(thread.id)
+  if (replies && replies.length > 0) {
+    return replies[replies.length - 1].created_at
+  }
+  return thread.created_at
+}
+
+const expandedThreadIds = ref<Set<number>>(new Set())
+const brokenAvatars = ref<Record<number, boolean>>({})
+
+function toggleThread(id: number) {
+  const next = new Set(expandedThreadIds.value)
+  if (next.has(id)) {
+    next.delete(id)
+  } else {
+    next.add(id)
+  }
+  expandedThreadIds.value = next
 }
 
 function isThreadAuthor(thread: DiscussionThread): boolean {
@@ -243,34 +282,40 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
 </script>
 
 <template>
-  <Card title="Discussions" subtitle="Community questions, notes, and feedback">
-    <template #header-right>
+  <section class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-sqa-border pb-3">
+      <div>
+        <h2 class="text-xl font-medium text-sqa-text-primary m-0">{{ t('Discussions') }}</h2>
+        <p class="mt-0.5 text-xs text-sqa-text-secondary m-0">{{ t('Community questions, notes, and feedback') }}</p>
+      </div>
       <Badge variant="neutral" size="md">
-        {{ threads.length }} {{ threads.length === 1 ? 'Thread' : 'Threads' }}
+        {{ threads.length }} {{ threads.length === 1 ? t('Thread') : t('Threads') }}
       </Badge>
-    </template>
+    </div>
 
     <!-- New Thread Form (Signed-in) or Guest Prompt -->
-    <div v-if="authUser" class="rounded-md border border-subtle bg-page p-4">
+    <div v-if="authUser" class="border-b border-sqa-border pb-4">
       <form class="space-y-3" @submit.prevent="handleCreateThread">
-        <div class="text-xs font-semibold text-primary">Start a new thread</div>
+        <div class="text-xs font-medium text-sqa-text-primary">{{ t('Start a new thread') }}</div>
 
-        <Alert v-if="createError" variant="danger" title="Could not post thread">
+        <Alert v-if="createError" variant="danger" :title="t('Could not post thread')">
           {{ createError }}
         </Alert>
 
         <input
           v-model="newTitle"
           type="text"
-          placeholder="Thread title..."
-          class="h-9 w-full rounded-sm border border-subtle bg-surface px-3 text-xs text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+          :placeholder="t('Thread title...')"
+          class="h-9 w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface px-3 text-xs text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
+          @input="createError = ''"
         />
 
         <textarea
           v-model="newBody"
           rows="3"
-          placeholder="Share a question, observation, or methodology note..."
-          class="w-full rounded-sm border border-subtle bg-surface p-2.5 text-xs text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+          :placeholder="t('Share a question, observation, or methodology note...')"
+          class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-xs text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
+          @input="createError = ''"
         />
 
         <div class="flex justify-end">
@@ -278,25 +323,25 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
             type="submit"
             variant="primary"
             size="sm"
-            :disabled="createMutation.isPending.value"
+            :disabled="createMutation.isPending.value || !newTitle.trim() || !newBody.trim()"
           >
             <Send class="h-3.5 w-3.5" />
-            {{ createMutation.isPending.value ? 'Posting...' : 'Start Thread' }}
+            {{ createMutation.isPending.value ? t('Posting...') : t('Start Thread') }}
           </Button>
         </div>
       </form>
     </div>
 
-    <div v-else class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-subtle bg-page p-4 text-xs text-secondary">
+    <div v-else class="flex flex-wrap items-center justify-between gap-3 border-b border-sqa-border py-3 text-xs text-sqa-text-secondary">
       <div class="flex items-center gap-2">
-        <Lock class="h-4 w-4 text-accent" />
-        <span>Sign in to start a discussion thread or post replies.</span>
+        <Lock class="h-4 w-4 text-white" />
+        <span>{{ t('Sign in to start a discussion thread or post replies.') }}</span>
       </div>
       <RouterLink
         :to="{ path: '/login', query: { redirect: route.fullPath } }"
-        class="inline-flex h-8 items-center justify-center rounded-sm bg-accent px-3.5 text-xs font-medium text-white transition-colors hover:bg-accent-hover no-underline"
+        class="inline-flex h-8 items-center justify-center rounded-full bg-sqa-blue px-3.5 text-xs font-medium text-white transition-colors hover:bg-sqa-blue-hover no-underline"
       >
-        Sign in
+        {{ t('Sign in') }}
       </RouterLink>
     </div>
 
@@ -305,8 +350,15 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
     </Alert>
 
     <!-- Loading / Error / Empty States -->
-    <div v-if="isPending" class="py-6 text-center text-xs text-secondary">
-      Loading discussions...
+    <div v-if="isPending" class="space-y-4 py-2" aria-busy="true" aria-hidden="true">
+      <div v-for="i in 3" :key="i" class="space-y-2 border-b border-subtle pb-4 last:border-0">
+        <div class="flex items-center gap-3">
+          <Skeleton variant="circle" width="w-9" height="h-9" />
+          <Skeleton height="h-4" width="w-40" />
+        </div>
+        <Skeleton height="h-4" width="w-3/4" />
+        <Skeleton height="h-3" width="w-1/2" />
+      </div>
     </div>
 
     <Alert v-else-if="isError" variant="danger" title="Failed to load discussions">
@@ -317,107 +369,160 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
       v-else-if="threads.length === 0"
       title="No discussions yet."
       description="Start a thread to share questions or methodology notes."
+      class="border-0 bg-transparent"
     />
 
     <!-- Threads List -->
-    <div v-else class="divide-y divide-subtle">
+    <div v-else>
       <div
         v-for="thread in threads"
         :key="thread.id"
-        class="py-4 first:pt-0 last:pb-0 space-y-3"
+        class="sqa-discussion-row py-3.5 px-2"
       >
-        <!-- Inline Edit Form -->
-        <form
-          v-if="editingThreadId === thread.id"
-          class="space-y-3"
-          @submit.prevent="handleSaveEdit(thread.id)"
-        >
-          <Alert v-if="editError" variant="danger" title="Failed to save changes">
-            {{ editError }}
-          </Alert>
-
-          <input
-            v-model="editTitle"
-            type="text"
-            placeholder="Thread title..."
-            class="h-9 w-full rounded-sm border border-subtle bg-surface px-3 text-xs font-semibold text-primary placeholder:text-muted focus:border-accent focus:outline-none"
-          />
-
-          <textarea
-            v-model="editBody"
-            rows="3"
-            placeholder="Thread body..."
-            class="w-full rounded-sm border border-subtle bg-surface p-2.5 text-xs text-primary placeholder:text-muted focus:border-accent focus:outline-none"
-          />
-
-          <div class="flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              @click="cancelEdit"
+        <!-- Compact horizontal row header -->
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex min-w-0 flex-1 items-center gap-3">
+            <div
+              class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-sqa-border bg-sqa-surface-elevated text-xs font-medium text-sqa-text-secondary"
+              :title="thread.author_name"
             >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              :disabled="editMutation.isPending.value"
-            >
-              {{ editMutation.isPending.value ? 'Saving...' : 'Save' }}
-            </Button>
-          </div>
-        </form>
-
-        <!-- Thread Display -->
-        <template v-else>
-          <div class="flex items-start justify-between gap-3">
-            <div class="space-y-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="text-sm font-semibold text-primary select-text m-0">{{ thread.title }}</h3>
-                <Badge v-if="thread.edited_at" variant="neutral" size="sm">(edited)</Badge>
-              </div>
-              <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
-                <span class="font-medium text-accent">{{ thread.author_name }}</span>
-                <span>{{ formatTimestamp(thread.created_at) }}</span>
-              </div>
+              <img
+                v-if="(thread as any).author_avatar_url && !brokenAvatars[thread.id]"
+                :src="(thread as any).author_avatar_url"
+                :alt="thread.author_name"
+                loading="lazy"
+                class="h-full w-full object-cover"
+                @error="brokenAvatars[thread.id] = true"
+              />
+              <span v-else>{{ getInitials(thread.author_name) }}</span>
             </div>
 
-            <div class="flex items-center gap-1.5">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  class="min-w-0 truncate border-0 bg-transparent p-0 text-left text-base font-medium text-sqa-text-primary cursor-pointer"
+                  :aria-expanded="expandedThreadIds.has(thread.id)"
+                  @click="toggleThread(thread.id)"
+                >
+                  {{ thread.title }}
+                </button>
+                <Badge v-if="thread.edited_at" variant="neutral" size="sm">edited</Badge>
+              </div>
+              <div class="mt-0.5 flex items-center gap-2 text-xs text-sqa-text-muted">
+                <RouterLink
+                  v-if="thread.author_id"
+                  :to="'/researchers/' + encodeURIComponent(thread.author_id)"
+                  class="hover:text-accent hover:underline transition-colors no-underline"
+                >
+                  {{ thread.author_name }}
+                </RouterLink>
+                <span v-else>{{ thread.author_name }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex shrink-0 items-center gap-4 text-xs text-sqa-text-muted tabular-nums">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-xs text-sqa-text-muted transition-colors hover:text-sqa-text-primary cursor-pointer"
+              @click="toggleThread(thread.id)"
+            >
+              <MessageSquare class="h-3.5 w-3.5" />
+              {{ repliesByThread.get(thread.id)?.length ?? 0 }}
+            </button>
+            <span>
+              {{ formatActivityTime(lastActivityAt(thread)) }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Expandable thread body, actions & replies -->
+        <div
+          v-if="expandedThreadIds.has(thread.id) || editingThreadId === thread.id || replyingThreadId === thread.id"
+          class="pl-12 pt-3 space-y-3"
+        >
+          <!-- Inline Edit Form -->
+          <form
+            v-if="editingThreadId === thread.id"
+            class="space-y-3"
+            @submit.prevent="handleSaveEdit(thread.id)"
+          >
+            <Alert v-if="editError" variant="danger" title="Failed to save changes">
+              {{ editError }}
+            </Alert>
+
+            <input
+              v-model="editTitle"
+              type="text"
+              placeholder="Thread title..."
+              class="h-9 w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface px-3 text-xs font-medium text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
+            />
+
+            <textarea
+              v-model="editBody"
+              rows="3"
+              placeholder="Thread body..."
+              class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-xs text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
+            />
+
+            <div class="flex items-center justify-end gap-2">
               <Button
-                v-if="isThreadAuthor(thread)"
                 type="button"
                 variant="secondary"
                 size="sm"
-                @click="startEdit(thread)"
+                @click="cancelEdit"
               >
-                <Pencil class="h-3 w-3" />
-                Edit
+                Cancel
               </Button>
               <Button
-                v-if="isAdmin"
-                type="button"
-                variant="danger"
+                type="submit"
+                variant="primary"
                 size="sm"
-                :disabled="moderatingKey === `thread:${thread.id}`"
-                @click="handleModerate('thread', thread.id)"
+                :disabled="editMutation.isPending.value"
               >
-                <EyeOff class="h-3 w-3" />
-                {{ moderatingKey === `thread:${thread.id}` ? 'Hiding...' : 'Hide' }}
+                {{ editMutation.isPending.value ? 'Saving...' : 'Save' }}
               </Button>
             </div>
-          </div>
+          </form>
 
-          <p class="whitespace-pre-wrap text-xs leading-relaxed text-secondary select-text m-0">
-            {{ thread.body }}
-          </p>
-        </template>
+          <!-- Thread Body & Actions -->
+          <template v-else>
+            <div class="flex items-start justify-between gap-3">
+              <p class="whitespace-pre-wrap text-xs leading-relaxed text-sqa-text-secondary select-text m-0">
+                {{ thread.body }}
+              </p>
+
+              <div v-if="isThreadAuthor(thread) || isAdmin" class="flex shrink-0 items-center gap-1.5">
+                <Button
+                  v-if="isThreadAuthor(thread)"
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  @click="startEdit(thread)"
+                >
+                  <Pencil class="h-3 w-3" />
+                  Edit
+                </Button>
+                <Button
+                  v-if="isAdmin"
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  :disabled="moderatingKey === `thread:${thread.id}`"
+                  @click="handleModerate('thread', thread.id)"
+                >
+                  <EyeOff class="h-3 w-3" />
+                  {{ moderatingKey === `thread:${thread.id}` ? 'Hiding...' : 'Hide' }}
+                </Button>
+              </div>
+            </div>
+          </template>
 
         <!-- Replies -->
         <div
           v-if="(repliesByThread.get(thread.id)?.length ?? 0) > 0"
-          class="divide-y divide-subtle border-l-2 border-accent/30 pl-3.5 pt-1"
+          class="divide-y divide-sqa-border border-l-2 border-sqa-blue/30 pl-3.5 pt-1"
         >
           <div
             v-for="reply in repliesByThread.get(thread.id)"
@@ -425,8 +530,15 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
             class="py-2.5 first:pt-0 last:pb-0 space-y-1.5"
           >
             <div class="flex items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
-                <span class="font-medium text-accent">{{ reply.author_name }}</span>
+              <div class="flex flex-wrap items-center gap-2 text-xs text-sqa-text-muted">
+                <RouterLink
+                  v-if="reply.author_id"
+                  :to="'/researchers/' + encodeURIComponent(reply.author_id)"
+                  class="font-medium text-sqa-blue hover:text-accent hover:underline transition-colors no-underline"
+                >
+                  {{ reply.author_name }}
+                </RouterLink>
+                <span v-else class="font-medium text-sqa-blue">{{ reply.author_name }}</span>
                 <span>{{ formatTimestamp(reply.created_at) }}</span>
                 <Badge v-if="reply.edited_at" variant="neutral" size="sm">(edited)</Badge>
               </div>
@@ -466,7 +578,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
               <textarea
                 v-model="editReplyBody"
                 rows="2"
-                class="w-full rounded-sm border border-subtle bg-page p-2.5 text-xs text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+                class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-xs text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
               />
               <div class="flex items-center justify-end gap-2">
                 <Button
@@ -487,7 +599,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
                 </Button>
               </div>
             </form>
-            <p v-else class="whitespace-pre-wrap text-xs leading-relaxed text-secondary select-text m-0">
+            <p v-else class="whitespace-pre-wrap text-xs leading-relaxed text-sqa-text-secondary select-text m-0">
               {{ reply.body }}
             </p>
           </div>
@@ -497,7 +609,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
         <div v-if="authUser" class="pt-1">
           <form
             v-if="replyingThreadId === thread.id"
-            class="space-y-2 rounded-md border border-subtle bg-surface p-3"
+            class="space-y-2 pt-1"
             @submit.prevent="handlePostReply(thread.id)"
           >
             <Alert v-if="replyError" variant="danger" title="Failed to post reply">
@@ -508,7 +620,7 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
               v-model="replyBody"
               rows="2"
               placeholder="Write a reply..."
-              class="w-full rounded-sm border border-subtle bg-page p-2.5 text-xs text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+              class="w-full rounded-sqa-sm border border-sqa-border bg-sqa-surface p-2.5 text-xs text-sqa-text-primary placeholder:text-sqa-text-muted hover:border-sqa-border-strong focus:border-sqa-blue focus:outline-none"
             />
 
             <div class="flex items-center justify-end gap-2">
@@ -543,7 +655,8 @@ async function handleModerate(kind: 'thread' | 'reply', id: number) {
             Reply
           </Button>
         </div>
+        </div>
       </div>
     </div>
-  </Card>
+  </section>
 </template>

@@ -1,40 +1,45 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { useQueryClient } from '@tanstack/vue-query'
 import { Trophy, Search, Calendar, Award, Plus, X } from 'lucide-vue-next'
 import {
   useAuthUserQuery,
   useBenchmarksQuery,
-  useDatasetsQuery,
+  useCreateBenchmarkMutation,
   useResearchersLeaderboardQuery,
   type Benchmark,
 } from '@/api/queries'
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
+import { getTagVariant } from '@/lib/tagStyle'
+import { plainTextSummary } from '@/lib/markdownText'
 import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
+import Input from '@/components/ui/Input.vue'
+import { CardGridSkeleton, ListingCard, SectionHeader, SlideOverDrawer } from '@/components/ui'
+import PageHeroBanner from '@/components/ui/PageHeroBanner.vue'
 import PageShell from '@/components/ui/PageShell.vue'
-import Skeleton from '@/components/ui/Skeleton.vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { t } from '@/composables/useLocale'
 
 const route = useRoute()
 const router = useRouter()
-const queryClient = useQueryClient()
 
 const { data: authUser, isPending: isAuthPending } = useAuthUserQuery()
-const isAdmin = computed(() => authUser.value?.role === 'admin')
-const datasetsParams = ref({ page: 1, limit: 50 })
-const { data: datasetsData } = useDatasetsQuery(datasetsParams)
 
 const searchQuery = ref('')
 const debouncedSearch = ref('')
 const selectedStatus = ref('all')
+const selectedTaskType = ref('all')
 const selectedMetric = ref('all')
 const page = ref(1)
+
+const statusOptions = [
+  { value: 'all', label: 'All Statuses' },
+  { value: 'active', label: 'Active' },
+  { value: 'closed', label: 'Closed' },
+] as const
 
 let debounceTimer: ReturnType<typeof setTimeout> | undefined
 watch(searchQuery, (val) => {
@@ -44,13 +49,14 @@ watch(searchQuery, (val) => {
     page.value = 1
   }, 250)
 })
-watch([selectedStatus, selectedMetric], () => {
+watch([selectedStatus, selectedTaskType, selectedMetric], () => {
   page.value = 1
 })
 
 const queryParams = computed(() => ({
   q: debouncedSearch.value,
   status: selectedStatus.value,
+  task_type: selectedTaskType.value,
   metric: selectedMetric.value,
   page: page.value,
   limit: 12,
@@ -65,57 +71,39 @@ const total = computed(() => data.value?.total ?? 0)
 function benchmarkLink(b: Benchmark) {
   return {
     path: `/benchmarks/${encodeURIComponent(b.slug)}`,
-    query: b.owner?.id ? { owner: b.owner.id } : undefined,
+    query: hostId(b) ? { owner: hostId(b) } : undefined,
   }
 }
 
+function hostId(b: Benchmark): string | undefined {
+  return b.owner?.id || b.owner_id || undefined
+}
+
+function hostName(b: Benchmark): string | null {
+  return b.owner?.display_name || b.owner?.organization || null
+}
+
 function formatDate(iso: string | null) {
-  if (!iso) return 'Open'
+  if (!iso) return t('Open')
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-// Create Benchmark Modal (Admin)
+const createMutation = useCreateBenchmarkMutation()
 const isCreateOpen = ref(false)
 const showSignInPrompt = ref(false)
-const showAdminNotice = ref(false)
-const isCreating = ref(false)
 const formTitle = ref('')
-const formSlug = ref('')
-const formDescription = ref('')
-const formTaskType = ref<'classification' | 'regression' | 'qasm'>('classification')
-const formMetricName = ref<'accuracy' | 'f1' | 'rmse' | 'fidelity' | 'gate_count'>('accuracy')
-const formDatasetId = ref('')
-const formStatus = ref<'active' | 'draft' | 'closed'>('active')
-const formRulesText = ref('')
+const formSubtitle = ref('')
+const formVisibility = ref<'private' | 'public'>('private')
 const formError = ref('')
 
-const metricOptionsByTask: Record<'classification' | 'regression' | 'qasm', Array<{ value: 'accuracy' | 'f1' | 'rmse' | 'fidelity' | 'gate_count'; label: string }>> = {
-  classification: [
-    { value: 'accuracy', label: 'Accuracy (higher is better)' },
-    { value: 'f1', label: 'F1 Score (higher is better)' },
-  ],
-  regression: [
-    { value: 'rmse', label: 'RMSE (lower is better)' },
-    { value: 'fidelity', label: 'Fidelity (higher is better)' },
-  ],
-  qasm: [{ value: 'gate_count', label: 'Gate Count (lower is better)' }],
-}
-
-watch(formTaskType, (task) => {
-  const valid = metricOptionsByTask[task]
-  if (!valid.some((m) => m.value === formMetricName.value)) {
-    formMetricName.value = valid[0].value
-  }
-})
-
-function openCreateModal() {
+function openCreateDrawer() {
   formError.value = ''
   isCreateOpen.value = true
 }
 
-function closeCreateModal() {
-  if (isCreating.value) return
+function closeCreateDrawer() {
+  if (createMutation.isPending.value) return
   isCreateOpen.value = false
 }
 
@@ -123,14 +111,9 @@ function handleCreateQueryParam() {
   if (route.query.create !== '1' || isAuthPending.value) return
   if (!authUser.value) {
     showSignInPrompt.value = true
-    showAdminNotice.value = false
-  } else if (!isAdmin.value) {
-    showSignInPrompt.value = false
-    showAdminNotice.value = true
   } else {
     showSignInPrompt.value = false
-    showAdminNotice.value = false
-    openCreateModal()
+    openCreateDrawer()
   }
   const nextQuery = { ...route.query }
   delete nextQuery.create
@@ -142,201 +125,235 @@ watch([() => route.query.create, authUser, isAuthPending], handleCreateQueryPara
 
 async function handleCreateSubmit() {
   formError.value = ''
-  if (!formTitle.value.trim()) {
+  const title = formTitle.value.trim()
+  if (!title) {
     formError.value = t('Title is required.')
     return
   }
-  if (formMetricName.value !== 'gate_count' && !formDatasetId.value) {
-    formError.value = t('Select a ground truth dataset for this metric.')
-    return
-  }
 
-  isCreating.value = true
   try {
-    const res = await fetch('/api/benchmarks', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: formTitle.value.trim(),
-        slug: formSlug.value.trim() || undefined,
-        description: formDescription.value.trim() || undefined,
-        task_type: formTaskType.value,
-        metric_name: formMetricName.value,
-        dataset_id: formDatasetId.value ? Number(formDatasetId.value) : null,
-        status: formStatus.value,
-        rules_text: formRulesText.value.trim() || undefined,
-      }),
+    const created = await createMutation.mutateAsync({
+      title,
+      subtitle: formSubtitle.value.trim() || undefined,
+      visibility: formVisibility.value,
     })
-    const json = await res.json().catch(() => null)
-    if (!res.ok || !json?.ok) {
-      throw new Error(json?.error?.message || t('Failed to create benchmark.'))
-    }
-    const created = json.data.benchmark as Benchmark
+    const ownerId = created.owner?.id || created.owner_id || undefined
     formTitle.value = ''
-    formSlug.value = ''
-    formDescription.value = ''
-    formDatasetId.value = ''
-    formRulesText.value = ''
+    formSubtitle.value = ''
+    formVisibility.value = 'private'
     isCreateOpen.value = false
-    await queryClient.invalidateQueries({ queryKey: ['benchmarks'] })
-    router.push(benchmarkLink(created))
-  } catch (err: any) {
-    formError.value = err?.message || t('Failed to create benchmark.')
-  } finally {
-    isCreating.value = false
+    router.push({
+      path: `/benchmarks/${encodeURIComponent(created.slug)}`,
+      query: ownerId ? { owner: ownerId } : undefined,
+    })
+  } catch (err: unknown) {
+    formError.value = err instanceof Error ? err.message : t('Failed to create benchmark.')
   }
 }
 </script>
 
 <template>
   <PageShell>
-    <PageHeader
-      :title="t('Quantum Benchmarks')"
-      :description="t('Deterministic evaluation challenges, competition rules, and live leaderboards')"
-    >
-      <template #actions>
-        <Badge variant="info">{{ total }} {{ t('challenges') }}</Badge>
-        <Button
-          v-if="isAdmin"
-          variant="primary"
-          size="sm"
-          @click="openCreateModal"
-        >
-          <Plus class="h-3.5 w-3.5" />
-          {{ t('New Benchmark') }}
-        </Button>
-        <RouterLink
-          v-else-if="!authUser"
-          :to="{ path: '/login', query: { redirect: '/benchmarks?create=1' } }"
-          class="no-underline"
-        >
-          <Button variant="secondary" size="sm">
-            {{ t('Sign in') }}
+    <div class="space-y-8">
+      <PageHeroBanner
+        class="mb-0"
+        :title="t('Quantum Benchmarks')"
+        :description="t('Deterministic evaluation challenges, competition rules, and live leaderboards')"
+        learn-more-to="/docs/competitions/guide"
+        image="/covers/competitions.jpg"
+      >
+        <template #actions>
+          <Button
+            v-if="authUser"
+            variant="primary"
+            size="md"
+            class="rounded-full"
+            @click="openCreateDrawer"
+          >
+            <Plus class="w-4 h-4" />
+            {{ t('New Benchmark') }}
           </Button>
-        </RouterLink>
-      </template>
-    </PageHeader>
+          <RouterLink
+            v-else
+            :to="{ path: '/login', query: { redirect: '/benchmarks?create=1' } }"
+            class="no-underline"
+          >
+            <Button variant="primary" size="md" class="rounded-full">
+              {{ t('Sign in to publish') }}
+            </Button>
+          </RouterLink>
+        </template>
+      </PageHeroBanner>
 
-    <div class="space-y-6">
       <Alert v-if="showSignInPrompt && !authUser" variant="warning" :title="t('Sign in required to create a benchmark')">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <span>{{ t('Please sign in with an administrator account to create a benchmark.') }}</span>
+          <span>{{ t('Sign in to create a benchmark and start adding tasks.') }}</span>
           <RouterLink
             :to="{ path: '/login', query: { redirect: '/benchmarks?create=1' } }"
             class="no-underline"
           >
-            <Button variant="primary" size="sm">{{ t('Sign in') }}</Button>
+            <Button variant="primary" size="sm" class="rounded-full">{{ t('Sign in') }}</Button>
           </RouterLink>
         </div>
       </Alert>
 
-      <Alert v-else-if="showAdminNotice && authUser && !isAdmin" variant="info" :title="t('Administrator access required')">
-        <span>{{ t('Only administrators can create new benchmarks.') }}</span>
-      </Alert>
-
-      <!-- Filters -->
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div class="relative flex-1">
-          <Search class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+      <!-- Search & Filters -->
+      <div>
+        <div class="relative w-full">
+          <Search
+            class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-white"
+            aria-hidden="true"
+          />
           <input
             v-model="searchQuery"
-            type="text"
+            type="search"
             :placeholder="t('Search benchmarks by title or description...')"
-            class="h-10 w-full rounded-sm border border-subtle bg-surface pl-10 pr-4 text-sm text-primary placeholder-muted transition-colors hover:bg-surface-hover focus:border-accent focus:outline-none"
+            :aria-label="t('Search benchmarks')"
+            class="w-full h-11 rounded-full border border-subtle bg-surface-card pl-11 text-[14px] text-sqa-text-primary placeholder:text-sqa-text-muted transition-colors focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
+            :class="searchQuery ? 'pr-10' : 'pr-4'"
           />
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="absolute right-3 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-sqa-text-muted transition-colors hover:bg-sqa-surface-hover hover:text-sqa-text-primary cursor-pointer border-0 bg-transparent"
+            :aria-label="t('Clear search')"
+            @click="searchQuery = ''"
+          >
+            <X class="h-3.5 w-3.5" />
+          </button>
         </div>
-        <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5">
-          <Select v-model="selectedStatus">
-            <SelectTrigger class="w-full sm:w-[150px] bg-surface border-subtle">
-              <SelectValue :placeholder="t('All Statuses')" />
+
+        <div class="mt-3.5 flex flex-wrap items-center gap-2">
+          <button
+            v-for="opt in statusOptions"
+            :key="opt.value"
+            type="button"
+            class="rounded-full px-3.5 py-1.5 text-[13px] font-medium border transition-colors cursor-pointer"
+            :class="selectedStatus === opt.value
+              ? 'bg-accent text-white border-accent'
+              : 'bg-surface-card text-secondary border-subtle hover:bg-surface-hover hover:text-primary'"
+            @click="selectedStatus = opt.value"
+          >
+            {{ t(opt.label) }}
+          </button>
+
+          <Select v-model="selectedTaskType">
+            <SelectTrigger class="w-auto h-auto rounded-full border border-subtle bg-surface-card px-3.5 py-1.5 text-[13px] font-sans text-primary hover:bg-surface-hover">
+              <SelectValue :placeholder="t('All Tasks')" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{{ t('All Statuses') }}</SelectItem>
-              <SelectItem value="active">{{ t('Active') }}</SelectItem>
-              <SelectItem value="closed">{{ t('Closed') }}</SelectItem>
+              <SelectItem value="all">{{ t('All Tasks') }}</SelectItem>
+              <SelectItem value="classification">{{ t('Classification') }}</SelectItem>
+              <SelectItem value="regression">{{ t('Regression') }}</SelectItem>
+              <SelectItem value="qasm">{{ t('OpenQASM') }}</SelectItem>
+              <SelectItem value="suite">{{ t('Suite') }}</SelectItem>
             </SelectContent>
           </Select>
+
           <Select v-model="selectedMetric">
-            <SelectTrigger class="w-full sm:w-[160px] bg-surface border-subtle">
+            <SelectTrigger class="w-auto h-auto rounded-full border border-subtle bg-surface-card px-3.5 py-1.5 text-[13px] font-sans text-primary hover:bg-surface-hover">
               <SelectValue :placeholder="t('All Metrics')" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{{ t('All Metrics') }}</SelectItem>
-              <SelectItem value="accuracy">Accuracy</SelectItem>
-              <SelectItem value="f1">F1 Score</SelectItem>
-              <SelectItem value="rmse">RMSE</SelectItem>
-              <SelectItem value="fidelity">Fidelity</SelectItem>
-              <SelectItem value="gate_count">Gate Count</SelectItem>
+              <SelectItem value="accuracy">{{ t('Accuracy') }}</SelectItem>
+              <SelectItem value="f1">{{ t('F1 Score') }}</SelectItem>
+              <SelectItem value="rmse">{{ t('RMSE') }}</SelectItem>
+              <SelectItem value="fidelity">{{ t('Fidelity') }}</SelectItem>
+              <SelectItem value="gate_count">{{ t('Gate Count') }}</SelectItem>
+              <SelectItem value="score">{{ t('Score') }}</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </div>
 
-      <Alert v-if="isError" variant="danger" :title="t('Failed to load benchmarks')">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
-          <Button size="sm" @click="() => refetch()">{{ t('Retry') }}</Button>
+      <!-- Section Header + Card Grid -->
+      <section>
+        <SectionHeader
+          :icon="Trophy"
+          :title="t('Explore Benchmarks')"
+          :description="t('Deterministic evaluation tasks with standardized metrics and reproducible leaderboards.')"
+          :count="isPending ? null : total"
+          :loading="isPending"
+        />
+
+        <Alert v-if="isError" variant="danger" class="mb-5" :title="t('Failed to load benchmarks')">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <span>{{ error instanceof Error ? error.message : 'Unknown error' }}</span>
+            <Button size="sm" @click="() => refetch()">{{ t('Retry') }}</Button>
+          </div>
+        </Alert>
+
+        <CardGridSkeleton v-if="isPending" :count="8" />
+
+        <EmptyState
+          v-else-if="benchmarks.length === 0"
+          :title="t('No benchmarks match your filters')"
+          :description="t('Try clearing filters or check back for new quantum challenges.')"
+        />
+
+        <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+          <RouterLink
+            v-for="b in benchmarks"
+            :key="`${b.owner?.id}-${b.id}`"
+            :to="benchmarkLink(b)"
+            class="group block h-full no-underline"
+          >
+            <ListingCard>
+              <div class="flex flex-nowrap items-center gap-1.5 overflow-hidden">
+                <Badge :variant="getTagVariant(b.status)" :tag="b.status" size="sm" class="shrink-0">
+                  {{ b.status.toUpperCase() }}
+                </Badge>
+                <Badge :variant="getTagVariant(b.metric_name)" :tag="b.metric_name" size="sm" class="truncate">
+                  {{ b.metric_name.toUpperCase() }} ({{ b.metric_direction.toUpperCase() }})
+                </Badge>
+              </div>
+              <h2 class="mt-3 text-[15px] leading-snug font-semibold text-white m-0 line-clamp-2">{{ b.title }}</h2>
+              <p class="mt-1.5 mb-0 line-clamp-2 text-[12.5px] leading-5 text-sqa-text-secondary">
+                <span v-if="hostName(b)" class="text-sqa-text-muted">
+                  <button
+                    v-if="hostId(b)"
+                    type="button"
+                    class="inline bg-transparent border-0 p-0 text-left text-inherit cursor-pointer hover:text-accent hover:underline transition-colors"
+                    @click.prevent.stop="router.push('/researchers/' + encodeURIComponent(hostId(b) ?? ''))"
+                  >{{ hostName(b) }}</button>
+                  <template v-else>{{ hostName(b) }}</template>
+                  ·
+                </span>{{ plainTextSummary(b.subtitle || b.description, 160) || t('Deterministic quantum evaluation challenge.') }}</p>
+
+              <template #footer>
+                <span class="flex items-center gap-1.5 tabular-nums truncate">
+                  <Trophy class="w-3.5 h-3.5 text-white shrink-0" />
+                  <span class="truncate">{{ b.submission_count }} {{ t('submissions') }}</span>
+                </span>
+                <span class="flex items-center gap-1.5 shrink-0">
+                  <Calendar class="w-3.5 h-3.5 text-white shrink-0" />
+                  {{ formatDate(b.ends_at) }}
+                </span>
+              </template>
+            </ListingCard>
+          </RouterLink>
         </div>
-      </Alert>
-
-      <div v-if="isPending" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Skeleton v-for="n in 6" :key="n" class="h-48 rounded-md" />
-      </div>
-
-      <EmptyState
-        v-else-if="benchmarks.length === 0"
-        :title="t('No benchmarks match your filters')"
-        :description="t('Try clearing filters or check back for new quantum challenges.')"
-      />
-
-      <div v-else class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <RouterLink
-          v-for="b in benchmarks"
-          :key="`${b.owner?.id}-${b.id}`"
-          :to="benchmarkLink(b)"
-          class="group flex flex-col justify-between rounded-md border border-subtle bg-surface p-5 no-underline transition-colors hover:bg-surface-hover"
-        >
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <Badge :variant="b.status === 'active' ? 'success' : 'neutral'">{{ b.status.toUpperCase() }}</Badge>
-              <Badge variant="info">{{ b.metric_name.toUpperCase() }} ({{ b.metric_direction.toUpperCase() }})</Badge>
-              <Badge variant="neutral">{{ b.task_type.toUpperCase() }}</Badge>
-            </div>
-            <h2 class="mt-3 text-base font-semibold text-primary group-hover:text-accent transition-colors m-0">{{ b.title }}</h2>
-            <p class="mt-1 line-clamp-2 text-xs text-secondary m-0">{{ b.description || 'Deterministic quantum evaluation challenge.' }}</p>
-          </div>
-
-          <div class="mt-4 flex items-center justify-between border-t border-subtle pt-3 text-xs text-secondary">
-            <span class="flex items-center gap-1.5 tabular-nums">
-              <Trophy class="h-3.5 w-3.5 text-muted" />
-              {{ b.submission_count }} {{ t('submissions') }}
-            </span>
-            <span class="flex items-center gap-1.5">
-              <Calendar class="h-3.5 w-3.5 text-muted" />
-              {{ formatDate(b.ends_at) }}
-            </span>
-          </div>
-        </RouterLink>
-      </div>
+      </section>
 
       <!-- Top Researchers Strip -->
       <Card v-if="researchers && researchers.length > 0" :title="t('Global Researcher Rankings')" :subtitle="t('Aggregated across benchmark placements and published datasets')">
-        <div class="grid gap-x-6 divide-y divide-subtle sm:grid-cols-2 lg:grid-cols-4 lg:divide-y-0">
+        <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <RouterLink
             v-for="r in researchers.slice(0, 8)"
             :key="r.user.id"
             :to="`/researchers/${encodeURIComponent(r.user.id)}`"
-            class="flex items-center justify-between border-b border-subtle px-1 py-2.5 no-underline transition-colors hover:bg-surface-hover"
+            class="flex items-center justify-between rounded-2xl border border-subtle bg-surface-elevated hover:bg-surface-hover px-3 py-2.5 no-underline transition-colors"
           >
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="text-xs font-semibold text-accent tabular-nums">#{{ r.rank }}</span>
               <div class="min-w-0">
                 <div class="truncate text-xs font-semibold text-primary">{{ r.user.display_name }}</div>
-                <div class="truncate text-[11px] text-muted">{{ r.user.organization || 'Independent' }}</div>
+                <div class="truncate text-xs text-muted">{{ r.user.organization || t('Independent') }}</div>
               </div>
             </div>
             <div class="flex items-center gap-1 text-xs font-medium text-accent tabular-nums">
-              <Award class="h-3.5 w-3.5" />
+              <Award class="w-4 h-4" />
               {{ r.points }}
             </div>
           </RouterLink>
@@ -344,170 +361,66 @@ async function handleCreateSubmit() {
       </Card>
     </div>
 
-    <!-- Create Benchmark Modal -->
-    <Teleport to="body">
-      <div
-        v-if="isCreateOpen"
-        class="fixed inset-0 z-[1500] flex items-center justify-center bg-black/75 p-4"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="t('Create Benchmark')"
-        @click.self="closeCreateModal"
-      >
-        <div class="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg border border-subtle bg-surface p-6 text-primary">
-          <div class="mb-5 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5">
-              <Trophy class="h-5 w-5 text-accent" />
-              <h2 class="m-0 text-lg font-semibold tracking-tight">{{ t('Create Benchmark') }}</h2>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Close"
-              @click="closeCreateModal"
-            >
-              <X class="h-4 w-4" />
-            </Button>
-          </div>
+    <SlideOverDrawer
+      :open="isCreateOpen"
+      :title="t('New Benchmark')"
+      :description="t('Create a benchmark suite. You can attach tasks and record model scores next.')"
+      @update:open="isCreateOpen = $event"
+      @close="closeCreateDrawer"
+    >
+      <Alert v-if="formError" variant="danger" class="mb-4">
+        {{ formError }}
+      </Alert>
 
-          <Alert v-if="formError" variant="danger" class="mb-4">
-            {{ formError }}
-          </Alert>
-
-          <form class="space-y-4" @submit.prevent="handleCreateSubmit">
-            <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">
-                {{ t('Title') }} *
-              </label>
-              <input
-                v-model="formTitle"
-                type="text"
-                required
-                maxlength="200"
-                :placeholder="t('e.g. Quantum Circuit Fidelity Challenge')"
-                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-sm text-primary placeholder-muted focus:border-accent focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">
-                {{ t('Slug (optional)') }}
-              </label>
-              <input
-                v-model="formSlug"
-                type="text"
-                maxlength="80"
-                placeholder="quantum-circuit-fidelity"
-                class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 font-mono text-sm text-primary placeholder-muted focus:border-accent focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">
-                {{ t('Description') }}
-              </label>
-              <textarea
-                v-model="formDescription"
-                rows="3"
-                maxlength="20000"
-                :placeholder="t('Evaluation protocol, scoring notes, and dataset details...')"
-                class="w-full rounded-sm border border-subtle bg-page p-3.5 text-sm text-primary placeholder-muted focus:border-accent focus:outline-none"
-              />
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ t('Task Type') }}
-                </label>
-                <select
-                  v-model="formTaskType"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
-                >
-                  <option value="classification">Classification</option>
-                  <option value="regression">Regression</option>
-                  <option value="qasm">OpenQASM</option>
-                </select>
-              </div>
-
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ t('Metric') }}
-                </label>
-                <select
-                  v-model="formMetricName"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
-                >
-                  <option v-for="opt in metricOptionsByTask[formTaskType]" :key="opt.value" :value="opt.value">
-                    {{ opt.label }}
-                  </option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ formMetricName === 'gate_count' ? t('Ground Truth Dataset (optional)') : t('Ground Truth Dataset *') }}
-                </label>
-                <select
-                  v-model="formDatasetId"
-                  :required="formMetricName !== 'gate_count'"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
-                >
-                  <option value="">{{ t('Select dataset...') }}</option>
-                  <option v-for="ds in datasetsData?.items ?? []" :key="ds.id" :value="String(ds.id)">
-                    {{ ds.title }} (#{{ ds.id }})
-                  </option>
-                </select>
-              </div>
-
-              <div>
-                <label class="mb-1.5 block text-xs font-medium text-secondary">
-                  {{ t('Status') }}
-                </label>
-                <select
-                  v-model="formStatus"
-                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3 text-sm text-primary focus:border-accent focus:outline-none"
-                >
-                  <option value="active">Active</option>
-                  <option value="draft">Draft</option>
-                  <option value="closed">Closed</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label class="mb-1.5 block text-xs font-medium text-secondary">
-                {{ t('Competition Rules (optional)') }}
-              </label>
-              <textarea
-                v-model="formRulesText"
-                rows="3"
-                maxlength="20000"
-                :placeholder="t('Submission format, tie-breakers, and eligibility rules...')"
-                class="w-full rounded-sm border border-subtle bg-page p-3.5 text-sm text-primary placeholder-muted focus:border-accent focus:outline-none"
-              />
-            </div>
-
-            <div class="flex items-center justify-end gap-3 pt-2">
-              <Button
-                variant="ghost"
-                @click="closeCreateModal"
-              >
-                {{ t('Cancel') }}
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                :disabled="isCreating"
-              >
-                {{ isCreating ? t('Creating...') : t('Create Benchmark') }}
-              </Button>
-            </div>
-          </form>
+      <form id="create-benchmark-form" class="space-y-5" @submit.prevent="handleCreateSubmit">
+        <Input
+          v-model="formTitle"
+          :label="t('Title')"
+          :placeholder="t('e.g. Quantum Circuit Evaluation Suite')"
+          required
+        />
+        <Input
+          v-model="formSubtitle"
+          :label="t('Subtitle')"
+          :placeholder="t('Short one-line summary')"
+        />
+        <div class="flex flex-col gap-1.5">
+          <label for="benchmark-visibility" class="text-xs font-medium text-secondary">
+            {{ t('Visibility') }}
+          </label>
+          <select
+            id="benchmark-visibility"
+            v-model="formVisibility"
+            class="h-9 w-full rounded-sm border border-subtle bg-surface-card px-3 text-[14px] text-primary transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          >
+            <option value="private">{{ t('Private') }}</option>
+            <option value="public">{{ t('Public') }}</option>
+          </select>
+          <p class="m-0 text-xs text-muted">
+            {{ t('Private benchmarks are visible only to you and your collaborators until they are ready to publish.') }}
+          </p>
         </div>
-      </div>
-    </Teleport>
+      </form>
+
+      <template #footer>
+        <Button
+          variant="ghost"
+          class="rounded-full"
+          :disabled="createMutation.isPending.value"
+          @click="closeCreateDrawer"
+        >
+          {{ t('Cancel') }}
+        </Button>
+        <Button
+          type="submit"
+          form="create-benchmark-form"
+          variant="primary"
+          class="rounded-full"
+          :disabled="createMutation.isPending.value"
+        >
+          {{ createMutation.isPending.value ? t('Creating...') : t('Create Benchmark') }}
+        </Button>
+      </template>
+    </SlideOverDrawer>
   </PageShell>
 </template>

@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import {
+  ExternalLink,
+  RefreshCw,
+  Search,
+  Upload,
+} from 'lucide-vue-next'
 import {
   useAuthUserQuery,
+  useCategoriesQuery,
   useAdminSubmissionsQuery,
   useAdminUpdateSubmissionMutation,
   useAdminUsersQuery,
@@ -12,46 +20,136 @@ import {
   useAdminUpdateBenchmarkMutation,
   useAdminBenchmarkSubmissionsQuery,
   useAdminModerateSubmissionMutation,
+  useAdminModelsQuery,
+  useModerateModelMutation,
+  useAdminNotebooksQuery,
+  useModerateNotebookMutation,
+  type AdminModerationStatus,
   type AdminSubmission,
-  type AdminUser,
 } from '@/api/queries'
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
-import Card from '@/components/ui/Card.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
+import Tabs from '@/components/ui/Tabs.vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { t } from '@/composables/useLocale'
+import { lang, t } from '@/composables/useLocale'
 import { THAI_PROVINCES } from '@/lib/provinces'
+import { getTagVariant } from '@/lib/tagStyle'
 
-const { data: authUser } = useAuthUserQuery()
+type AdminTab =
+  | 'submissions'
+  | 'datasets'
+  | 'models'
+  | 'notebooks'
+  | 'benchmarks'
+  | 'benchSubmissions'
+  | 'access'
+  | 'audit'
+
+interface AdminTabItem {
+  value: AdminTab
+  label: string
+  count?: number
+}
+
+const { data: authUser, isPending: authPending } = useAuthUserQuery()
 const isAdmin = computed(() => authUser.value?.role === 'admin')
 
-const activeTab = ref<'submissions' | 'datasets' | 'benchmarks' | 'benchSubmissions' | 'access' | 'audit'>('submissions')
+const activeTab = ref<AdminTab>('submissions')
 const status = ref('pending')
 const category = ref('all')
 const userSearch = ref('')
 const actionError = ref('')
 
-const { data: submissions, isPending, isError, error, refetch, isFetching } =
-  useAdminSubmissionsQuery(status, category, isAdmin)
-const { mutateAsync: patchAdminSubmission, isPending: isUpdating } = useAdminUpdateSubmissionMutation()
+const {
+  data: submissions,
+  isPending: isSubmissionsPending,
+  isError: isSubmissionsError,
+  error: submissionsError,
+  refetch: refetchSubmissions,
+  isFetching: isSubmissionsFetching,
+} = useAdminSubmissionsQuery(status, category, isAdmin)
+const { mutateAsync: patchAdminSubmission, isPending: isUpdatingSubmission } =
+  useAdminUpdateSubmissionMutation()
 
-const { data: adminUsers, isPending: isUsersPending, refetch: refetchUsers } =
-  useAdminUsersQuery(isAdmin, userSearch)
+const {
+  data: adminUsers,
+  isPending: isUsersPending,
+  isError: isUsersError,
+  error: usersError,
+  refetch: refetchUsers,
+  isFetching: isUsersFetching,
+} = useAdminUsersQuery(isAdmin, userSearch)
 
-const { data: auditLog, isPending: isAuditPending } = useAdminAuditLogQuery(isAdmin)
-const { data: adminDatasets } = useAdminDatasetsQuery(isAdmin)
-const { mutateAsync: moderateDataset } = useAdminModerateDatasetMutation()
-const { data: adminBenchmarks } = useAdminBenchmarksQuery(isAdmin)
-const { mutateAsync: updateBenchmark } = useAdminUpdateBenchmarkMutation()
-const { data: adminBenchSubs } = useAdminBenchmarkSubmissionsQuery(isAdmin)
-const { mutateAsync: moderateBenchSub } = useAdminModerateSubmissionMutation()
+const {
+  data: auditLog,
+  isPending: isAuditPending,
+  isError: isAuditError,
+  error: auditError,
+  refetch: refetchAudit,
+  isFetching: isAuditFetching,
+} = useAdminAuditLogQuery(isAdmin)
 
-const errorMessage = computed(() => (error.value as Error | null)?.message ?? '')
+const {
+  data: adminDatasets,
+  isPending: isDatasetsPending,
+  isError: isDatasetsError,
+  error: datasetsError,
+  refetch: refetchDatasets,
+  isFetching: isDatasetsFetching,
+} = useAdminDatasetsQuery(isAdmin)
+const { mutateAsync: moderateDataset, isPending: isModeratingDataset } =
+  useAdminModerateDatasetMutation()
+
+const {
+  data: adminModels,
+  isPending: isModelsPending,
+  isError: isModelsError,
+  error: modelsError,
+  refetch: refetchModels,
+  isFetching: isModelsFetching,
+} = useAdminModelsQuery(undefined, isAdmin)
+const { mutateAsync: moderateModel, isPending: isModeratingModel } = useModerateModelMutation()
+
+const {
+  data: adminNotebooks,
+  isPending: isNotebooksPending,
+  isError: isNotebooksError,
+  error: notebooksError,
+  refetch: refetchNotebooks,
+  isFetching: isNotebooksFetching,
+} = useAdminNotebooksQuery(undefined, isAdmin)
+const { mutateAsync: moderateNotebook, isPending: isModeratingNotebook } =
+  useModerateNotebookMutation()
+
+const {
+  data: adminBenchmarks,
+  isPending: isBenchmarksPending,
+  isError: isBenchmarksError,
+  error: benchmarksError,
+  refetch: refetchBenchmarks,
+  isFetching: isBenchmarksFetching,
+} = useAdminBenchmarksQuery(isAdmin)
+const { mutateAsync: updateBenchmark, isPending: isUpdatingBenchmark } =
+  useAdminUpdateBenchmarkMutation()
+
+const {
+  data: adminBenchSubs,
+  isPending: isBenchSubsPending,
+  isError: isBenchSubsError,
+  error: benchSubsError,
+  refetch: refetchBenchSubs,
+  isFetching: isBenchSubsFetching,
+} = useAdminBenchmarkSubmissionsQuery(isAdmin)
+const { mutateAsync: moderateBenchSub, isPending: isModeratingBenchSub } =
+  useAdminModerateSubmissionMutation()
+
+const { data: apiCategories } = useCategoriesQuery()
+
+const errorMessage = computed(() => messageOf(submissionsError.value))
 const adminCount = computed(() => (adminUsers.value ?? []).filter((user) => user.role === 'admin').length)
 
 const statusOptions = [
@@ -61,39 +159,134 @@ const statusOptions = [
   { value: 'rejected', label: 'Rejected' },
 ]
 
-const categories = [
-  'Quantum Computing',
-  'Quantum Sensing',
-  'Quantum Communications',
-  'Quantum Information',
-  'Quantum Hardware & Materials',
-  'Quantum Education & Policy',
-]
+const categories = computed(() => {
+  const names = new Set<string>()
+  for (const cat of apiCategories.value ?? []) {
+    if (cat.name?.trim()) names.add(cat.name.trim())
+  }
+  for (const sub of submissions.value ?? []) {
+    if (sub.category?.trim()) names.add(sub.category.trim())
+  }
+  return Array.from(names).sort((a, b) => a.localeCompare(b))
+})
 
-const pendingCount = computed(
+const pendingSubmissionCount = computed(
   () => (submissions.value ?? []).filter((item) => item.status === 'pending').length
 )
-const submissionCount = computed(() => submissions.value?.length ?? 0)
+const pendingDatasetCount = computed(
+  () => (adminDatasets.value ?? []).filter((item) => item.moderation_status === 'pending').length
+)
+const pendingModelCount = computed(
+  () => (adminModels.value ?? []).filter((item) => item.moderation_status === 'pending').length
+)
+const pendingNotebookCount = computed(
+  () => (adminNotebooks.value ?? []).filter((item) => item.moderation_status === 'pending').length
+)
+const pendingBenchmarkCount = computed(
+  () => (adminBenchmarks.value ?? []).filter((item) => item.status === 'draft').length
+)
+const pendingScoreCount = computed(
+  () =>
+    (adminBenchSubs.value ?? []).filter(
+      (item) => item.status === 'queued' || item.status === 'pending'
+    ).length
+)
 
-function statusLabel(item: AdminSubmission) {
-  const primary = item.status || 'pending'
-  const analysis = item.analysis_status ? ` / ${item.analysis_status}` : ''
-  return `${primary}${analysis}`
+function countOrUndefined(count: number) {
+  return count > 0 ? count : undefined
 }
 
-function formatDate(value?: string) {
+const adminTabs = computed<AdminTabItem[]>(() => [
+  { value: 'submissions', label: t('Submissions'), count: countOrUndefined(pendingSubmissionCount.value) },
+  { value: 'datasets', label: t('Datasets'), count: countOrUndefined(pendingDatasetCount.value) },
+  { value: 'models', label: t('Models'), count: countOrUndefined(pendingModelCount.value) },
+  { value: 'notebooks', label: t('Notebooks'), count: countOrUndefined(pendingNotebookCount.value) },
+  { value: 'benchmarks', label: t('Benchmarks'), count: countOrUndefined(pendingBenchmarkCount.value) },
+  { value: 'benchSubmissions', label: t('Scores'), count: countOrUndefined(pendingScoreCount.value) },
+  { value: 'access', label: t('Access Control') },
+  { value: 'audit', label: t('Audit Log') },
+])
+
+function selectTab(value: string) {
+  activeTab.value = value as AdminTab
+  actionError.value = ''
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : t('Unknown error')
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Pending',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  hidden: 'Hidden',
+  flagged: 'Flagged',
+  active: 'Active',
+  closed: 'Closed',
+  draft: 'Draft',
+  scored: 'Scored',
+  disqualified: 'Disqualified',
+  queued: 'Queued',
+  completed: 'Completed',
+  processing: 'Processing',
+  failed: 'Failed',
+}
+
+function statusLabel(value?: string | null) {
+  const normalized = (value || 'pending').toLowerCase()
+  const label = STATUS_LABELS[normalized]
+  return label ? t(label) : value || '—'
+}
+
+function statusVariant(value?: string | null): 'success' | 'warning' | 'danger' | 'neutral' {
+  const normalized = (value || 'pending').toLowerCase()
+  if (['approved', 'active', 'completed', 'scored'].includes(normalized)) return 'success'
+  if (['rejected', 'hidden', 'closed', 'disqualified', 'failed'].includes(normalized)) return 'danger'
+  if (['pending', 'flagged', 'processing', 'queued', 'draft'].includes(normalized)) return 'warning'
+  return 'neutral'
+}
+
+function visibilityLabel(value?: string | null) {
+  if (value === 'public') return t('Public')
+  if (value === 'private') return t('Private')
+  return value || '—'
+}
+
+function roleLabel(value?: string | null) {
+  if (value === 'admin') return t('Admin')
+  if (value === 'user') return t('User')
+  return value || '—'
+}
+
+function formatDate(value?: string | null) {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  const locale = lang.value === 'th' ? 'th-TH' : 'en-GB'
+  return date.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function formatDateTime(value?: string | null) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const locale = lang.value === 'th' ? 'th-TH' : 'en-GB'
+  return date.toLocaleString(locale, {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
 
 async function patchSubmission(item: AdminSubmission, patch: Record<string, unknown>) {
   actionError.value = ''
   try {
     await patchAdminSubmission({ id: item.id, patch })
-  } catch (err: any) {
-    actionError.value = err?.message || t('Failed to update submission')
+  } catch (err: unknown) {
+    actionError.value = err instanceof Error && err.message ? err.message : t('Failed to update submission')
   }
 }
 
@@ -105,8 +298,51 @@ async function handleModerateDataset(id: number, patch: Record<string, unknown>)
   actionError.value = ''
   try {
     await moderateDataset({ id, patch })
-  } catch (err: any) {
-    actionError.value = err?.message || t('Failed to moderate dataset')
+  } catch (err: unknown) {
+    actionError.value = err instanceof Error && err.message ? err.message : t('Failed to moderate dataset')
+  }
+}
+
+async function handleModerateModel(id: number, moderation_status: AdminModerationStatus) {
+  actionError.value = ''
+  try {
+    await moderateModel({ id, moderation_status })
+  } catch (err: unknown) {
+    actionError.value = err instanceof Error && err.message ? err.message : t('Failed to moderate model')
+  }
+}
+
+async function handleModerateNotebook(id: number, moderation_status: AdminModerationStatus) {
+  actionError.value = ''
+  try {
+    await moderateNotebook({ id, moderation_status })
+  } catch (err: unknown) {
+    actionError.value = err instanceof Error && err.message ? err.message : t('Failed to moderate notebook')
+  }
+}
+
+async function handleUpdateBenchmark(id: number, statusValue: 'active' | 'closed') {
+  actionError.value = ''
+  try {
+    await updateBenchmark({ id, patch: { status: statusValue } })
+  } catch (err: unknown) {
+    actionError.value = err instanceof Error && err.message ? err.message : t('Failed to update benchmark')
+  }
+}
+
+async function handleModerateBenchSub(id: number, statusValue: 'scored' | 'disqualified') {
+  actionError.value = ''
+  try {
+    await moderateBenchSub({
+      id,
+      status: statusValue,
+      ...(statusValue === 'disqualified'
+        ? { error_text: t('Invalidated by admin moderation') }
+        : {}),
+    })
+  } catch (err: unknown) {
+    actionError.value =
+      err instanceof Error && err.message ? err.message : t('Failed to moderate benchmark submission')
   }
 }
 
@@ -135,8 +371,8 @@ async function triggerFetch() {
       const errorHint = errors.join('; ')
       fetchMessage.value = errorHint ? `${summary} — ${errorHint}` : summary
     }
-  } catch (err: any) {
-    fetchError.value = err?.message || t('Failed to fetch new data')
+  } catch (err: unknown) {
+    fetchError.value = err instanceof Error && err.message ? err.message : t('Failed to fetch new data')
   } finally {
     isFetchingData.value = false
   }
@@ -158,9 +394,9 @@ async function importCorpus() {
       throw new Error(json?.error?.message || t('Import failed'))
     }
     const counts = json.data?.tables ?? {}
-    importMessage.value = `${t('Imported')} ${json.data?.imported ?? 0} ${t('records')}, sources ${counts.sources ?? 0}, triplets ${counts.triplets ?? 0}`
-  } catch (err: any) {
-    importError.value = err?.message || t('Import failed')
+    importMessage.value = `${t('Imported')} ${json.data?.imported ?? 0} ${t('records')}, ${t('sources')} ${counts.sources ?? 0}, ${t('triplets')} ${counts.triplets ?? 0}`
+  } catch (err: unknown) {
+    importError.value = err instanceof Error && err.message ? err.message : t('Import failed')
   } finally {
     isImporting.value = false
   }
@@ -177,34 +413,24 @@ async function importCorpus() {
         <template #actions>
           <Button
             v-if="isAdmin"
-            variant="secondary"
+            variant="outline"
             size="sm"
             :disabled="isImporting"
             @click="importCorpus"
           >
-            <svg class="h-3.5 w-3.5" :class="isImporting ? 'animate-spin' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3v12" />
-              <path d="m7 10 5 5 5-5" />
-              <path d="M5 21h14" />
-            </svg>
+            <Upload class="h-3.5 w-3.5" />
             {{ isImporting ? t('Importing...') : t('Import old corpus') }}
           </Button>
           <Button
             v-if="isAdmin"
-            variant="secondary"
+            variant="outline"
             size="sm"
             :disabled="isFetchingData"
             @click="triggerFetch"
           >
-            <svg class="h-3.5 w-3.5" :class="isFetchingData ? 'animate-spin' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <path d="M21 3v6h-6" />
-            </svg>
+            <RefreshCw class="h-3.5 w-3.5" :class="isFetchingData ? 'animate-spin' : ''" />
             {{ isFetchingData ? t('Fetching...') : t('Fetch Now') }}
           </Button>
-          <Badge variant="primary" size="md">
-            {{ t('Admin') }}
-          </Badge>
         </template>
       </PageHeader>
 
@@ -216,155 +442,148 @@ async function importCorpus() {
         {{ importError || importMessage }}
       </Alert>
 
-      <!-- Access denied -->
-      <EmptyState
-        v-if="!isAdmin"
-        :title="t('Admin access required')"
-        :description="t('Only accounts with the admin role can review submitted research.')"
-      >
-        <template #action>
-          <router-link
-            to="/dashboard"
-            class="inline-flex h-9 items-center justify-center rounded-sm bg-accent px-4 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
-          >
-            {{ t('Go to Dashboard') }}
-          </router-link>
-        </template>
-      </EmptyState>
+      <div v-if="authPending" class="divide-y divide-subtle" aria-busy="true" aria-hidden="true">
+        <div v-for="i in 4" :key="i" class="space-y-2 py-5">
+          <Skeleton height="h-3" width="w-40" />
+          <Skeleton height="h-5" width="w-2/3" />
+          <Skeleton height="h-4" width="w-1/3" />
+        </div>
+      </div>
+
+      <div v-else-if="!isAdmin" class="py-12 text-center space-y-3">
+        <p class="m-0 text-sm font-medium text-secondary">{{ t('Admin access required') }}</p>
+        <p class="m-0 text-xs text-muted">
+          {{ t('Only accounts with the admin role can review submitted research.') }}
+        </p>
+        <RouterLink to="/dashboard" class="inline-block no-underline">
+          <Button variant="outline" size="sm">{{ t('Go to Dashboard') }}</Button>
+        </RouterLink>
+      </div>
 
       <template v-else>
-        <!-- Tabs -->
-        <div class="flex flex-wrap items-center gap-1 border-b border-subtle">
-          <button
-            v-for="tab in [
-              { id: 'submissions', label: t('Submissions') },
-              { id: 'datasets', label: t('Datasets') },
-              { id: 'benchmarks', label: t('Benchmarks') },
-              { id: 'benchSubmissions', label: t('Scores') },
-              { id: 'access', label: t('Access Control') },
-              { id: 'audit', label: t('Audit Log') },
-            ] as const"
-            :key="tab.id"
-            type="button"
-            @click="activeTab = tab.id"
-            class="relative px-4 py-2.5 text-xs font-medium transition-colors cursor-pointer"
-            :class="activeTab === tab.id ? 'text-primary' : 'text-secondary hover:text-primary'"
-          >
-            {{ tab.label }}
-            <span v-if="activeTab === tab.id" class="absolute -bottom-px left-2 right-2 h-0.5 rounded-full bg-accent" />
-          </button>
-        </div>
+        <Tabs
+          :model-value="activeTab"
+          :tabs="adminTabs"
+          :aria-label="t('Admin Panel')"
+          @update:model-value="selectTab"
+        />
 
         <Alert v-if="actionError" variant="danger">
           {{ actionError }}
         </Alert>
 
-        <div v-if="activeTab === 'submissions'" class="space-y-5">
-          <!-- Filters -->
-          <Card padding="compact">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div class="flex flex-wrap items-center gap-3">
-                <Select v-model="status">
-                  <SelectTrigger class="w-[148px]">
-                    <SelectValue :placeholder="t('All Statuses')" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem v-for="option in statusOptions" :key="option.value" :value="option.value">
-                      {{ t(option.label) }}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+        <section v-if="activeTab === 'submissions'" aria-label="Submissions moderation">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <Select v-model="status">
+                <SelectTrigger
+                  class="h-9 w-auto min-w-[148px] rounded-full border border-subtle bg-surface-card px-3.5 text-[13px] font-sans text-primary hover:bg-surface-hover"
+                  :aria-label="t('Status')"
+                >
+                  <SelectValue :placeholder="t('All Statuses')" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem v-for="option in statusOptions" :key="option.value" :value="option.value">
+                    {{ t(option.label) }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
 
-                <Select v-model="category">
-                  <SelectTrigger class="w-[190px]">
-                    <SelectValue :placeholder="t('All Categories')" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{{ t('All Categories') }}</SelectItem>
-                    <SelectItem v-for="item in categories" :key="item" :value="item">
-                      {{ t(item) }}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-
-                <Badge variant="neutral">
-                  {{ submissionCount }} {{ submissionCount === 1 ? t('submission') : t('submissions') }}
-                </Badge>
-                <Badge v-if="pendingCount" variant="warning">
-                  {{ pendingCount }} {{ t('pending') }}
-                </Badge>
-              </div>
-
-              <Button
-                variant="primary"
-                size="sm"
-                class="self-start lg:self-auto"
-                :disabled="isFetching"
-                @click="refetch()"
-              >
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                  <path d="M3 3v5h5" />
-                </svg>
-                {{ isFetching ? t('Refreshing...') : t('Refresh') }}
-              </Button>
+              <Select v-model="category">
+                <SelectTrigger
+                  class="h-9 w-auto min-w-[180px] rounded-full border border-subtle bg-surface-card px-3.5 text-[13px] font-sans text-primary hover:bg-surface-hover"
+                  :aria-label="t('Category')"
+                >
+                  <SelectValue :placeholder="t('All Categories')" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{{ t('All Categories') }}</SelectItem>
+                  <SelectItem v-for="item in categories" :key="item" :value="item">
+                    {{ t(item) }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-          </Card>
 
-          <!-- Loading -->
-          <div v-if="isPending" class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            <Skeleton v-for="i in 4" :key="i" variant="card" />
+            <Button
+              variant="outline"
+              size="sm"
+              :disabled="isSubmissionsFetching"
+              @click="refetchSubmissions()"
+            >
+              <RefreshCw class="h-3.5 w-3.5" :class="isSubmissionsFetching ? 'animate-spin' : ''" />
+              {{ isSubmissionsFetching ? t('Refreshing...') : t('Refresh') }}
+            </Button>
           </div>
 
-          <Alert v-else-if="isError" variant="danger" :title="t('Unable to load submissions')">
+          <div v-if="isSubmissionsPending" class="divide-y divide-subtle" aria-busy="true" aria-hidden="true">
+            <div v-for="i in 4" :key="i" class="space-y-2 py-5">
+              <Skeleton height="h-3" width="w-44" />
+              <Skeleton height="h-5" width="w-2/3" />
+              <Skeleton height="h-4" width="w-1/3" />
+            </div>
+          </div>
+
+          <Alert v-else-if="isSubmissionsError" variant="danger" class="mt-4" :title="t('Unable to load submissions')">
             {{ errorMessage }}
           </Alert>
 
-          <!-- Empty -->
-          <EmptyState
-            v-else-if="!submissions?.length"
-            :title="t('No submissions match the current filters')"
-            :description="t('Try changing the status or category filter.')"
-          />
+          <div v-else-if="!submissions?.length" class="py-12 text-center">
+            <p class="m-0 text-sm font-medium text-secondary">{{ t('No submissions match the current filters') }}</p>
+            <p class="mt-1 m-0 text-xs text-muted">{{ t('Try changing the status or category filter.') }}</p>
+          </div>
 
-          <!-- Submission list -->
-          <div v-else class="grid grid-cols-1 gap-4">
-            <Card v-for="item in submissions" :key="item.id">
-              <div class="flex flex-col gap-5 lg:flex-row lg:items-stretch lg:justify-between">
-                <div class="min-w-0 flex-1 space-y-4">
-                  <div class="min-w-0">
-                    <p class="m-0 flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
-                      <span>#{{ item.id }}</span>
-                      <span>{{ formatDate(item.created_at) }}</span>
-                      <span v-if="item.submitted_by">{{ item.submitted_by }}</span>
-                    </p>
-                    <h2 class="m-0 mt-1.5 break-words text-lg font-semibold leading-snug text-primary sm:text-xl">
-                      {{ item.title || item.source_url || '—' }}
-                    </h2>
-                  </div>
+          <div v-else class="divide-y divide-subtle">
+            <div
+              v-for="item in submissions"
+              :key="item.id"
+              class="flex flex-col gap-4 py-5 transition-colors hover:bg-white/[0.02] lg:flex-row lg:items-center lg:justify-between"
+            >
+              <div class="min-w-0 flex-1 space-y-2">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-sqa-text-muted tabular-nums">
+                  <span class="font-mono">#{{ item.id }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ formatDate(item.created_at) }}</span>
+                  <template v-if="item.submitted_by">
+                    <span aria-hidden="true">·</span>
+                    <span class="max-w-[180px] truncate">{{ item.submitted_by }}</span>
+                  </template>
+                  <Badge :variant="statusVariant(item.status)" size="sm">
+                    {{ statusLabel(item.status) }}
+                  </Badge>
+                  <Badge v-if="item.analysis_status" :variant="statusVariant(item.analysis_status)" size="sm">
+                    {{ statusLabel(item.analysis_status) }}
+                  </Badge>
+                </div>
 
-                  <div class="flex flex-wrap items-center gap-2">
-                    <Badge variant="neutral">
-                      {{ item.category ? t(item.category) : t('Uncategorized') }}
-                    </Badge>
-                    <a
-                      v-if="item.source_url"
-                      :href="item.source_url"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="max-w-[320px] truncate rounded-sm border border-subtle bg-page px-2.5 py-1 text-xs font-medium text-accent no-underline transition-colors hover:bg-surface-hover"
-                    >
-                      {{ t('Open Source') }} ↗
-                    </a>
-                  </div>
+                <h2 class="m-0 break-words text-[16px] font-semibold leading-snug text-sqa-text-primary">
+                  {{ item.title || item.source_url || '—' }}
+                </h2>
 
-                  <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <Badge :variant="getTagVariant(item.category || 'uncategorized')" size="sm">
+                    {{ item.category ? t(item.category) : t('Uncategorized') }}
+                  </Badge>
+                  <a
+                    v-if="item.source_url"
+                    :href="item.source_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex max-w-[260px] items-center gap-1 whitespace-nowrap text-xs font-medium text-accent no-underline transition-colors hover:underline"
+                  >
+                    <span class="truncate">{{ t('Open Source') }}</span>
+                    <ExternalLink class="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                  <div class="flex items-center gap-2 whitespace-nowrap">
                     <span class="text-xs font-medium text-secondary">{{ t('Province') }}</span>
                     <Select
                       :model-value="item.province_code ?? 'none'"
                       @update:model-value="(value) => updateProvince(item, String(value))"
                     >
-                      <SelectTrigger class="h-8 w-[200px] text-xs">
+                      <SelectTrigger
+                        class="h-9 w-[240px] min-w-[200px] max-w-full whitespace-nowrap overflow-hidden rounded-full border border-subtle bg-surface-card px-3.5 text-xs [&>span]:min-w-0 [&>span]:block [&>span]:truncate [&>span]:whitespace-nowrap"
+                        :aria-label="t('Province')"
+                      >
                         <SelectValue :placeholder="t('Not specified (country-level)')" />
                       </SelectTrigger>
                       <SelectContent>
@@ -376,142 +595,117 @@ async function importCorpus() {
                     </Select>
                   </div>
                 </div>
-
-                <div class="flex flex-col gap-3 border-t border-subtle pt-4 lg:w-[260px] lg:flex-none lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-                  <Badge variant="primary" class="self-start">
-                    {{ statusLabel(item) }}
-                  </Badge>
-                  <div class="flex flex-wrap gap-2 lg:flex-col">
-                    <Button
-                      v-if="item.status !== 'approved'"
-                      variant="primary"
-                      size="sm"
-                      class="lg:w-full"
-                      :disabled="isUpdating"
-                      @click="patchSubmission(item, { status: 'approved' })"
-                    >
-                      {{ t('Approve') }}
-                    </Button>
-                    <Button
-                      v-if="item.status !== 'rejected'"
-                      variant="danger"
-                      size="sm"
-                      class="lg:w-full"
-                      :disabled="isUpdating"
-                      @click="patchSubmission(item, { status: 'rejected' })"
-                    >
-                      {{ t('Reject') }}
-                    </Button>
-                    <Button
-                      v-if="item.analysis_status !== 'completed'"
-                      variant="secondary"
-                      size="sm"
-                      class="lg:w-full"
-                      :disabled="isUpdating"
-                      @click="patchSubmission(item, { analysis_status: 'completed' })"
-                    >
-                      {{ t('Mark Completed') }}
-                    </Button>
-                    <Button
-                      v-else
-                      variant="secondary"
-                      size="sm"
-                      class="lg:w-full"
-                      :disabled="isUpdating"
-                      @click="patchSubmission(item, { analysis_status: 'processing' })"
-                    >
-                      {{ t('Set Processing') }}
-                    </Button>
-                  </div>
-                </div>
               </div>
-            </Card>
-          </div>
-        </div>
 
-        <!-- Access control -->
-        <div v-else-if="activeTab === 'access'" class="space-y-5">
-          <Card padding="compact">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div class="flex flex-wrap items-center gap-3">
-                <input
-                  v-model="userSearch"
-                  type="text"
-                  :placeholder="t('Search users by email or name...')"
-                  class="h-9 w-full sm:w-72 px-3 rounded-sm border border-subtle bg-page text-xs text-primary placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors"
-                >
-                <Badge variant="neutral">
-                  {{ adminUsers?.length ?? 0 }} {{ t('users') }}
-                </Badge>
-                <Badge variant="primary">
-                  {{ adminCount }} {{ t('admins') }}
-                </Badge>
-              </div>
-              <Button
-                variant="primary"
-                size="sm"
-                class="self-start lg:self-auto"
-                @click="refetchUsers()"
-              >
-                {{ t('Refresh') }}
-              </Button>
-            </div>
-          </Card>
-
-          <p class="px-1 text-xs text-secondary m-0">
-            {{ t('Admin roles are provisioned directly in the database by an operator and cannot be changed from this page.') }}
-          </p>
-
-          <div v-if="isUsersPending" class="grid grid-cols-1 gap-4">
-            <Skeleton v-for="i in 4" :key="i" variant="card" />
-          </div>
-
-          <EmptyState
-            v-else-if="!adminUsers?.length"
-            :title="t('No users found')"
-          />
-
-          <div v-else class="grid grid-cols-1 gap-4">
-            <Card v-for="user in adminUsers" :key="user.id" padding="compact">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="min-w-0">
-                  <h2 class="text-sm font-semibold text-primary m-0 truncate">{{ user.display_name || user.email }}</h2>
-                  <p class="text-xs text-secondary m-0 mt-1 truncate">{{ user.email }}</p>
-                  <div class="flex items-center gap-2 mt-2">
-                    <Badge variant="neutral">{{ user.role }}</Badge>
-                    <Badge v-if="user.id === authUser?.id" variant="primary">{{ t('You') }}</Badge>
-                  </div>
-                </div>
-              </div>
-            </Card>
-          </div>
-        </div>
-
-        <!-- Datasets Moderation Tab (#8) -->
-        <div v-if="activeTab === 'datasets'" class="space-y-3">
-          <EmptyState v-if="!adminDatasets?.length" title="No datasets found." />
-          <Card v-for="ds in adminDatasets" :key="ds.id" padding="compact">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div class="text-sm font-semibold text-primary truncate">{{ ds.title }}</div>
-                <div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-secondary">
-                  <span>/{{ ds.slug }}</span>
-                  <span>{{ ds.owner_name }}</span>
-                  <span>{{ ds.visibility }}</span>
-                  <span>{{ ds.moderation_status }}</span>
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2">
+              <div class="flex shrink-0 flex-wrap items-center gap-2">
                 <Button
-                  variant="secondary"
+                  v-if="item.status !== 'approved'"
+                  variant="primary"
                   size="sm"
+                  :disabled="isUpdatingSubmission"
+                  @click="patchSubmission(item, { status: 'approved' })"
+                >
+                  {{ t('Approve') }}
+                </Button>
+                <Button
+                  v-if="item.status !== 'rejected'"
+                  variant="danger"
+                  size="sm"
+                  :disabled="isUpdatingSubmission"
+                  @click="patchSubmission(item, { status: 'rejected' })"
+                >
+                  {{ t('Reject') }}
+                </Button>
+                <Button
+                  v-if="item.analysis_status !== 'completed'"
+                  variant="outline"
+                  size="sm"
+                  :disabled="isUpdatingSubmission"
+                  @click="patchSubmission(item, { analysis_status: 'completed' })"
+                >
+                  {{ t('Mark Completed') }}
+                </Button>
+                <Button
+                  v-else
+                  variant="outline"
+                  size="sm"
+                  :disabled="isUpdatingSubmission"
+                  @click="patchSubmission(item, { analysis_status: 'processing' })"
+                >
+                  {{ t('Set Processing') }}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section v-else-if="activeTab === 'datasets'" aria-label="Datasets moderation">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
+            <span class="text-xs text-sqa-text-muted tabular-nums">
+              {{ adminDatasets?.length ?? 0 }} {{ t('records') }}
+            </span>
+            <Button variant="outline" size="sm" :disabled="isDatasetsFetching" @click="refetchDatasets()">
+              <RefreshCw class="h-3.5 w-3.5" :class="isDatasetsFetching ? 'animate-spin' : ''" />
+              {{ isDatasetsFetching ? t('Refreshing...') : t('Refresh') }}
+            </Button>
+          </div>
+
+          <div v-if="isDatasetsPending" class="divide-y divide-subtle" aria-busy="true" aria-hidden="true">
+            <div v-for="i in 4" :key="i" class="space-y-2 py-5">
+              <Skeleton height="h-3" width="w-48" />
+              <Skeleton height="h-5" width="w-2/3" />
+              <Skeleton height="h-4" width="w-1/3" />
+            </div>
+          </div>
+          <Alert v-else-if="isDatasetsError" variant="danger" class="mt-4" :title="t('Unable to load records')">
+            {{ messageOf(datasetsError) }}
+          </Alert>
+          <div v-else-if="!adminDatasets?.length" class="py-12 text-center">
+            <p class="m-0 text-sm font-medium text-secondary">{{ t('No datasets found.') }}</p>
+          </div>
+          <div v-else class="divide-y divide-subtle">
+            <div
+              v-for="ds in adminDatasets"
+              :key="ds.id"
+              class="flex flex-col gap-4 py-5 transition-colors hover:bg-white/[0.02] lg:flex-row lg:items-center lg:justify-between"
+            >
+              <div class="min-w-0 flex-1 space-y-2">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-sqa-text-muted tabular-nums">
+                  <span class="font-mono">#{{ ds.id }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ formatDate(ds.updated_at || ds.created_at) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="max-w-[220px] truncate font-mono">/{{ ds.slug }}</span>
+                  <Badge :variant="statusVariant(ds.moderation_status)" size="sm">
+                    {{ statusLabel(ds.moderation_status) }}
+                  </Badge>
+                  <Badge :variant="getTagVariant(String(ds.visibility || ''))" size="sm">
+                    {{ visibilityLabel(ds.visibility) }}
+                  </Badge>
+                </div>
+                <h2 class="m-0 break-words text-[16px] font-semibold leading-snug text-sqa-text-primary">
+                  {{ ds.title }}
+                </h2>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
+                  <span v-if="ds.owner_name" class="max-w-[220px] truncate">{{ ds.owner_name }}</span>
+                  <Badge v-if="ds.domain" :variant="getTagVariant(String(ds.domain))" size="sm">
+                    {{ t(String(ds.domain)) }}
+                  </Badge>
+                </div>
+              </div>
+              <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  :disabled="isModeratingDataset"
                   @click="handleModerateDataset(ds.id, { moderation_status: 'approved', visibility: 'public' })"
                 >
                   {{ t('Approve') }}
                 </Button>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
+                  :disabled="isModeratingDataset"
                   @click="handleModerateDataset(ds.id, { moderation_status: 'hidden' })"
                 >
                   {{ t('Hide') }}
@@ -519,107 +713,444 @@ async function importCorpus() {
                 <Button
                   variant="danger"
                   size="sm"
+                  :disabled="isModeratingDataset"
                   @click="handleModerateDataset(ds.id, { moderation_status: 'rejected' })"
                 >
                   {{ t('Reject') }}
                 </Button>
               </div>
             </div>
-          </Card>
-        </div>
+          </div>
+        </section>
 
-        <!-- Benchmarks Moderation Tab (#8) -->
-        <div v-if="activeTab === 'benchmarks'" class="space-y-3">
-          <EmptyState v-if="!adminBenchmarks?.length" title="No benchmarks found." />
-          <Card v-for="bm in adminBenchmarks" :key="bm.id" padding="compact">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div class="text-sm font-semibold text-primary truncate">{{ bm.title }}</div>
-                <div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-secondary">
-                  <span>/{{ bm.slug }}</span>
-                  <span>{{ bm.metric_name }}</span>
-                  <span>status: {{ bm.status }}</span>
-                  <span>{{ bm.submission_count }} subs</span>
+        <section v-else-if="activeTab === 'models'" aria-label="Models moderation">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
+            <span class="text-xs text-sqa-text-muted tabular-nums">
+              {{ adminModels?.length ?? 0 }} {{ t('records') }}
+            </span>
+            <Button variant="outline" size="sm" :disabled="isModelsFetching" @click="refetchModels()">
+              <RefreshCw class="h-3.5 w-3.5" :class="isModelsFetching ? 'animate-spin' : ''" />
+              {{ isModelsFetching ? t('Refreshing...') : t('Refresh') }}
+            </Button>
+          </div>
+
+          <div v-if="isModelsPending" class="divide-y divide-subtle" aria-busy="true" aria-hidden="true">
+            <div v-for="i in 4" :key="i" class="space-y-2 py-5">
+              <Skeleton height="h-3" width="w-48" />
+              <Skeleton height="h-5" width="w-2/3" />
+              <Skeleton height="h-4" width="w-1/3" />
+            </div>
+          </div>
+          <Alert v-else-if="isModelsError" variant="danger" class="mt-4" :title="t('Unable to load records')">
+            {{ messageOf(modelsError) }}
+          </Alert>
+          <div v-else-if="!adminModels?.length" class="py-12 text-center">
+            <p class="m-0 text-sm font-medium text-secondary">{{ t('No models found.') }}</p>
+          </div>
+          <div v-else class="divide-y divide-subtle">
+            <div
+              v-for="m in adminModels"
+              :key="m.id"
+              class="flex flex-col gap-4 py-5 transition-colors hover:bg-white/[0.02] lg:flex-row lg:items-center lg:justify-between"
+            >
+              <div class="min-w-0 flex-1 space-y-2">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-sqa-text-muted tabular-nums">
+                  <span class="font-mono">#{{ m.id }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ formatDate(m.updated_at || m.created_at) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="max-w-[220px] truncate font-mono">/{{ m.slug }}</span>
+                  <Badge :variant="statusVariant(m.moderation_status || 'pending')" size="sm">
+                    {{ statusLabel(m.moderation_status || 'pending') }}
+                  </Badge>
+                  <Badge :variant="getTagVariant(String(m.visibility || ''))" size="sm">
+                    {{ visibilityLabel(m.visibility) }}
+                  </Badge>
+                </div>
+                <h2 class="m-0 break-words text-[16px] font-semibold leading-snug text-sqa-text-primary">
+                  {{ m.title }}
+                </h2>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
+                  <span v-if="m.owner_name" class="max-w-[220px] truncate">{{ m.owner_name }}</span>
+                  <Badge v-if="m.framework" :variant="getTagVariant(String(m.framework))" size="sm">
+                    {{ t(String(m.framework)) }}
+                  </Badge>
                 </div>
               </div>
-              <div class="flex flex-wrap gap-2">
+              <div class="flex shrink-0 flex-wrap items-center gap-2">
                 <Button
                   variant="primary"
                   size="sm"
-                  @click="updateBenchmark({ id: bm.id, patch: { status: 'active' } })"
+                  :disabled="isModeratingModel"
+                  @click="handleModerateModel(m.id, 'approved')"
                 >
-                  Activate
+                  {{ t('Approve') }}
                 </Button>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
-                  @click="updateBenchmark({ id: bm.id, patch: { status: 'closed' } })"
+                  :disabled="isModeratingModel"
+                  @click="handleModerateModel(m.id, 'flagged')"
                 >
-                  Close
+                  {{ t('Flag') }}
                 </Button>
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        <!-- Benchmark Submissions Moderation Tab (#8) -->
-        <div v-if="activeTab === 'benchSubmissions'" class="space-y-3">
-          <EmptyState v-if="!adminBenchSubs?.length" title="No benchmark submissions found." />
-          <Card v-for="sub in adminBenchSubs" :key="sub.id" padding="compact">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div class="text-sm font-semibold text-primary truncate">{{ sub.title }} ({{ sub.benchmark_title }})</div>
-                <div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-secondary">
-                  <span>{{ sub.user_name }}</span>
-                  <span>score: {{ sub.score }}</span>
-                  <span>status: {{ sub.status }}</span>
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2">
                 <Button
                   variant="danger"
                   size="sm"
-                  @click="moderateBenchSub({ id: sub.id, status: 'disqualified', error_text: 'Invalidated by admin moderation' })"
+                  :disabled="isModeratingModel"
+                  @click="handleModerateModel(m.id, 'rejected')"
                 >
-                  Invalidate
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  @click="moderateBenchSub({ id: sub.id, status: 'scored' })"
-                >
-                  Restore
+                  {{ t('Reject') }}
                 </Button>
               </div>
             </div>
-          </Card>
-        </div>
+          </div>
+        </section>
 
-        <!-- Audit log -->
-        <div v-if="activeTab === 'audit'" class="space-y-5">
-          <div v-if="isAuditPending" class="grid grid-cols-1 gap-3">
-            <Skeleton v-for="i in 4" :key="i" variant="card" />
+        <section v-else-if="activeTab === 'notebooks'" aria-label="Notebooks moderation">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
+            <span class="text-xs text-sqa-text-muted tabular-nums">
+              {{ adminNotebooks?.length ?? 0 }} {{ t('records') }}
+            </span>
+            <Button variant="outline" size="sm" :disabled="isNotebooksFetching" @click="refetchNotebooks()">
+              <RefreshCw class="h-3.5 w-3.5" :class="isNotebooksFetching ? 'animate-spin' : ''" />
+              {{ isNotebooksFetching ? t('Refreshing...') : t('Refresh') }}
+            </Button>
           </div>
 
-          <EmptyState v-else-if="!auditLog?.length" :title="t('No audit events yet.')" />
-
-          <div v-else class="space-y-3">
-            <Card v-for="event in auditLog" :key="event.id" padding="compact">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="min-w-0 space-y-1.5">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <Badge variant="primary">{{ event.action }}</Badge>
-                    <Badge variant="neutral">{{ event.target_type }} {{ event.target_id ? `#${event.target_id}` : '' }}</Badge>
-                  </div>
-                  <p class="text-xs text-secondary m-0">
-                    {{ event.admin_email || event.admin_user_id }}
-                  </p>
+          <div v-if="isNotebooksPending" class="divide-y divide-subtle" aria-busy="true" aria-hidden="true">
+            <div v-for="i in 4" :key="i" class="space-y-2 py-5">
+              <Skeleton height="h-3" width="w-48" />
+              <Skeleton height="h-5" width="w-2/3" />
+              <Skeleton height="h-4" width="w-1/3" />
+            </div>
+          </div>
+          <Alert v-else-if="isNotebooksError" variant="danger" class="mt-4" :title="t('Unable to load records')">
+            {{ messageOf(notebooksError) }}
+          </Alert>
+          <div v-else-if="!adminNotebooks?.length" class="py-12 text-center">
+            <p class="m-0 text-sm font-medium text-secondary">{{ t('No notebooks found.') }}</p>
+          </div>
+          <div v-else class="divide-y divide-subtle">
+            <div
+              v-for="nb in adminNotebooks"
+              :key="nb.id"
+              class="flex flex-col gap-4 py-5 transition-colors hover:bg-white/[0.02] lg:flex-row lg:items-center lg:justify-between"
+            >
+              <div class="min-w-0 flex-1 space-y-2">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-sqa-text-muted tabular-nums">
+                  <span class="font-mono">#{{ nb.id }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ formatDate(nb.updated_at || nb.created_at) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="max-w-[220px] truncate font-mono">/{{ nb.slug }}</span>
+                  <Badge :variant="statusVariant(nb.moderation_status || 'pending')" size="sm">
+                    {{ statusLabel(nb.moderation_status || 'pending') }}
+                  </Badge>
+                  <Badge :variant="getTagVariant(String(nb.visibility || ''))" size="sm">
+                    {{ visibilityLabel(nb.visibility) }}
+                  </Badge>
                 </div>
-                <span class="text-xs text-muted flex-shrink-0 tabular-nums">{{ event.created_at }}</span>
+                <h2 class="m-0 break-words text-[16px] font-semibold leading-snug text-sqa-text-primary">
+                  {{ nb.title }}
+                </h2>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
+                  <span v-if="nb.owner_name" class="max-w-[220px] truncate">{{ nb.owner_name }}</span>
+                  <Badge v-if="nb.language" :variant="getTagVariant(String(nb.language))" size="sm">
+                    {{ t(String(nb.language)) }}
+                  </Badge>
+                </div>
               </div>
-            </Card>
+              <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  :disabled="isModeratingNotebook"
+                  @click="handleModerateNotebook(nb.id, 'approved')"
+                >
+                  {{ t('Approve') }}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  :disabled="isModeratingNotebook"
+                  @click="handleModerateNotebook(nb.id, 'flagged')"
+                >
+                  {{ t('Flag') }}
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  :disabled="isModeratingNotebook"
+                  @click="handleModerateNotebook(nb.id, 'rejected')"
+                >
+                  {{ t('Reject') }}
+                </Button>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
+
+        <section v-else-if="activeTab === 'benchmarks'" aria-label="Benchmarks moderation">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
+            <span class="text-xs text-sqa-text-muted tabular-nums">
+              {{ adminBenchmarks?.length ?? 0 }} {{ t('records') }}
+            </span>
+            <Button variant="outline" size="sm" :disabled="isBenchmarksFetching" @click="refetchBenchmarks()">
+              <RefreshCw class="h-3.5 w-3.5" :class="isBenchmarksFetching ? 'animate-spin' : ''" />
+              {{ isBenchmarksFetching ? t('Refreshing...') : t('Refresh') }}
+            </Button>
+          </div>
+
+          <div v-if="isBenchmarksPending" class="divide-y divide-subtle" aria-busy="true" aria-hidden="true">
+            <div v-for="i in 4" :key="i" class="space-y-2 py-5">
+              <Skeleton height="h-3" width="w-48" />
+              <Skeleton height="h-5" width="w-2/3" />
+              <Skeleton height="h-4" width="w-1/3" />
+            </div>
+          </div>
+          <Alert v-else-if="isBenchmarksError" variant="danger" class="mt-4" :title="t('Unable to load records')">
+            {{ messageOf(benchmarksError) }}
+          </Alert>
+          <div v-else-if="!adminBenchmarks?.length" class="py-12 text-center">
+            <p class="m-0 text-sm font-medium text-secondary">{{ t('No benchmarks found.') }}</p>
+          </div>
+          <div v-else class="divide-y divide-subtle">
+            <div
+              v-for="bm in adminBenchmarks"
+              :key="bm.id"
+              class="flex flex-col gap-4 py-5 transition-colors hover:bg-white/[0.02] lg:flex-row lg:items-center lg:justify-between"
+            >
+              <div class="min-w-0 flex-1 space-y-2">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-sqa-text-muted tabular-nums">
+                  <span class="font-mono">#{{ bm.id }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ formatDate(bm.updated_at || bm.created_at) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="max-w-[220px] truncate font-mono">/{{ bm.slug }}</span>
+                  <Badge :variant="statusVariant(bm.status)" size="sm">
+                    {{ statusLabel(bm.status) }}
+                  </Badge>
+                </div>
+                <h2 class="m-0 break-words text-[16px] font-semibold leading-snug text-sqa-text-primary">
+                  {{ bm.title }}
+                </h2>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
+                  <Badge v-if="bm.metric_name" :variant="getTagVariant(String(bm.metric_name))" size="sm">
+                    {{ t(String(bm.metric_name)) }}
+                  </Badge>
+                  <span class="tabular-nums text-sqa-text-muted">
+                    {{ bm.submission_count ?? 0 }} {{ t('submissions') }}
+                  </span>
+                </div>
+              </div>
+              <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  :disabled="isUpdatingBenchmark"
+                  @click="handleUpdateBenchmark(bm.id, 'active')"
+                >
+                  {{ t('Activate') }}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  :disabled="isUpdatingBenchmark"
+                  @click="handleUpdateBenchmark(bm.id, 'closed')"
+                >
+                  {{ t('Close') }}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section v-else-if="activeTab === 'benchSubmissions'" aria-label="Benchmark scores moderation">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
+            <span class="text-xs text-sqa-text-muted tabular-nums">
+              {{ adminBenchSubs?.length ?? 0 }} {{ t('records') }}
+            </span>
+            <Button variant="outline" size="sm" :disabled="isBenchSubsFetching" @click="refetchBenchSubs()">
+              <RefreshCw class="h-3.5 w-3.5" :class="isBenchSubsFetching ? 'animate-spin' : ''" />
+              {{ isBenchSubsFetching ? t('Refreshing...') : t('Refresh') }}
+            </Button>
+          </div>
+
+          <div v-if="isBenchSubsPending" class="divide-y divide-subtle" aria-busy="true" aria-hidden="true">
+            <div v-for="i in 4" :key="i" class="space-y-2 py-5">
+              <Skeleton height="h-3" width="w-48" />
+              <Skeleton height="h-5" width="w-2/3" />
+              <Skeleton height="h-4" width="w-1/3" />
+            </div>
+          </div>
+          <Alert v-else-if="isBenchSubsError" variant="danger" class="mt-4" :title="t('Unable to load records')">
+            {{ messageOf(benchSubsError) }}
+          </Alert>
+          <div v-else-if="!adminBenchSubs?.length" class="py-12 text-center">
+            <p class="m-0 text-sm font-medium text-secondary">{{ t('No benchmark submissions found.') }}</p>
+          </div>
+          <div v-else class="divide-y divide-subtle">
+            <div
+              v-for="sub in adminBenchSubs"
+              :key="sub.id"
+              class="flex flex-col gap-4 py-5 transition-colors hover:bg-white/[0.02] lg:flex-row lg:items-center lg:justify-between"
+            >
+              <div class="min-w-0 flex-1 space-y-2">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-sqa-text-muted tabular-nums">
+                  <span class="font-mono">#{{ sub.id }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ formatDate(sub.created_at) }}</span>
+                  <template v-if="sub.user_name">
+                    <span aria-hidden="true">·</span>
+                    <span class="max-w-[180px] truncate">{{ sub.user_name }}</span>
+                  </template>
+                  <Badge :variant="statusVariant(sub.status)" size="sm">
+                    {{ statusLabel(sub.status) }}
+                  </Badge>
+                </div>
+                <h2 class="m-0 break-words text-[16px] font-semibold leading-snug text-sqa-text-primary">
+                  {{ sub.title }}
+                </h2>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
+                  <span v-if="sub.benchmark_title" class="max-w-[260px] truncate">{{ sub.benchmark_title }}</span>
+                  <span class="tabular-nums text-sqa-text-muted">
+                    {{ t('Score') }}: {{ sub.score ?? '—' }}
+                  </span>
+                  <span v-if="sub.error_text" class="max-w-[260px] truncate text-danger">{{ sub.error_text }}</span>
+                </div>
+              </div>
+              <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  :disabled="isModeratingBenchSub"
+                  @click="handleModerateBenchSub(sub.id, 'disqualified')"
+                >
+                  {{ t('Invalidate') }}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  :disabled="isModeratingBenchSub"
+                  @click="handleModerateBenchSub(sub.id, 'scored')"
+                >
+                  {{ t('Restore') }}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section v-else-if="activeTab === 'access'" aria-label="Access control">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="relative">
+                <Search class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sqa-text-muted" />
+                <input
+                  v-model="userSearch"
+                  type="text"
+                  :placeholder="t('Search users by email or name...')"
+                  :aria-label="t('Search users by email or name...')"
+                  class="h-9 w-full rounded-full border border-subtle bg-surface-card pl-9 pr-3.5 text-[13px] text-primary placeholder:text-muted transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent sm:w-72"
+                />
+              </div>
+              <span class="text-xs text-sqa-text-muted tabular-nums">
+                {{ adminUsers?.length ?? 0 }} {{ t('users') }} · {{ adminCount }} {{ t('admins') }}
+              </span>
+            </div>
+            <Button variant="outline" size="sm" :disabled="isUsersFetching" @click="refetchUsers()">
+              <RefreshCw class="h-3.5 w-3.5" :class="isUsersFetching ? 'animate-spin' : ''" />
+              {{ isUsersFetching ? t('Refreshing...') : t('Refresh') }}
+            </Button>
+          </div>
+
+          <p class="mt-4 mb-0 px-1 text-xs text-secondary">
+            {{ t('Admin roles are provisioned directly in the database by an operator and cannot be changed from this page.') }}
+          </p>
+
+          <div v-if="isUsersPending" class="divide-y divide-subtle" aria-busy="true" aria-hidden="true">
+            <div v-for="i in 4" :key="i" class="space-y-2 py-5">
+              <Skeleton height="h-5" width="w-56" />
+              <Skeleton height="h-3" width="w-72 max-w-full" />
+            </div>
+          </div>
+          <Alert v-else-if="isUsersError" variant="danger" class="mt-4" :title="t('Unable to load records')">
+            {{ messageOf(usersError) }}
+          </Alert>
+          <div v-else-if="!adminUsers?.length" class="py-12 text-center">
+            <p class="m-0 text-sm font-medium text-secondary">{{ t('No users found') }}</p>
+          </div>
+          <div v-else class="divide-y divide-subtle">
+            <div
+              v-for="user in adminUsers"
+              :key="user.id"
+              class="flex flex-col gap-2 py-5 transition-colors hover:bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div class="min-w-0 space-y-1">
+                <h2 class="m-0 truncate text-[16px] font-semibold leading-snug text-sqa-text-primary">
+                  {{ user.display_name || user.email }}
+                </h2>
+                <p class="m-0 truncate text-[12px] text-sqa-text-muted">{{ user.email }}</p>
+              </div>
+              <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <Badge :variant="getTagVariant(String(user.role || ''))" size="sm">
+                  {{ roleLabel(user.role) }}
+                </Badge>
+                <Badge v-if="user.id === authUser?.id" variant="primary" size="sm">
+                  {{ t('You') }}
+                </Badge>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section v-else-if="activeTab === 'audit'" aria-label="Audit log">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-4">
+            <span class="text-xs text-sqa-text-muted tabular-nums">
+              {{ auditLog?.length ?? 0 }} {{ t('records') }}
+            </span>
+            <Button variant="outline" size="sm" :disabled="isAuditFetching" @click="refetchAudit()">
+              <RefreshCw class="h-3.5 w-3.5" :class="isAuditFetching ? 'animate-spin' : ''" />
+              {{ isAuditFetching ? t('Refreshing...') : t('Refresh') }}
+            </Button>
+          </div>
+
+          <div v-if="isAuditPending" class="divide-y divide-subtle" aria-busy="true" aria-hidden="true">
+            <div v-for="i in 4" :key="i" class="space-y-2 py-5">
+              <Skeleton height="h-4" width="w-44" />
+              <Skeleton height="h-3" width="w-64 max-w-full" />
+            </div>
+          </div>
+          <Alert v-else-if="isAuditError" variant="danger" class="mt-4" :title="t('Unable to load records')">
+            {{ messageOf(auditError) }}
+          </Alert>
+          <div v-else-if="!auditLog?.length" class="py-12 text-center">
+            <p class="m-0 text-sm font-medium text-secondary">{{ t('No audit events yet.') }}</p>
+          </div>
+          <div v-else class="divide-y divide-subtle">
+            <div
+              v-for="event in auditLog"
+              :key="event.id"
+              class="flex flex-col gap-3 py-5 transition-colors hover:bg-white/[0.02] lg:flex-row lg:items-center lg:justify-between"
+            >
+              <div class="min-w-0 flex-1 space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <Badge variant="neutral" size="sm">{{ event.action }}</Badge>
+                  <Badge variant="neutral" size="sm">
+                    {{ event.target_type }}{{ event.target_id ? ` #${event.target_id}` : '' }}
+                  </Badge>
+                </div>
+                <p class="m-0 truncate text-[12px] text-sqa-text-muted">
+                  {{ event.admin_email || event.admin_user_id }}
+                </p>
+              </div>
+              <span class="shrink-0 text-[12px] text-sqa-text-muted tabular-nums">
+                {{ formatDateTime(event.created_at) }}
+              </span>
+            </div>
+          </div>
+        </section>
       </template>
     </div>
   </PageShell>

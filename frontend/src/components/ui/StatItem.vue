@@ -14,17 +14,17 @@ defineProps<{
   <component
     :is="to ? 'router-link' : 'div'"
     :to="to"
-    class="flex flex-col gap-2 rounded-md border border-subtle bg-surface p-4 no-underline transition-colors"
-    :class="to ? 'hover:bg-surface-hover' : ''"
+    class="sqa-stat-item flex flex-col gap-1.5 no-underline transition-opacity"
+    :class="to ? 'hover:opacity-85 cursor-pointer' : ''"
   >
-    <div class="flex items-center justify-between gap-2 text-secondary">
-      <span class="text-xs font-medium">{{ label }}</span>
-      <component :is="icon" v-if="icon" class="h-5 w-5 text-muted shrink-0" />
+    <div class="flex items-center gap-2 text-sqa-text-secondary">
+      <component :is="icon" v-if="icon" class="h-[18px] w-[18px] text-white shrink-0" />
+      <span class="text-[14px] font-normal leading-[1.4] text-sqa-text-secondary">{{ label }}</span>
     </div>
-    <div class="text-2xl font-semibold tracking-tight text-primary tabular-nums">
+    <div class="text-[24px] font-normal leading-tight text-sqa-text-primary tabular-nums">
       {{ value }}
     </div>
-    <div v-if="caption" class="text-xs text-muted">
+    <div v-if="caption" class="text-xs leading-[1.4] text-sqa-text-muted">
       {{ caption }}
     </div>
   </component>

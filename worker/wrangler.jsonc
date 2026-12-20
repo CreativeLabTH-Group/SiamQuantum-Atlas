@@ -7,7 +7,7 @@
   "assets": {
     "directory": "../frontend/dist",
     "binding": "ASSETS",
-    "not_found_handling": "none"
+    "not_found_handling": "single-page-application"
   },
   "triggers": {
     "crons": ["0 */2 * * *"]
@@ -25,11 +25,31 @@
       "bucket_name": "qatlas-storage"
     }
   ],
+  // Optional Workers KV namespace for distributed rate limiting.
+  // Create it with `wrangler kv namespace create RATE_LIMIT_KV` and replace the
+  // placeholder id below, then uncomment this block. Without it, the Worker
+  // falls back to an in-memory per-isolate limiter.
+    "kv_namespaces": [
+    {
+      "binding": "RATE_LIMIT_KV",
+      "id": "ee4d57ee67c74f6888e83bfda64e26b9"
+    }
+  ],
+
   "vars": {
+    "APP_ENV": "production",
+    // Replace this placeholder origin with the real custom production domain
+    // before deploying, and keep ALLOWED_ORIGINS in sync with it.
+    "APP_URL": "https://qatlas.creacivelabth.com",
+    "ALLOWED_ORIGINS": "https://qatlas.creativelabth.com",
     "SESSION_COOKIE_SECURE": "true",
     "GOOGLE_CLIENT_ID": "729936251958-c2blqovrthd3715ff9fiono0fq09jv1p.apps.googleusercontent.com",
     "GDELT_BASE_URL": "https://api.gdeltproject.org/api/v2/doc/doc",
     "OPENCODE_BASE_URL": "https://opencode.ai/inference/go/openai/v1",
     "OPENCODE_MODEL": "deepseek-v4.1-flash"
+    // Required secrets (set with `wrangler secret put`, never commit values):
+    //   RESEND_API_KEY — Resend API key used to send password reset email.
+    //   EMAIL_FROM     — Verified sender address, e.g. "SQ Atlas <noreply@example.com>".
+    // Optional secrets: YOUTUBE_API_KEY, OPENCODE_API_KEY, INGEST_SECRET.
   }
 }

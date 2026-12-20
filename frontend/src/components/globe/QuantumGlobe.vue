@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { GeoCluster } from '@/lib/geo'
 import { t } from '@/composables/useLocale'
+import { getCanvasColor } from '@/lib/utils'
 import worldDots from '@/assets/world-dots-50m.json'
 import thailandOutline from '@/assets/thailand-outline-50m.json'
 import thailandProvinces from '@/assets/thailand-provinces-10m.json'
@@ -873,8 +874,9 @@ function animate(now: number) {
 function init() {
   if (!hostRef.value) return
 
+  const backgroundColor = getCanvasColor()
   scene = new THREE.Scene()
-  scene.background = new THREE.Color('#080f1b')
+  scene.background = new THREE.Color(backgroundColor)
 
   camera = new THREE.PerspectiveCamera(42, 1, 0.01, 60)
   camera.position.copy(latLngToVector3(18, 80, 4.1))
@@ -919,7 +921,7 @@ function init() {
   const globe = new THREE.Mesh(
     new THREE.SphereGeometry(globeRadius, 96, 96),
     new THREE.MeshPhongMaterial({
-      color: 0x080f1b,
+      color: new THREE.Color(backgroundColor),
       emissive: 0x0a3a4f,
       emissiveIntensity: 0.72,
       shininess: 18,
@@ -1039,7 +1041,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="relative h-full w-full overflow-hidden bg-black">
+  <div class="relative h-full w-full overflow-hidden bg-page">
     <div ref="hostRef" class="absolute inset-0" />
     <div
       v-if="tooltip.visible"

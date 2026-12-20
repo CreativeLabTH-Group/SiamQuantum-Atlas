@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { app } from './app'
 import { setLocalSqlExecutor } from './db/client'
 import { createBunSqliteExecutor, ensureSqliteSchema } from './db/sqlite'
+import { normalizeVideo, VideoValidationError } from './lib/video'
 
 const database = new Database(':memory:')
 let storageRoot = ''
@@ -31,7 +32,10 @@ async function registerUser(prefix = 'user'): Promise<{ cookie: string; userId: 
   const email = `${prefix}-${Date.now()}-${userSequence}@example.com`
   const response = await app.request('/api/auth/local/register', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-forwarded-for': `10.0.${Math.floor(userSequence / 250)}.${(userSequence % 250) + 1}`,
+    },
     body: JSON.stringify({ email, password: 'testpass123' }),
   })
   const body = (await response.json()) as any
@@ -97,6 +101,84 @@ describe('SiamQuantum Hono API', () => {
     expect(body.data.user.email).toBe(email)
   })
 
+  it('handles forgot-password and reset-password flows', async () => {
+    const unknownRes = await app.request('/api/auth/local/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'missing-user@example.com' }),
+    })
+    expect(unknownRes.status).toBe(200)
+    const unknownBody = (await unknownRes.json()) as any
+    expect(unknownBody.ok).toBe(true)
+    expect(unknownBody.data.sent).toBe(true)
+    expect(unknownBody.data.reset_token).toBeUndefined()
+
+    const { cookie, email } = await registerUser('reset-pw')
+
+    const forgotRes = await app.request('/api/auth/local/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    })
+    expect(forgotRes.status).toBe(200)
+    const forgotBody = (await forgotRes.json()) as any
+    expect(forgotBody.ok).toBe(true)
+    expect(forgotBody.data.sent).toBe(true)
+    expect(typeof forgotBody.data.reset_token).toBe('string')
+    const resetToken = forgotBody.data.reset_token as string
+
+    const invalidTokenRes = await app.request('/api/auth/local/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: 'invalid-token-12345', password: 'newpass123' }),
+    })
+    expect(invalidTokenRes.status).toBe(400)
+    const invalidTokenBody = (await invalidTokenRes.json()) as any
+    expect(invalidTokenBody.error?.code).toBe('reset_token_invalid')
+
+    const resetRes = await app.request('/api/auth/local/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: resetToken, password: 'newpass123' }),
+    })
+    expect(resetRes.status).toBe(200)
+    const resetBody = (await resetRes.json()) as any
+    expect(resetBody.ok).toBe(true)
+    expect(resetBody.data.reset).toBe(true)
+
+    const reuseRes = await app.request('/api/auth/local/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: resetToken, password: 'anotherpass123' }),
+    })
+    expect(reuseRes.status).toBe(400)
+    const reuseBody = (await reuseRes.json()) as any
+    expect(reuseBody.error?.code).toBe('reset_token_invalid')
+
+    const meAfterReset = await app.request('/api/auth/me', {
+      headers: { Cookie: cookie },
+    })
+    expect(meAfterReset.status).toBe(200)
+    const meBody = (await meAfterReset.json()) as any
+    expect(meBody.data.user).toBeNull()
+
+    const oldLoginRes = await app.request('/api/auth/local/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: 'testpass123' }),
+    })
+    expect(oldLoginRes.status).toBe(401)
+
+    const newLoginRes = await app.request('/api/auth/local/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: 'newpass123' }),
+    })
+    expect(newLoginRes.status).toBe(200)
+    const newLoginBody = (await newLoginRes.json()) as any
+    expect(newLoginBody.data.user.email).toBe(email)
+  })
+
   it('serves the core public corpus endpoints', async () => {
     for (const path of ['/api/stats/summary', '/api/stats/yearly', '/api/corpus/coverage', '/api/sources', '/api/geo/list', '/api/graph']) {
       const response = await app.request(path)
@@ -135,7 +217,7 @@ describe('SiamQuantum Hono API', () => {
     expect(body.error.code).toBe('not_found')
   })
 
-  it('applies Kaggle-for-Quantum schema migrations idempotently', () => {
+  it('applies platform schema migrations idempotently', () => {
     ensureSqliteSchema(database)
 
     const migrations = database
@@ -143,11 +225,16 @@ describe('SiamQuantum Hono API', () => {
       .all() as Array<{ filename: string }>
     expect(migrations.map((m) => m.filename)).toEqual([
       '0001_schema.sql',
-      '0002_kaggle_schema.sql',
+      '0002_platform_schema.sql',
       '0003_slug_owner_uniqueness.sql',
       '0004_competition_rules.sql',
-      '0005_kaggle_expansion.sql',
+      '0005_platform_expansion.sql',
       '0006_competition_participants.sql',
+      '0007_course_media.sql',
+      '0008_course_quizzes.sql',
+      '0009_profiles.sql',
+      '0010_api_tokens.sql',
+      '0011_benchmark_suite.sql',
     ])
 
     const tables = database
@@ -163,25 +250,25 @@ describe('SiamQuantum Hono API', () => {
     const now = new Date().toISOString()
     database.run(
       `INSERT INTO local_users (id, email, password_salt, password_hash, role, created_at, updated_at)
-       VALUES ('kaggle-schema-user', 'kaggle-schema@example.com', 'salt', 'hash', 'user', ?, ?)`,
+       VALUES ('platform-schema-user', 'platform-schema@example.com', 'salt', 'hash', 'user', ?, ?)`,
       [now, now]
     )
     database.run(
       `INSERT INTO datasets (slug, owner_id, title, domain, created_at, updated_at)
-       VALUES ('bell-state-benchmark', 'kaggle-schema-user', 'Bell State Corpus', 'quantum-ml', ?, ?)`,
+       VALUES ('bell-state-benchmark', 'platform-schema-user', 'Bell State Corpus', 'quantum-ml', ?, ?)`,
       [now, now]
     )
     const dataset = database.query("SELECT id FROM datasets WHERE slug = 'bell-state-benchmark'").get() as { id: number }
     database.run(
       `INSERT INTO dataset_versions (dataset_id, version_tag, storage_key, file_name, sha256, size_bytes, created_by, created_at)
-       VALUES (?, 'v1.0.0', 'datasets/1/v1.0.0.json', 'v1.0.0.json', 'abc123', 42, 'kaggle-schema-user', ?)`,
+       VALUES (?, 'v1.0.0', 'datasets/1/v1.0.0.json', 'v1.0.0.json', 'abc123', 42, 'platform-schema-user', ?)`,
       [dataset.id, now]
     )
 
     expect(() =>
       database.run(
         `INSERT INTO dataset_versions (dataset_id, version_tag, storage_key, file_name, sha256, size_bytes, created_by, created_at)
-         VALUES (?, 'v1.0.0', 'datasets/1/dup.json', 'dup.json', 'def456', 10, 'kaggle-schema-user', ?)`,
+         VALUES (?, 'v1.0.0', 'datasets/1/dup.json', 'dup.json', 'def456', 10, 'platform-schema-user', ?)`,
         [dataset.id, now]
       )
     ).toThrow()
@@ -490,7 +577,7 @@ describe('SiamQuantum Hono API', () => {
     const nonAdminCreate = await app.request('/api/benchmarks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: owner.cookie },
-      body: JSON.stringify({ title: 'Not allowed' }),
+      body: JSON.stringify({ title: 'Not allowed', task_type: 'classification', metric_name: 'accuracy' }),
     })
     expect(nonAdminCreate.status).toBe(403)
 
@@ -1254,6 +1341,13 @@ measure q[1] -> c[1];`
     const outsider = await registerUser('e2e-outsider')
 
     // #16 E2E: register -> publish dataset -> upload truth -> create benchmark -> submit -> leaderboard -> download & SHA-256
+    const guestDsCreate = await app.request('/api/datasets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Unauthorized Corpus', domain: 'quantum-computing', license: 'MIT' }),
+    })
+    expect(guestDsCreate.status).toBe(401)
+
     const dsCreate = await app.request('/api/datasets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: researcher.cookie },
@@ -1264,6 +1358,20 @@ measure q[1] -> c[1];`
 
     const truthCsv = 'id,target\n1,0.9\n2,0.8\n'
     const expectedSha = createHash('sha256').update(truthCsv).digest('hex')
+
+    const guestVerUpload = await app.request(`/api/datasets/${ds.slug}/versions`, {
+      method: 'POST',
+      body: artifactForm({ version_tag: 'v1.0.0' }, 'truth.csv', truthCsv, 'text/csv'),
+    })
+    expect(guestVerUpload.status).toBe(401)
+
+    const outsiderVerUpload = await app.request(`/api/datasets/${ds.slug}/versions`, {
+      method: 'POST',
+      headers: { Cookie: outsider.cookie },
+      body: artifactForm({ version_tag: 'v1.0.0' }, 'truth.csv', truthCsv, 'text/csv'),
+    })
+    expect(outsiderVerUpload.status).toBe(403)
+
     const verUpload = await app.request(`/api/datasets/${ds.slug}/versions`, {
       method: 'POST',
       headers: { Cookie: researcher.cookie },
@@ -1271,6 +1379,32 @@ measure q[1] -> c[1];`
     })
     expect(verUpload.status).toBe(201)
     const verId = ((await verUpload.json()) as any).data.version.id
+
+    const guestBmCreate = await app.request('/api/benchmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Unauthorized Bench',
+        task_type: 'regression',
+        metric_name: 'fidelity',
+        dataset_id: ds.id,
+        dataset_version_id: verId,
+      }),
+    })
+    expect(guestBmCreate.status).toBe(401)
+
+    const nonAdminBmCreate = await app.request('/api/benchmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: researcher.cookie },
+      body: JSON.stringify({
+        title: 'Non-Admin Bench',
+        task_type: 'regression',
+        metric_name: 'fidelity',
+        dataset_id: ds.id,
+        dataset_version_id: verId,
+      }),
+    })
+    expect(nonAdminBmCreate.status).toBe(403)
 
     const bmCreate = await app.request('/api/benchmarks', {
       method: 'POST',
@@ -1285,6 +1419,12 @@ measure q[1] -> c[1];`
     })
     expect(bmCreate.status).toBe(201)
     const bm = ((await bmCreate.json()) as any).data.benchmark
+
+    const guestSub = await app.request(`/api/benchmarks/${bm.slug}/submissions`, {
+      method: 'POST',
+      body: artifactForm({ title: 'Guest Pred' }, 'pred.csv', 'id,prediction\n1,0.9\n2,0.8\n', 'text/csv'),
+    })
+    expect(guestSub.status).toBe(401)
 
     const sub = await app.request(`/api/benchmarks/${bm.slug}/submissions`, {
       method: 'POST',
@@ -1305,6 +1445,10 @@ measure q[1] -> c[1];`
     expect(dl.status).toBe(200)
     expect(dl.headers.get('x-checksum-sha256')).toBe(expectedSha)
     expect(createHash('sha256').update(await dl.text()).digest('hex')).toBe(expectedSha)
+
+    const dsDetailAfterDl = await app.request(`/api/datasets/${ds.slug}`)
+    expect(dsDetailAfterDl.status).toBe(200)
+    expect(((await dsDetailAfterDl.json()) as any).data.dataset.download_count).toBe(1)
 
     // #17 Security & privacy checks: path traversal, CORS, HttpOnly/SameSite cookies
     const traversal = await app.request(`/api/datasets/${ds.slug}/versions/..%2F..%2Fetc%2Fpasswd/download`)
@@ -1332,7 +1476,7 @@ measure q[1] -> c[1];`
     expect(setCookie).toContain('SameSite=Lax')
   })
 
-  it('supports Kaggle expansion #20 notebooks, #21 discussions, #22 teams, #23 models, #24 courses, #25 medals & notifications', async () => {
+  it('supports platform expansion #20 notebooks, #21 discussions, #22 teams, #23 models, #24 courses, #25 medals & notifications', async () => {
     const admin = await registerUser('exp-admin')
     database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
     const alice = await registerUser('exp-alice')
@@ -1689,5 +1833,1575 @@ measure q[1] -> c[1];`
     expect(statsBody.data.datasets).toBeGreaterThanOrEqual(1)
     expect(statsBody.data.competitions).toBeGreaterThanOrEqual(2)
     expect(statsBody.data.discussions).toBeGreaterThanOrEqual(1)
+  })
+
+  it('verifies #23 private models, #24 draft courses, #9 pending moderation default, #17/#21 discussion target & reply links, and #25 auto-sync medals & notifications', async () => {
+    const admin = await registerUser('sec-admin')
+    database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
+    const alice = await registerUser('sec-alice')
+    const bob = await registerUser('sec-bob')
+
+    // #23 Private models are omitted from public listings and return 404 to other users
+    const privModelRes = await app.request('/api/models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ title: 'Secret Quantum Ansatz', visibility: 'private' }),
+    })
+    expect(privModelRes.status).toBe(201)
+    const privModelSlug = ((await privModelRes.json()) as any).data.model.slug
+
+    const publicModelsGuest = ((await (await app.request('/api/models')).json()) as any).data.items
+    expect(publicModelsGuest.some((m: any) => m.slug === privModelSlug)).toBe(false)
+    const publicModelsBob = ((await (await app.request('/api/models', { headers: { Cookie: bob.cookie } })).json()) as any).data.items
+    expect(publicModelsBob.some((m: any) => m.slug === privModelSlug)).toBe(false)
+
+    expect((await app.request(`/api/models/${privModelSlug}`)).status).toBe(404)
+    expect((await app.request(`/api/models/${privModelSlug}`, { headers: { Cookie: bob.cookie } })).status).toBe(404)
+    expect((await app.request(`/api/models/${privModelSlug}`, { headers: { Cookie: alice.cookie } })).status).toBe(200)
+
+    // #24 Draft courses are hidden from public listings and return 404 to non-admins, visible to admins
+    const draftCourseRes = await app.request('/api/courses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Unpublished Quantum Draft',
+        status: 'draft',
+        lessons: [{ title: 'Draft Lesson', content_md: '# Draft' }],
+      }),
+    })
+    expect(draftCourseRes.status).toBe(201)
+    const draftCourseSlug = ((await draftCourseRes.json()) as any).data.course.slug
+
+    const coursesGuest = ((await (await app.request('/api/courses')).json()) as any).data.items
+    expect(coursesGuest.some((c: any) => c.slug === draftCourseSlug)).toBe(false)
+    const coursesBob = ((await (await app.request('/api/courses', { headers: { Cookie: bob.cookie } })).json()) as any).data.items
+    expect(coursesBob.some((c: any) => c.slug === draftCourseSlug)).toBe(false)
+    const coursesAdmin = ((await (await app.request('/api/courses', { headers: { Cookie: admin.cookie } })).json()) as any).data.items
+    expect(coursesAdmin.some((c: any) => c.slug === draftCourseSlug)).toBe(true)
+
+    expect((await app.request(`/api/courses/${draftCourseSlug}`)).status).toBe(404)
+    expect((await app.request(`/api/courses/${draftCourseSlug}`, { headers: { Cookie: bob.cookie } })).status).toBe(404)
+    expect((await app.request(`/api/courses/${draftCourseSlug}`, { headers: { Cookie: admin.cookie } })).status).toBe(200)
+
+    // #9 Configurable DATASET_MODERATION_DEFAULT=pending + #25 moderation notification
+    let pendingDsId = 0
+    let pendingDsSlug = ''
+    process.env.DATASET_MODERATION_DEFAULT = 'pending'
+    try {
+      const pendingDsRes = await app.request('/api/datasets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+        body: JSON.stringify({ title: 'Pending Review Corpus', domain: 'quantum-ml' }),
+      })
+      expect(pendingDsRes.status).toBe(201)
+      const pendingDs = ((await pendingDsRes.json()) as any).data.dataset
+      expect(pendingDs.moderation_status).toBe('pending')
+      pendingDsId = pendingDs.id
+      pendingDsSlug = pendingDs.slug
+    } finally {
+      delete process.env.DATASET_MODERATION_DEFAULT
+    }
+
+    expect((await app.request(`/api/datasets/${pendingDsSlug}`, { headers: { Cookie: bob.cookie } })).status).toBe(404)
+
+    // #17 / #21 Discussion target validation: 404 for missing or inaccessible target
+    const missingDsThread = await app.request('/api/discussions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+      body: JSON.stringify({ target_type: 'dataset', target_id: 999999, title: 'Ghost', body: 'Nope' }),
+    })
+    expect(missingDsThread.status).toBe(404)
+
+    const missingBmThread = await app.request('/api/discussions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+      body: JSON.stringify({ target_type: 'benchmark', target_id: 999999, title: 'Ghost', body: 'Nope' }),
+    })
+    expect(missingBmThread.status).toBe(404)
+
+    const pendingDsThreadByBob = await app.request('/api/discussions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+      body: JSON.stringify({ target_type: 'dataset', target_id: pendingDsId, title: 'Blocked', body: 'Not approved yet' }),
+    })
+    expect(pendingDsThreadByBob.status).toBe(404)
+
+    // Admin approves dataset -> emits moderation notification to Alice and makes it public
+    const approveRes = await app.request(`/api/admin/datasets/${pendingDsId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ moderation_status: 'approved' }),
+    })
+    expect(approveRes.status).toBe(200)
+    expect((await app.request(`/api/datasets/${pendingDsSlug}`, { headers: { Cookie: bob.cookie } })).status).toBe(200)
+
+    // Now Bob can start a discussion on the approved dataset and Alice's reply links to /datasets/:slug#discussions
+    const threadRes = await app.request('/api/discussions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+      body: JSON.stringify({ target_type: 'dataset', target_id: pendingDsId, title: 'Approved Thread', body: 'Hello' }),
+    })
+    expect(threadRes.status).toBe(201)
+    const threadId = ((await threadRes.json()) as any).data.thread.id
+
+    const replyRes = await app.request(`/api/discussions/${threadId}/replies`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ body: 'Welcome!' }),
+    })
+    expect(replyRes.status).toBe(201)
+
+    const bobNotifsAfterReply = ((await (await app.request('/api/notifications', { headers: { Cookie: bob.cookie } })).json()) as any).data.items
+    const replyNotif = bobNotifsAfterReply.find((n: any) => n.kind === 'discussion_reply')
+    expect(replyNotif).toBeDefined()
+    expect(replyNotif.link).toBe(`/datasets/${pendingDsSlug}#discussions`)
+
+    // #25 Auto-sync medals and emit benchmark_result notification on submission scoring (without manual /admin/medals/sync)
+    const autoBenchRes = await app.request('/api/benchmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Auto Sync QASM Bench',
+        slug: 'auto-sync-qasm-bench',
+        task_type: 'qasm',
+        metric_name: 'gate_count',
+      }),
+    })
+    expect(autoBenchRes.status).toBe(201)
+
+    const qasm = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\nh q[0];\ncx q[0],q[1];\n'
+    const autoSubRes = await app.request('/api/benchmarks/auto-sync-qasm-bench/submissions', {
+      method: 'POST',
+      headers: { Cookie: bob.cookie },
+      body: artifactForm({ title: 'Auto Sync Entry' }, 'circ.qasm', qasm, 'text/plain'),
+    })
+    expect(autoSubRes.status).toBe(201)
+
+    const bobNotifsAfterSub = ((await (await app.request('/api/notifications', { headers: { Cookie: bob.cookie } })).json()) as any).data.items
+    const resultNotif = bobNotifsAfterSub.find((n: any) => n.kind === 'benchmark_result' && n.link === '/benchmarks/auto-sync-qasm-bench')
+    expect(resultNotif).toBeDefined()
+    const medalNotif = bobNotifsAfterSub.find((n: any) => n.kind === 'medal_awarded' && n.link === '/benchmarks/auto-sync-qasm-bench')
+    expect(medalNotif).toBeDefined()
+
+    const aliceNotifs = ((await (await app.request('/api/notifications', { headers: { Cookie: alice.cookie } })).json()) as any).data.items
+    const modNotif = aliceNotifs.find((n: any) => n.kind === 'moderation' && n.link === `/datasets/${pendingDsSlug}`)
+    expect(modNotif).toBeDefined()
+  })
+
+  it('supports admin-only course & lesson CRUD with 403 protection and cascade deletes', async () => {
+    const admin = await registerUser('course-admin')
+    database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
+    const learner = await registerUser('course-learner')
+
+    // Seed a course with one initial lesson
+    const createRes = await app.request('/api/courses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Quantum Error Correction 101',
+        summary: 'Introductory QEC course',
+        level: 'beginner',
+        status: 'draft',
+        lessons: [{ title: 'Stabilizer Formalism', content_md: '# Stabilizers', sort_order: 2 }],
+      }),
+    })
+    expect(createRes.status).toBe(201)
+    const createBody = (await createRes.json()) as any
+    const slug = createBody.data.course.slug as string
+    const courseId = createBody.data.course.id as number
+    const lesson1Id = createBody.data.lessons[0].id as number
+
+    // Non-admin 403 protection on all 5 CRUD endpoints
+    expect(
+      (
+        await app.request(`/api/courses/${slug}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: learner.cookie },
+          body: JSON.stringify({ title: 'Hacked Title' }),
+        })
+      ).status
+    ).toBe(403)
+
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: learner.cookie },
+          body: JSON.stringify({ title: 'Unauthorized Lesson', content_md: '# Nope', sort_order: 1 }),
+        })
+      ).status
+    ).toBe(403)
+
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/${lesson1Id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: learner.cookie },
+          body: JSON.stringify({ title: 'Hacked Lesson' }),
+        })
+      ).status
+    ).toBe(403)
+
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/${lesson1Id}`, {
+          method: 'DELETE',
+          headers: { Cookie: learner.cookie },
+        })
+      ).status
+    ).toBe(403)
+
+    expect(
+      (
+        await app.request(`/api/courses/${slug}`, {
+          method: 'DELETE',
+          headers: { Cookie: learner.cookie },
+        })
+      ).status
+    ).toBe(403)
+
+    // PATCH /api/courses/:slug -> 404 for missing course, 422 for invalid payload, 200 for valid update
+    expect(
+      (
+        await app.request('/api/courses/does-not-exist-course', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+          body: JSON.stringify({ title: 'Missing' }),
+        })
+      ).status
+    ).toBe(404)
+
+    expect(
+      (
+        await app.request(`/api/courses/${slug}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+          body: JSON.stringify({}),
+        })
+      ).status
+    ).toBe(422)
+
+    const patchCourseRes = await app.request(`/api/courses/${slug}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Quantum Error Correction Mastery',
+        summary: 'Updated QEC syllabus',
+        level: 'intermediate',
+        status: 'published',
+      }),
+    })
+    expect(patchCourseRes.status).toBe(200)
+    const patchedCourse = ((await patchCourseRes.json()) as any).data.course
+    expect(patchedCourse.title).toBe('Quantum Error Correction Mastery')
+    expect(patchedCourse.summary).toBe('Updated QEC syllabus')
+    expect(patchedCourse.level).toBe('intermediate')
+    expect(patchedCourse.status).toBe('published')
+
+    // POST /api/courses/:slug/lessons -> 404 for missing course, 201 for valid lesson
+    expect(
+      (
+        await app.request('/api/courses/does-not-exist-course/lessons', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+          body: JSON.stringify({ title: 'Ghost', content_md: '# Ghost', sort_order: 1 }),
+        })
+      ).status
+    ).toBe(404)
+
+    const addLessonRes = await app.request(`/api/courses/${slug}/lessons`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Surface Codes',
+        content_md: '# Surface Codes\nTopological QEC.',
+        sort_order: 1,
+      }),
+    })
+    expect(addLessonRes.status).toBe(201)
+    const lesson2 = ((await addLessonRes.json()) as any).data.lesson
+    expect(lesson2.title).toBe('Surface Codes')
+    expect(lesson2.sort_order).toBe(1)
+
+    // PATCH /api/courses/:slug/lessons/:lessonId -> 404 for missing course/lesson, 200 for edit + reorder
+    expect(
+      (
+        await app.request(`/api/courses/does-not-exist-course/lessons/${lesson2.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+          body: JSON.stringify({ title: 'Nope' }),
+        })
+      ).status
+    ).toBe(404)
+
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/999999`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+          body: JSON.stringify({ title: 'Nope' }),
+        })
+      ).status
+    ).toBe(404)
+
+    const patchLessonRes = await app.request(`/api/courses/${slug}/lessons/${lesson2.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Surface Codes & Thresholds',
+        content_md: '# Surface Codes & Thresholds\nUpdated content.',
+        sort_order: 3,
+      }),
+    })
+    expect(patchLessonRes.status).toBe(200)
+    const patchedLesson = ((await patchLessonRes.json()) as any).data.lesson
+    expect(patchedLesson.title).toBe('Surface Codes & Thresholds')
+    expect(patchedLesson.sort_order).toBe(3)
+
+    // Verify lesson order in GET /api/courses/:slug (lesson1 sort_order=2 comes before lesson2 sort_order=3)
+    const detailAfterReorder = ((await (await app.request(`/api/courses/${slug}`)).json()) as any).data
+    expect(detailAfterReorder.lessons.map((l: any) => l.id)).toEqual([lesson1Id, lesson2.id])
+
+    // Learner completes both lessons so we can verify progress cascade on DELETE
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/complete`, {
+          method: 'POST',
+          headers: { Cookie: learner.cookie },
+        })
+      ).status
+    ).toBe(200)
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/${lesson2.id}/complete`, {
+          method: 'POST',
+          headers: { Cookie: learner.cookie },
+        })
+      ).status
+    ).toBe(200)
+
+    // DELETE /api/courses/:slug/lessons/:lessonId -> 404 for missing, 200 + cascade progress
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/999999`, {
+          method: 'DELETE',
+          headers: { Cookie: admin.cookie },
+        })
+      ).status
+    ).toBe(404)
+
+    const delLessonRes = await app.request(`/api/courses/${slug}/lessons/${lesson2.id}`, {
+      method: 'DELETE',
+      headers: { Cookie: admin.cookie },
+    })
+    expect(delLessonRes.status).toBe(200)
+    expect(
+      (database.query('SELECT COUNT(*) AS cnt FROM course_progress WHERE lesson_id = ?').get(lesson2.id) as any).cnt
+    ).toBe(0)
+
+    // DELETE /api/courses/:slug -> 404 for missing, 200 + cascade lessons & progress
+    expect(
+      (
+        await app.request('/api/courses/does-not-exist-course', {
+          method: 'DELETE',
+          headers: { Cookie: admin.cookie },
+        })
+      ).status
+    ).toBe(404)
+
+    const delCourseRes = await app.request(`/api/courses/${slug}`, {
+      method: 'DELETE',
+      headers: { Cookie: admin.cookie },
+    })
+    expect(delCourseRes.status).toBe(200)
+    expect((await app.request(`/api/courses/${slug}`, { headers: { Cookie: admin.cookie } })).status).toBe(404)
+    expect((database.query('SELECT COUNT(*) AS cnt FROM course_lessons WHERE course_id = ?').get(courseId) as any).cnt).toBe(0)
+    expect((database.query('SELECT COUNT(*) AS cnt FROM course_progress WHERE course_id = ?').get(courseId) as any).cnt).toBe(0)
+  })
+
+  it('supports notebook PATCH, DELETE, and POST /fork with ownership and privacy guards', async () => {
+    const admin = await registerUser('nb-admin')
+    database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
+    const alice = await registerUser('nb-alice')
+    const bob = await registerUser('nb-bob')
+
+    const ds = ((await (await app.request('/api/datasets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ title: 'Notebook CRUD Dataset' }),
+    })).json()) as any).data.dataset
+
+    const ver = ((await (await app.request(`/api/datasets/${ds.slug}/versions`, {
+      method: 'POST',
+      headers: { Cookie: alice.cookie },
+      body: artifactForm({ version_tag: 'v1.0.0' }, 'nb.csv', 'id,target\n1,a\n', 'text/csv'),
+    })).json()) as any).data.version
+
+    const bm = ((await (await app.request('/api/benchmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Notebook CRUD Bench',
+        task_type: 'classification',
+        metric_name: 'accuracy',
+        dataset_id: ds.id,
+        dataset_version_id: ver.id,
+      }),
+    })).json()) as any).data.benchmark
+
+    const createPubRes = await app.request('/api/notebooks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({
+        title: 'VQE Ground State',
+        summary: 'Initial variational study',
+        language: 'python',
+        code_content: 'print("vqe")',
+        dataset_id: ds.id,
+        benchmark_id: bm.id,
+        visibility: 'public',
+      }),
+    })
+    expect(createPubRes.status).toBe(201)
+    const pubNb = ((await createPubRes.json()) as any).data.notebook
+
+    const createPrivRes = await app.request('/api/notebooks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({
+        title: 'Secret Ansatz',
+        language: 'qasm',
+        code_content: 'OPENQASM 2.0;',
+        visibility: 'private',
+      }),
+    })
+    expect(createPrivRes.status).toBe(201)
+    const privNb = ((await createPrivRes.json()) as any).data.notebook
+
+    // Auth guards (401)
+    expect(
+      (
+        await app.request(`/api/notebooks/${pubNb.slug}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'No Auth' }),
+        })
+      ).status
+    ).toBe(401)
+    expect((await app.request(`/api/notebooks/${pubNb.slug}`, { method: 'DELETE' })).status).toBe(401)
+    expect((await app.request(`/api/notebooks/${pubNb.slug}/fork`, { method: 'POST' })).status).toBe(401)
+
+    // Not found (404)
+    expect(
+      (
+        await app.request('/api/notebooks/missing-nb-slug', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+          body: JSON.stringify({ title: 'Nope' }),
+        })
+      ).status
+    ).toBe(404)
+    expect(
+      (
+        await app.request('/api/notebooks/missing-nb-slug', {
+          method: 'DELETE',
+          headers: { Cookie: alice.cookie },
+        })
+      ).status
+    ).toBe(404)
+    expect(
+      (
+        await app.request('/api/notebooks/missing-nb-slug/fork', {
+          method: 'POST',
+          headers: { Cookie: bob.cookie },
+        })
+      ).status
+    ).toBe(404)
+
+    // Ownership guards (403) on PATCH and DELETE for non-owner
+    expect(
+      (
+        await app.request(`/api/notebooks/${pubNb.slug}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+          body: JSON.stringify({ title: 'Hijack' }),
+        })
+      ).status
+    ).toBe(403)
+    expect(
+      (
+        await app.request(`/api/notebooks/${pubNb.slug}`, {
+          method: 'DELETE',
+          headers: { Cookie: bob.cookie },
+        })
+      ).status
+    ).toBe(403)
+
+    // Invalid payload (422)
+    expect(
+      (
+        await app.request(`/api/notebooks/${pubNb.slug}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+          body: JSON.stringify({ language: 'fortran' }),
+        })
+      ).status
+    ).toBe(422)
+
+    // Owner PATCH with output_json object + execution_status + partial fields
+    const patchObjRes = await app.request(`/api/notebooks/${pubNb.slug}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({
+        title: 'VQE Ground State v2',
+        summary: 'Updated variational study',
+        language: 'typescript',
+        code_content: 'console.log("vqe-v2")',
+        execution_status: 'completed',
+        output_json: { stdout: 'energy=-1.137', converged: true },
+      }),
+    })
+    expect(patchObjRes.status).toBe(200)
+    const patchedObj = ((await patchObjRes.json()) as any).data.notebook
+    expect(patchedObj.title).toBe('VQE Ground State v2')
+    expect(patchedObj.summary).toBe('Updated variational study')
+    expect(patchedObj.language).toBe('typescript')
+    expect(patchedObj.execution_status).toBe('completed')
+    expect(JSON.parse(patchedObj.output_json)).toEqual({ stdout: 'energy=-1.137', converged: true })
+
+    // PATCH with output_json as JSON string and admin override on another user's notebook
+    const patchStrRes = await app.request(`/api/notebooks/${pubNb.slug}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        output_json: '{"stdout":"admin-verified"}',
+        execution_status: 'succeeded',
+      }),
+    })
+    expect(patchStrRes.status).toBe(200)
+    const patchedStr = ((await patchStrRes.json()) as any).data.notebook
+    expect(patchedStr.output_json).toBe('{"stdout":"admin-verified"}')
+    expect(patchedStr.execution_status).toBe('succeeded')
+
+    // Privacy guard on fork: private notebook returns 404 to non-owner
+    expect(
+      (
+        await app.request(`/api/notebooks/${privNb.slug}/fork`, {
+          method: 'POST',
+          headers: { Cookie: bob.cookie },
+        })
+      ).status
+    ).toBe(404)
+
+    // Fork public notebook (default title & slug)
+    const fork1Res = await app.request(`/api/notebooks/${pubNb.slug}/fork`, {
+      method: 'POST',
+      headers: { Cookie: bob.cookie },
+    })
+    expect(fork1Res.status).toBe(201)
+    const fork1 = ((await fork1Res.json()) as any).data.notebook
+    expect(fork1.owner_id).toBe(bob.userId)
+    expect(fork1.slug).toBe(`${pubNb.slug}-fork`)
+    expect(fork1.title).toBe('VQE Ground State v2 (Fork)')
+    expect(fork1.visibility).toBe('public')
+    expect(fork1.summary).toBe('Updated variational study')
+    expect(fork1.language).toBe('typescript')
+    expect(fork1.code_content).toBe('console.log("vqe-v2")')
+    expect(fork1.output_json).toBe('{"stdout":"admin-verified"}')
+    expect(fork1.execution_status).toBe('succeeded')
+    expect(fork1.dataset_id).toBe(ds.id)
+    expect(fork1.benchmark_id).toBe(bm.id)
+
+    // Second fork by same user gets suffixed slug & custom title, with ?owner= disambiguation
+    const fork2Res = await app.request(`/api/notebooks/${pubNb.slug}/fork?owner=${alice.userId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+      body: JSON.stringify({ title: 'Bob Custom Fork' }),
+    })
+    expect(fork2Res.status).toBe(201)
+    const fork2 = ((await fork2Res.json()) as any).data.notebook
+    expect(fork2.slug).toBe(`${pubNb.slug}-fork-2`)
+    expect(fork2.title).toBe('Bob Custom Fork')
+
+    // Owner DELETE -> 200 and subsequent GET -> 404
+    const delRes = await app.request(`/api/notebooks/${privNb.slug}`, {
+      method: 'DELETE',
+      headers: { Cookie: alice.cookie },
+    })
+    expect(delRes.status).toBe(200)
+    expect(((await delRes.json()) as any).data).toEqual({ deleted: true, slug: privNb.slug })
+    expect((await app.request(`/api/notebooks/${privNb.slug}`, { headers: { Cookie: alice.cookie } })).status).toBe(404)
+  })
+
+  it('supports teams/mine members without PII, invite by email/display_name/user_id with /teams link, and owner-guarded PATCH/DELETE', async () => {
+    const owner = await registerUser('team-owner')
+    const bob = await registerUser('team-bob')
+    const carol = await registerUser('team-carol')
+    const dave = await registerUser('team-dave')
+
+    database.run('UPDATE local_users SET display_name = ? WHERE id = ?', ['Owner Alice', owner.userId])
+    database.run('UPDATE local_users SET display_name = ? WHERE id = ?', ['Bob Qubit', bob.userId])
+    database.run('UPDATE local_users SET display_name = ? WHERE id = ?', ['Carol Gate', carol.userId])
+    database.run('UPDATE local_users SET display_name = ? WHERE id = ?', ['Dave Entangle', dave.userId])
+
+    const createRes = await app.request('/api/teams', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: owner.cookie },
+      body: JSON.stringify({ name: 'Siam Entanglers' }),
+    })
+    expect(createRes.status).toBe(201)
+    const teamId = ((await createRes.json()) as any).data.team.id as number
+
+    // Invite by email (case-insensitive)
+    const inviteEmailRes = await app.request(`/api/teams/${teamId}/invite`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: owner.cookie },
+      body: JSON.stringify({ identifier: bob.email.toUpperCase() }),
+    })
+    expect(inviteEmailRes.status).toBe(201)
+    expect(((await inviteEmailRes.json()) as any).data.invited_user_id).toBe(bob.userId)
+
+    // Invite by display_name
+    const inviteNameRes = await app.request(`/api/teams/${teamId}/invite`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: owner.cookie },
+      body: JSON.stringify({ identifier: 'carol gate' }),
+    })
+    expect(inviteNameRes.status).toBe(201)
+    expect(((await inviteNameRes.json()) as any).data.invited_user_id).toBe(carol.userId)
+
+    // Invite by user_id
+    const inviteIdRes = await app.request(`/api/teams/${teamId}/invite`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: owner.cookie },
+      body: JSON.stringify({ user_id: dave.userId }),
+    })
+    expect(inviteIdRes.status).toBe(201)
+    expect(((await inviteIdRes.json()) as any).data.invited_user_id).toBe(dave.userId)
+
+    // Unknown identifier returns generic 404
+    const inviteMissingRes = await app.request(`/api/teams/${teamId}/invite`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: owner.cookie },
+      body: JSON.stringify({ identifier: 'nonexistent@example.com' }),
+    })
+    expect(inviteMissingRes.status).toBe(404)
+
+    // Notification link must be '/teams/:id'
+    const bobNotifRes = await app.request('/api/notifications', {
+      headers: { Cookie: bob.cookie },
+    })
+    expect(bobNotifRes.status).toBe(200)
+    const bobNotifs = ((await bobNotifRes.json()) as any).data.items as Array<{ kind: string; link: string }>
+    const teamInviteNotif = bobNotifs.find((n) => n.kind === 'team_invite')
+    expect(teamInviteNotif).toBeDefined()
+    expect(teamInviteNotif?.link).toBe(`/teams/${teamId}`)
+
+    // Bob accepts invite
+    expect(
+      (
+        await app.request(`/api/teams/${teamId}/respond`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+          body: JSON.stringify({ action: 'accept' }),
+        })
+      ).status
+    ).toBe(200)
+
+    // GET /api/teams/mine includes members (id, display_name, role) without PII
+    const mineRes = await app.request('/api/teams/mine', {
+      headers: { Cookie: owner.cookie },
+    })
+    expect(mineRes.status).toBe(200)
+    const mineItems = ((await mineRes.json()) as any).data.items as any[]
+    const myTeam = mineItems.find((t) => t.id === teamId)
+    expect(myTeam).toBeDefined()
+    expect(Array.isArray(myTeam.members)).toBe(true)
+    expect(myTeam.members).toHaveLength(2)
+    expect(myTeam.members).toEqual([
+      { id: owner.userId, display_name: 'Owner Alice', role: 'owner' },
+      { id: bob.userId, display_name: 'Bob Qubit', role: 'member' },
+    ])
+    for (const member of myTeam.members) {
+      expect(member.email).toBeUndefined()
+      expect(member.password_hash).toBeUndefined()
+      expect(Object.keys(member).sort()).toEqual(['display_name', 'id', 'role'])
+    }
+
+    // Owner-guarded PATCH /api/teams/:id
+    expect(
+      (
+        await app.request('/api/teams/999999', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: owner.cookie },
+          body: JSON.stringify({ name: 'Ghost Team' }),
+        })
+      ).status
+    ).toBe(404)
+
+    expect(
+      (
+        await app.request(`/api/teams/${teamId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+          body: JSON.stringify({ name: 'Hijacked Name' }),
+        })
+      ).status
+    ).toBe(403)
+
+    const patchRes = await app.request(`/api/teams/${teamId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: owner.cookie },
+      body: JSON.stringify({ name: 'Siam Entanglers v2' }),
+    })
+    expect(patchRes.status).toBe(200)
+    const patchedTeam = ((await patchRes.json()) as any).data.team
+    expect(patchedTeam.id).toBe(teamId)
+    expect(patchedTeam.name).toBe('Siam Entanglers v2')
+    expect(typeof patchedTeam.updated_at).toBe('string')
+
+    // Owner-guarded DELETE /api/teams/:id
+    expect(
+      (
+        await app.request('/api/teams/999999', {
+          method: 'DELETE',
+          headers: { Cookie: owner.cookie },
+        })
+      ).status
+    ).toBe(404)
+
+    expect(
+      (
+        await app.request(`/api/teams/${teamId}`, {
+          method: 'DELETE',
+          headers: { Cookie: bob.cookie },
+        })
+      ).status
+    ).toBe(403)
+
+    const delTeamRes = await app.request(`/api/teams/${teamId}`, {
+      method: 'DELETE',
+      headers: { Cookie: owner.cookie },
+    })
+    expect(delTeamRes.status).toBe(200)
+    expect(((await delTeamRes.json()) as any).data).toEqual({ deleted: true, id: teamId })
+
+    // Verify team and team_members are removed
+    const afterMineRes = await app.request('/api/teams/mine', {
+      headers: { Cookie: owner.cookie },
+    })
+    expect(afterMineRes.status).toBe(200)
+    const afterItems = ((await afterMineRes.json()) as any).data.items as any[]
+    expect(afterItems.find((t) => t.id === teamId)).toBeUndefined()
+    expect((database.query('SELECT COUNT(*) AS cnt FROM team_members WHERE team_id = ?').get(teamId) as any).cnt).toBe(0)
+  })
+
+  it('normalizes YouTube and Vimeo HTTPS URLs and rejects unsafe or malformed video URLs', () => {
+    expect(normalizeVideo('https://www.youtube.com/watch?v=F_Riqjdh2oM')).toEqual({
+      provider: 'youtube',
+      id: 'F_Riqjdh2oM',
+    })
+    expect(normalizeVideo('https://youtube.com/embed/JhHMJCUmq28')).toEqual({
+      provider: 'youtube',
+      id: 'JhHMJCUmq28',
+    })
+    expect(normalizeVideo('https://m.youtube.com/shorts/QuR969uMICM')).toEqual({
+      provider: 'youtube',
+      id: 'QuR969uMICM',
+    })
+    expect(normalizeVideo('https://youtu.be/tsbCSkvHhMo')).toEqual({
+      provider: 'youtube',
+      id: 'tsbCSkvHhMo',
+    })
+    expect(normalizeVideo('https://vimeo.com/123456789')).toEqual({
+      provider: 'vimeo',
+      id: '123456789',
+    })
+
+    const invalidUrls = [
+      'http://www.youtube.com/watch?v=F_Riqjdh2oM',
+      'http://vimeo.com/123456789',
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'https://evil.example/watch?v=F_Riqjdh2oM',
+      'https://www.vimeo.com/123456789',
+      'https://www.youtube.com/watch?v=short',
+      'https://youtu.be/not_valid_id_too_long',
+      'https://vimeo.com/abc123',
+      'not-a-url',
+    ]
+
+    for (const bad of invalidUrls) {
+      expect(() => normalizeVideo(bad)).toThrow(VideoValidationError)
+    }
+  })
+
+  it('supports Phase A course metadata, video_url normalization/clearing, draft 404s, and server-computed progress', async () => {
+    const admin = await registerUser('phasea-admin')
+    database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
+    const learner = await registerUser('phasea-learner')
+
+    // Non-admin 401/403 on course creation
+    expect(
+      (
+        await app.request('/api/courses', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'Anon Course' }),
+        })
+      ).status
+    ).toBe(401)
+    expect(
+      (
+        await app.request('/api/courses', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: learner.cookie },
+          body: JSON.stringify({ title: 'User Course' }),
+        })
+      ).status
+    ).toBe(403)
+
+    // Invalid video_url returns 400 on course create
+    const badCreateRes = await app.request('/api/courses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Bad Video Course',
+        lessons: [
+          {
+            title: 'Bad Lesson',
+            content_md: '# Bad',
+            sort_order: 1,
+            video_url: 'http://youtube.com/watch?v=F_Riqjdh2oM',
+          },
+        ],
+      }),
+    })
+    expect(badCreateRes.status).toBe(400)
+
+    // Create draft course with metadata and YouTube lesson
+    const createRes = await app.request('/api/courses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Phase A Quantum Media Course',
+        summary: 'Course with video lessons and syllabus metadata.',
+        level: 'intermediate',
+        status: 'draft',
+        learning_outcomes: ['Understand Bloch sphere rotations', 'Build Bell circuits'],
+        prerequisites: ['Linear algebra basics'],
+        estimated_hours: 3.5,
+        lessons: [
+          {
+            title: 'Intro Video Lesson',
+            content_md: '# Intro\nWatch the video.',
+            sort_order: 1,
+            video_url: 'https://youtu.be/F_Riqjdh2oM',
+            duration_minutes: 14,
+          },
+        ],
+      }),
+    })
+    expect(createRes.status).toBe(201)
+    const createBody = (await createRes.json()) as any
+    const slug = createBody.data.course.slug as string
+    const lesson1Id = createBody.data.lessons[0].id as number
+    expect(createBody.data.course.learning_outcomes).toEqual(['Understand Bloch sphere rotations', 'Build Bell circuits'])
+    expect(createBody.data.course.prerequisites).toEqual(['Linear algebra basics'])
+    expect(createBody.data.course.estimated_hours).toBe(3.5)
+    expect(createBody.data.lessons[0].video_provider).toBe('youtube')
+    expect(createBody.data.lessons[0].video_id).toBe('F_Riqjdh2oM')
+    expect(createBody.data.lessons[0].duration_minutes).toBe(14)
+
+    // Draft course lesson read path: 404 for anon/user, 200 for admin
+    expect((await app.request(`/api/courses/${slug}`)).status).toBe(404)
+    expect((await app.request(`/api/courses/${slug}`, { headers: { Cookie: learner.cookie } })).status).toBe(404)
+    const adminDraftRes = await app.request(`/api/courses/${slug}`, { headers: { Cookie: admin.cookie } })
+    expect(adminDraftRes.status).toBe(200)
+    expect(((await adminDraftRes.json()) as any).data.lessons).toHaveLength(1)
+
+    // Non-admin 401/403 on lesson create
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'No Auth', content_md: '# No', sort_order: 2 }),
+        })
+      ).status
+    ).toBe(401)
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: learner.cookie },
+          body: JSON.stringify({ title: 'Forbidden', content_md: '# No', sort_order: 2 }),
+        })
+      ).status
+    ).toBe(403)
+
+    // Publish course & add a second lesson with Vimeo URL
+    expect(
+      (
+        await app.request(`/api/courses/${slug}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+          body: JSON.stringify({ status: 'published' }),
+        })
+      ).status
+    ).toBe(200)
+
+    const badLessonRes = await app.request(`/api/courses/${slug}/lessons`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Bad Vimeo',
+        content_md: '# Bad',
+        sort_order: 2,
+        video_url: 'javascript:alert(1)',
+      }),
+    })
+    expect(badLessonRes.status).toBe(400)
+
+    const addLessonRes = await app.request(`/api/courses/${slug}/lessons`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Vimeo Deep Dive',
+        content_md: '# Deep Dive',
+        sort_order: 2,
+        video_url: 'https://vimeo.com/987654321',
+        duration_minutes: 22,
+      }),
+    })
+    expect(addLessonRes.status).toBe(201)
+    const lesson2Id = ((await addLessonRes.json()) as any).data.lesson.id as number
+
+    // Complete lesson 1 as learner and verify server-computed progress on GET /courses and GET /courses/:slug
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/complete`, {
+          method: 'POST',
+          headers: { Cookie: learner.cookie },
+        })
+      ).status
+    ).toBe(200)
+
+    const listLearnerRes = await app.request('/api/courses', { headers: { Cookie: learner.cookie } })
+    expect(listLearnerRes.status).toBe(200)
+    const listCourse = (((await listLearnerRes.json()) as any).data.items as any[]).find((c) => c.slug === slug)
+    expect(listCourse.learning_outcomes).toEqual(['Understand Bloch sphere rotations', 'Build Bell circuits'])
+    expect(listCourse.prerequisites).toEqual(['Linear algebra basics'])
+    expect(listCourse.estimated_hours).toBe(3.5)
+    expect(listCourse.progress).toEqual({ completed: 1, total: 2 })
+
+    const detailLearnerRes = await app.request(`/api/courses/${slug}`, { headers: { Cookie: learner.cookie } })
+    expect(detailLearnerRes.status).toBe(200)
+    const detailLearner = ((await detailLearnerRes.json()) as any).data
+    expect(detailLearner.course.progress).toEqual({ completed: 1, total: 2 })
+    expect(detailLearner.lessons[0]).toMatchObject({
+      id: lesson1Id,
+      video_provider: 'youtube',
+      video_id: 'F_Riqjdh2oM',
+      duration_minutes: 14,
+      completed: true,
+    })
+    expect(detailLearner.lessons[1]).toMatchObject({
+      id: lesson2Id,
+      video_provider: 'vimeo',
+      video_id: '987654321',
+      duration_minutes: 22,
+      completed: false,
+    })
+
+    // Guest sees completed: 0, total: 2
+    const detailGuest = ((await (await app.request(`/api/courses/${slug}`)).json()) as any).data
+    expect(detailGuest.course.progress).toEqual({ completed: 0, total: 2 })
+    expect(detailGuest.lessons.every((l: any) => l.completed === false)).toBe(true)
+
+    // Update lesson video_url to invalid -> 400, then clear with null and ""
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/${lesson2Id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+          body: JSON.stringify({ video_url: 'https://unknown.example/123' }),
+        })
+      ).status
+    ).toBe(400)
+
+    const clearNullRes = await app.request(`/api/courses/${slug}/lessons/${lesson2Id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ video_url: null }),
+    })
+    expect(clearNullRes.status).toBe(200)
+    expect(((await clearNullRes.json()) as any).data.lesson).toMatchObject({
+      video_provider: null,
+      video_id: null,
+    })
+
+    const setAgainRes = await app.request(`/api/courses/${slug}/lessons/${lesson1Id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ video_url: '' }),
+    })
+    expect(setAgainRes.status).toBe(200)
+    expect(((await setAgainRes.json()) as any).data.lesson).toMatchObject({
+      video_provider: null,
+      video_id: null,
+    })
+  })
+
+  it('sends strict API CSP headers and rejects disallowed cross-origin writes with 403', async () => {
+    const healthRes = await app.request('/healthz')
+    expect(healthRes.headers.get('content-security-policy')).toBe("default-src 'none'; frame-ancestors 'none'")
+
+    const disallowedRes = await app.request('/api/auth/local/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://evil.example.com',
+        'x-forwarded-for': '203.0.113.10',
+      },
+      body: JSON.stringify({ email: 'nobody@example.com', password: 'wrong-password' }),
+    })
+    expect(disallowedRes.status).toBe(403)
+    const disallowedBody = (await disallowedRes.json()) as any
+    expect(disallowedBody.ok).toBe(false)
+    expect(disallowedBody.error.code).toBe('csrf_origin_denied')
+
+    const allowedRes = await app.request('/api/auth/local/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost:5173',
+        'x-forwarded-for': '203.0.113.11',
+      },
+      body: JSON.stringify({ email: 'nobody@example.com', password: 'wrong-password' }),
+    })
+    expect(allowedRes.status).toBe(401)
+  })
+
+  it('rate-limits login attempts per IP with 429 and Retry-After', async () => {
+    const testIp = '203.0.113.42'
+    for (let i = 0; i < 10; i++) {
+      const res = await app.request('/api/auth/local/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': testIp,
+        },
+        body: JSON.stringify({ email: 'ratelimit@example.com', password: 'wrong-password' }),
+      })
+      expect(res.status).toBe(401)
+    }
+
+    const blockedRes = await app.request('/api/auth/local/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-forwarded-for': testIp,
+      },
+      body: JSON.stringify({ email: 'ratelimit@example.com', password: 'wrong-password' }),
+    })
+    expect(blockedRes.status).toBe(429)
+    const retryAfter = Number(blockedRes.headers.get('retry-after'))
+    expect(Number.isFinite(retryAfter) && retryAfter > 0).toBe(true)
+    const blockedBody = (await blockedRes.json()) as any
+    expect(blockedBody.ok).toBe(false)
+    expect(blockedBody.error.code).toBe('rate_limited')
+  })
+
+  it('supports Phase C lesson quizzes: admin CRUD, non-admin 401/403, public answer redaction, and server-side grading', async () => {
+    const admin = await registerUser('quiz-admin')
+    database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
+    const learner = await registerUser('quiz-learner')
+
+    const createCourseRes = await app.request('/api/courses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Phase C Quiz Course',
+        level: 'beginner',
+        status: 'published',
+        lessons: [
+          {
+            title: 'Quantum Superposition',
+            content_md: 'Lesson 1 content',
+            sort_order: 1,
+          },
+          {
+            title: 'Entanglement',
+            content_md: 'Lesson 2 content',
+            sort_order: 2,
+          },
+        ],
+      }),
+    })
+    expect(createCourseRes.status).toBe(201)
+    const created = ((await createCourseRes.json()) as any).data
+    const slug = created.course.slug as string
+    const lesson1Id = created.lessons[0].id as number
+
+    // Non-admin 401/403 on admin quiz endpoints
+    expect((await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/admin`)).status).toBe(401)
+    expect(
+      (await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/admin`, { headers: { Cookie: learner.cookie } })).status
+    ).toBe(403)
+
+    const createQPayload = {
+      prompt_md: 'What is $H|0\\rangle$?',
+      kind: 'single',
+      options: ['$|+\\rangle$', '$|-\\rangle$', '$|1\\rangle$'],
+      correct_indices: [0],
+      explanation_md: '$H|0\\rangle = \\frac{1}{\\sqrt{2}}(|0\\rangle + |1\\rangle) = |+\\rangle$.',
+    }
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/questions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(createQPayload),
+        })
+      ).status
+    ).toBe(401)
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/questions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: learner.cookie },
+          body: JSON.stringify(createQPayload),
+        })
+      ).status
+    ).toBe(403)
+
+    // Admin creates single-choice and multi-choice questions
+    const q1Res = await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/questions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify(createQPayload),
+    })
+    expect(q1Res.status).toBe(201)
+    const q1 = ((await q1Res.json()) as any).data.question
+    expect(q1.correct_indices).toEqual([0])
+
+    const q2Res = await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/questions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        prompt_md: 'Select all unitary Pauli gates:',
+        kind: 'multi',
+        options: ['$X$', '$Y$', '$Z$', '$|0\\rangle\\langle 0|$'],
+        correct_indices: [0, 1, 2],
+        explanation_md: 'Pauli $X, Y, Z$ are unitary; $|0\\rangle\\langle 0|$ is a projector.',
+      }),
+    })
+    expect(q2Res.status).toBe(201)
+    const q2 = ((await q2Res.json()) as any).data.question
+
+    const q3Res = await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/questions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        prompt_md: 'Temporary question to delete',
+        kind: 'single',
+        options: ['A', 'B'],
+        correct_indices: [1],
+      }),
+    })
+    expect(q3Res.status).toBe(201)
+    const q3 = ((await q3Res.json()) as any).data.question
+
+    // Non-admin 401/403 on PATCH and DELETE
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/questions/${q3.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: learner.cookie },
+          body: JSON.stringify({ prompt_md: 'Hacked' }),
+        })
+      ).status
+    ).toBe(403)
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/questions/${q3.id}`, {
+          method: 'DELETE',
+          headers: { Cookie: learner.cookie },
+        })
+      ).status
+    ).toBe(403)
+
+    // Admin PATCH and DELETE
+    const patchQ1Res = await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/questions/${q1.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({ prompt_md: 'What state does $H|0\\rangle$ produce?' }),
+    })
+    expect(patchQ1Res.status).toBe(200)
+
+    const delQ3Res = await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/questions/${q3.id}`, {
+      method: 'DELETE',
+      headers: { Cookie: admin.cookie },
+    })
+    expect(delQ3Res.status).toBe(200)
+
+    // Admin GET includes correct_indices & explanation_md
+    const adminListRes = await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz/admin`, {
+      headers: { Cookie: admin.cookie },
+    })
+    expect(adminListRes.status).toBe(200)
+    const adminQuestions = ((await adminListRes.json()) as any).data.questions
+    expect(adminQuestions).toHaveLength(2)
+    expect(adminQuestions[0].correct_indices).toEqual([0])
+    expect(adminQuestions[0].explanation_md).toBeTruthy()
+
+    // Public GET /api/courses/:slug never exposes correct_json / correct_indices / explanation_md
+    const publicRes = await app.request(`/api/courses/${slug}`, {
+      headers: { Cookie: learner.cookie },
+    })
+    expect(publicRes.status).toBe(200)
+    const publicData = ((await publicRes.json()) as any).data
+    const publicLesson1 = publicData.lessons[0]
+    expect(publicLesson1.quiz_count).toBe(2)
+    expect(publicLesson1.quiz_questions).toHaveLength(2)
+    for (const pq of publicLesson1.quiz_questions) {
+      expect('correct_json' in pq).toBe(false)
+      expect('correct_indices' in pq).toBe(false)
+      expect('explanation_md' in pq).toBe(false)
+      expect(Array.isArray(pq.options)).toBe(true)
+    }
+
+    // Unauthenticated quiz submit -> 401
+    expect(
+      (
+        await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answers: { [String(q1.id)]: [0], [String(q2.id)]: [0, 1, 2] } }),
+        })
+      ).status
+    ).toBe(401)
+
+    // Partial score -> passed: false, does NOT mark lesson complete
+    const partialRes = await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: learner.cookie },
+      body: JSON.stringify({
+        answers: {
+          [String(q1.id)]: [0],
+          [String(q2.id)]: [0, 1], // missing index 2
+        },
+      }),
+    })
+    expect(partialRes.status).toBe(200)
+    const partialData = ((await partialRes.json()) as any).data
+    expect(partialData.score).toBe(1)
+    expect(partialData.total).toBe(2)
+    expect(partialData.passed).toBe(false)
+    expect(partialData.completed).toBe(false)
+    expect(partialData.progress).toEqual({ completed: 0, total: 2 })
+
+    // Full score -> passed: true, marks lesson complete & increments progress.completed
+    const fullRes = await app.request(`/api/courses/${slug}/lessons/${lesson1Id}/quiz`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: learner.cookie },
+      body: JSON.stringify({
+        answers: {
+          [String(q1.id)]: [0],
+          [String(q2.id)]: [2, 0, 1], // unsorted to verify normalization
+        },
+      }),
+    })
+    expect(fullRes.status).toBe(200)
+    const fullData = ((await fullRes.json()) as any).data
+    expect(fullData.score).toBe(2)
+    expect(fullData.total).toBe(2)
+    expect(fullData.passed).toBe(true)
+    expect(fullData.completed).toBe(true)
+    expect(fullData.progress).toEqual({ completed: 1, total: 2 })
+    expect(fullData.results).toHaveLength(2)
+    expect(fullData.results[0]).toMatchObject({
+      question_id: q1.id,
+      correct: true,
+      selected: [0],
+      correct_indices: [0],
+    })
+    expect(fullData.results[1]).toMatchObject({
+      question_id: q2.id,
+      correct: true,
+      selected: [0, 1, 2],
+      correct_indices: [0, 1, 2],
+    })
+  })
+
+  it('hydrates notebook refs and dataset used_by with visibility and status guards', async () => {
+    const alice = await registerUser('refs-alice')
+    const bob = await registerUser('refs-bob')
+    const admin = await registerUser('refs-admin')
+    database.run('UPDATE local_users SET role = ? WHERE id = ?', ['admin', admin.userId])
+
+    // Public dataset + version
+    const pubDs = ((await (await app.request('/api/datasets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ title: 'Refs Public Dataset', visibility: 'public' }),
+    })).json()) as any).data.dataset
+    const pubForm = new FormData()
+    pubForm.append('version_tag', 'v1.0.0')
+    pubForm.append('file', new File(['a,b\n1,2\n'], 'data.csv', { type: 'text/csv' }))
+    const pubVer = ((await (await app.request(`/api/datasets/${pubDs.slug}/versions`, {
+      method: 'POST',
+      headers: { Cookie: alice.cookie },
+      body: pubForm,
+    })).json()) as any).data.version
+
+    // Private dataset + version
+    const privDs = ((await (await app.request('/api/datasets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ title: 'Refs Private Dataset', visibility: 'private' }),
+    })).json()) as any).data.dataset
+    const privForm = new FormData()
+    privForm.append('version_tag', 'v1.0.0')
+    privForm.append('file', new File(['x,y\n3,4\n'], 'priv.csv', { type: 'text/csv' }))
+    const privVer = ((await (await app.request(`/api/datasets/${privDs.slug}/versions`, {
+      method: 'POST',
+      headers: { Cookie: alice.cookie },
+      body: privForm,
+    })).json()) as any).data.version
+
+    // Active benchmark, active competition, and draft benchmark referencing pubDs
+    const activeBm = ((await (await app.request('/api/benchmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Refs Active Benchmark',
+        task_type: 'classification',
+        metric_name: 'accuracy',
+        dataset_id: pubDs.id,
+        dataset_version_id: pubVer.id,
+      }),
+    })).json()) as any).data.benchmark
+
+    const now = new Date().toISOString()
+    database.run(
+      `INSERT INTO benchmarks
+        (slug, owner_id, title, description, task_type, metric_name, metric_direction, dataset_id, status, starts_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['refs-comp', alice.userId, 'Refs Competition', 'Comp', 'classification', 'accuracy', 'desc', pubDs.id, 'active', now, now, now]
+    )
+    database.run(
+      `INSERT INTO benchmarks
+        (slug, owner_id, title, description, task_type, metric_name, metric_direction, dataset_id, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['refs-draft-bm', alice.userId, 'Refs Draft Benchmark', 'Draft', 'classification', 'accuracy', 'desc', pubDs.id, 'draft', now, now]
+    )
+    const draftBmRow = database.query('SELECT id FROM benchmarks WHERE slug = ?').get('refs-draft-bm') as { id: number }
+
+    // Public & private notebooks referencing pubDs
+    const pubNb = ((await (await app.request('/api/notebooks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({
+        title: 'Refs Public Notebook',
+        dataset_id: pubDs.id,
+        dataset_version_id: pubVer.id,
+        benchmark_id: activeBm.id,
+        visibility: 'public',
+      }),
+    })).json()) as any).data.notebook
+
+    await app.request('/api/notebooks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: bob.cookie },
+      body: JSON.stringify({
+        title: 'Bob Private Notebook',
+        dataset_id: pubDs.id,
+        visibility: 'private',
+      }),
+    })
+
+    // Public notebook referencing Alice's private dataset and draft benchmark
+    const mixedNb = ((await (await app.request('/api/notebooks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({
+        title: 'Mixed Visibility Notebook',
+        dataset_id: privDs.id,
+        dataset_version_id: privVer.id,
+        benchmark_id: draftBmRow.id,
+        visibility: 'public',
+      }),
+    })).json()) as any).data.notebook
+
+    // Published course (2 lessons referencing pubDs -> should be deduplicated) & draft course
+    database.run(
+      `INSERT INTO courses (slug, owner_id, title, summary, level, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['refs-pub-course', alice.userId, 'Refs Published Course', 'Pub', 'beginner', 'published', now, now]
+    )
+    const pubCourseRow = database.query('SELECT id FROM courses WHERE slug = ?').get('refs-pub-course') as { id: number }
+    database.run(
+      `INSERT INTO course_lessons (course_id, slug, title, content_md, sort_order, dataset_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        pubCourseRow.id, 'l1', 'Lesson 1', 'md', 1, pubDs.id, now, now,
+        pubCourseRow.id, 'l2', 'Lesson 2', 'md', 2, pubDs.id, now, now,
+      ]
+    )
+
+    database.run(
+      `INSERT INTO courses (slug, owner_id, title, summary, level, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['refs-draft-course', alice.userId, 'Refs Draft Course', 'Draft', 'beginner', 'draft', now, now]
+    )
+    const draftCourseRow = database.query('SELECT id FROM courses WHERE slug = ?').get('refs-draft-course') as { id: number }
+    database.run(
+      `INSERT INTO course_lessons (course_id, slug, title, content_md, sort_order, dataset_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [draftCourseRow.id, 'l1', 'Draft Lesson', 'md', 1, pubDs.id, now, now]
+    )
+
+    // 1. Notebook GET /notebooks/:slug returns dataset, dataset_version, benchmark refs
+    const pubNbGet = ((await (await app.request(`/api/notebooks/${pubNb.slug}`)).json()) as any).data.notebook
+    expect(pubNbGet.dataset).toMatchObject({ id: pubDs.id, slug: pubDs.slug, title: pubDs.title, kind: 'dataset' })
+    expect(pubNbGet.dataset.owner.id).toBe(alice.userId)
+    expect(pubNbGet.dataset_version).toEqual({ id: pubVer.id, version: 'v1.0.0' })
+    expect(pubNbGet.benchmark).toMatchObject({ id: activeBm.id, slug: activeBm.slug, kind: 'benchmark' })
+
+    // Non-owner sees null for private dataset, its version, and draft benchmark
+    const mixedForBob = ((await (await app.request(`/api/notebooks/${mixedNb.slug}`, {
+      headers: { Cookie: bob.cookie },
+    })).json()) as any).data.notebook
+    expect(mixedForBob.dataset).toBeNull()
+    expect(mixedForBob.dataset_version).toBeNull()
+    expect(mixedForBob.benchmark).toBeNull()
+
+    // Owner sees them populated
+    const mixedForAlice = ((await (await app.request(`/api/notebooks/${mixedNb.slug}`, {
+      headers: { Cookie: alice.cookie },
+    })).json()) as any).data.notebook
+    expect(mixedForAlice.dataset).toMatchObject({ id: privDs.id, slug: privDs.slug, kind: 'dataset' })
+    expect(mixedForAlice.dataset_version).toEqual({ id: privVer.id, version: 'v1.0.0' })
+    expect(mixedForAlice.benchmark).toMatchObject({ id: draftBmRow.id, slug: 'refs-draft-bm', kind: 'benchmark' })
+
+    // 2. Dataset GET /datasets/:slug returns used_by
+    const guestDs = ((await (await app.request(`/api/datasets/${pubDs.slug}`)).json()) as any).data
+    expect(guestDs.used_by.models).toBeUndefined()
+    expect(guestDs.used_by.notebooks_count).toBe(1)
+    expect(guestDs.used_by.benchmarks.map((b: any) => `${b.slug}:${b.kind}`)).toEqual([
+      `${activeBm.slug}:benchmark`,
+      'refs-comp:competition',
+    ])
+    expect(guestDs.used_by.courses.map((c: any) => c.slug)).toEqual(['refs-pub-course'])
+
+    // Bob sees his own private notebook counted, but still not Alice's draft benchmark/course
+    const bobDs = ((await (await app.request(`/api/datasets/${pubDs.slug}`, {
+      headers: { Cookie: bob.cookie },
+    })).json()) as any).data
+    expect(bobDs.used_by.notebooks_count).toBe(2)
+    expect(bobDs.used_by.benchmarks).toHaveLength(2)
+    expect(bobDs.used_by.courses).toHaveLength(1)
+
+    // Admin sees all notebooks, draft benchmark, and draft course
+    const adminDs = ((await (await app.request(`/api/datasets/${pubDs.slug}`, {
+      headers: { Cookie: admin.cookie },
+    })).json()) as any).data
+    expect(adminDs.used_by.notebooks_count).toBe(2)
+    expect(adminDs.used_by.benchmarks.map((b: any) => b.slug)).toEqual([
+      activeBm.slug,
+      'refs-comp',
+      'refs-draft-bm',
+    ])
+    expect(adminDs.used_by.courses.map((c: any) => c.slug)).toEqual([
+      'refs-pub-course',
+      'refs-draft-course',
+    ])
+  })
+
+  it('enforces competition join-before-submit and course quiz-before-complete, and filters courses by q/limit', async () => {
+    const admin = await registerUser('gate-admin')
+    database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
+    const user = await registerUser('gate-user')
+    const json = { 'Content-Type': 'application/json' }
+
+    const futureEnd = new Date(Date.now() + 86_400_000).toISOString()
+    const compRes = await app.request('/api/benchmarks', {
+      method: 'POST',
+      headers: { ...json, Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Join Gate Challenge',
+        slug: 'join-gate-challenge',
+        task_type: 'qasm',
+        metric_name: 'gate_count',
+        ends_at: futureEnd,
+      }),
+    })
+    expect(compRes.status).toBe(201)
+    const qasm = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\nh q[0];\ncx q[0],q[1];\n'
+    const submit = () =>
+      app.request('/api/benchmarks/join-gate-challenge/submissions', {
+        method: 'POST',
+        headers: { Cookie: user.cookie },
+        body: artifactForm({ title: 'Gate Attempt' }, 'circ.qasm', qasm, 'text/plain'),
+      })
+    const denied = await submit()
+    expect(denied.status).toBe(403)
+    expect(((await denied.json()) as any).error.code).toBe('join_required')
+    expect(
+      (await app.request('/api/benchmarks/join-gate-challenge/join', { method: 'POST', headers: { Cookie: user.cookie } })).status
+    ).toBe(201)
+    expect((await submit()).status).toBe(201)
+
+    const courseRes = await app.request('/api/courses', {
+      method: 'POST',
+      headers: { ...json, Cookie: admin.cookie },
+      body: JSON.stringify({
+        title: 'Zebra Gate Course',
+        summary: 'unique-needle-summary',
+        status: 'published',
+        lessons: [{ title: 'L1', content_md: '# one', sort_order: 1 }],
+      }),
+    })
+    expect(courseRes.status).toBe(201)
+    const created = ((await courseRes.json()) as any).data
+    const slug = created.course.slug as string
+    const lessonId = created.lessons[0].id as number
+    const qRes = await app.request(`/api/courses/${slug}/lessons/${lessonId}/quiz/questions`, {
+      method: 'POST',
+      headers: { ...json, Cookie: admin.cookie },
+      body: JSON.stringify({ prompt_md: 'Pick A', kind: 'single', options: ['A', 'B'], correct_indices: [0] }),
+    })
+    expect(qRes.status).toBe(201)
+    const qid = ((await qRes.json()) as any).data.question.id
+    const complete = () =>
+      app.request(`/api/courses/${slug}/lessons/${lessonId}/complete`, { method: 'POST', headers: { Cookie: user.cookie } })
+    const blocked = await complete()
+    expect(blocked.status).toBe(400)
+    expect(((await blocked.json()) as any).error.code).toBe('quiz_required')
+    const wrong = await app.request(`/api/courses/${slug}/lessons/${lessonId}/quiz`, {
+      method: 'POST',
+      headers: { ...json, Cookie: user.cookie },
+      body: JSON.stringify({ answers: { [String(qid)]: [1] } }),
+    })
+    expect(wrong.status).toBe(200)
+    expect((await complete()).status).toBe(400)
+    const right = await app.request(`/api/courses/${slug}/lessons/${lessonId}/quiz`, {
+      method: 'POST',
+      headers: { ...json, Cookie: user.cookie },
+      body: JSON.stringify({ answers: { [String(qid)]: [0] } }),
+    })
+    expect(right.status).toBe(200)
+    expect((await complete()).status).toBe(200)
+
+    const byTitle = ((await (await app.request('/api/courses?q=zebra')).json()) as any).data.items
+    expect(byTitle.some((c: any) => c.slug === slug)).toBe(true)
+    const bySummary = ((await (await app.request('/api/courses?q=unique-needle')).json()) as any).data.items
+    expect(bySummary.some((c: any) => c.slug === slug)).toBe(true)
+    const none = ((await (await app.request('/api/courses?q=no-such-course-xyz')).json()) as any).data.items
+    expect(none).toHaveLength(0)
+    const limited = ((await (await app.request('/api/courses?limit=1')).json()) as any).data.items
+    expect(limited.length).toBeLessThanOrEqual(1)
   })
 })

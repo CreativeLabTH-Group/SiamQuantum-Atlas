@@ -30,7 +30,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
       v-bind="{ ...forwarded, ...$attrs }"
       :class="
         cn(
-          'tooltip-content z-[9999] max-w-[min(20rem,calc(100vw-1rem))] rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-xs font-sans leading-relaxed text-slate-900 shadow-xl shadow-black/25 outline-none',
+          'tooltip-content z-[9999] max-w-[min(20rem,calc(100vw-1rem))] rounded-sqa-md border border-sqa-border bg-sqa-surface-elevated px-3 py-2 text-left text-xs font-sans leading-relaxed text-sqa-text-primary shadow-overlay outline-none',
           props.class
         )
       "

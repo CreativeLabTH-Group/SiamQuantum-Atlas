@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Check, LogIn } from 'lucide-vue-next'
+import { Check, CheckCheck, LogIn } from 'lucide-vue-next'
 import {
   useAuthUserQuery,
+  useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
   useNotificationsQuery,
+  type NotificationItem,
 } from '@/api/queries'
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
@@ -28,6 +30,7 @@ const {
 } = useNotificationsQuery(isSignedIn)
 
 const markReadMutation = useMarkNotificationReadMutation()
+const markAllReadMutation = useMarkAllNotificationsReadMutation()
 
 const notifications = computed(() => notificationsData.value ?? [])
 const unreadCount = computed(() => notifications.value.filter((item) => item.is_read === 0).length)
@@ -57,6 +60,36 @@ function formatTimestamp(iso: string) {
 function markAsRead(id: number) {
   markReadMutation.mutate(id)
 }
+
+function markAllAsRead() {
+  markAllReadMutation.mutate()
+}
+
+function resolveNotificationLink(item: NotificationItem): string | null {
+  const raw = item.link?.trim()
+  if (!raw || !raw.startsWith('/')) return null
+
+  if (raw.startsWith('/discussions')) {
+    const benchmarkMatch = raw.match(/^\/discussions\/benchmarks\/([^/?#]+)/)
+    if (benchmarkMatch) {
+      return `/benchmarks/${benchmarkMatch[1]}#discussions`
+    }
+    const datasetMatch = raw.match(/^\/discussions\/datasets\/([^/?#]+)/)
+    if (datasetMatch) {
+      return `/datasets/${datasetMatch[1]}#discussions`
+    }
+    const contextText = `${item.title ?? ''} ${item.body ?? ''}`.toLowerCase()
+    return contextText.includes('benchmark') ? '/benchmarks' : '/datasets'
+  }
+
+  if (item.kind === 'discussion_reply') {
+    if ((raw.startsWith('/datasets/') || raw.startsWith('/benchmarks/')) && !raw.includes('#')) {
+      return `${raw}#discussions`
+    }
+  }
+
+  return raw
+}
 </script>
 
 <template>
@@ -69,6 +102,16 @@ function markAsRead(id: number) {
         <Badge :variant="unreadCount > 0 ? 'warning' : 'neutral'" :dot="unreadCount > 0">
           {{ unreadCount }} unread
         </Badge>
+        <Button
+          v-if="unreadCount > 0"
+          variant="secondary"
+          size="sm"
+          :disabled="markAllReadMutation.isPending.value"
+          @click="markAllAsRead()"
+        >
+          <CheckCheck class="h-3.5 w-3.5" />
+          {{ markAllReadMutation.isPending.value ? 'Marking...' : 'Mark all read' }}
+        </Button>
       </template>
     </PageHeader>
 
@@ -85,7 +128,7 @@ function markAsRead(id: number) {
         <div class="pt-2">
           <RouterLink
             :to="{ path: '/login', query: { redirect: '/notifications' } }"
-            class="inline-flex h-9 items-center gap-2 rounded-sm bg-accent px-4 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
+            class="inline-flex h-9 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
           >
             <LogIn class="h-4 w-4" />
             Sign In
@@ -101,8 +144,14 @@ function markAsRead(id: number) {
           </div>
         </Alert>
 
-        <Alert v-if="markReadMutation.isError.value" variant="danger" title="Failed to update notification">
-          {{ markReadMutation.error.value instanceof Error ? markReadMutation.error.value.message : 'Unknown error' }}
+        <Alert v-if="markReadMutation.isError.value || markAllReadMutation.isError.value" variant="danger" title="Failed to update notification">
+          {{
+            (markAllReadMutation.error.value instanceof Error
+              ? markAllReadMutation.error.value.message
+              : markReadMutation.error.value instanceof Error
+                ? markReadMutation.error.value.message
+                : 'Unknown error')
+          }}
         </Alert>
 
         <Card title="Inbox" subtitle="Recent account activity">
@@ -116,7 +165,7 @@ function markAsRead(id: number) {
             <div
               v-for="item in notifications"
               :key="item.id"
-              class="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 transition-opacity sm:flex-row sm:items-start sm:justify-between"
+              class="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 transition-opacity sm:flex-row sm:items-start sm:justify-between"
               :class="item.is_read === 0 ? '' : 'opacity-75'"
             >
               <div class="space-y-1.5">
@@ -132,7 +181,7 @@ function markAsRead(id: number) {
                   </span>
                 </div>
 
-                <h3 class="text-sm font-semibold text-primary m-0">
+                <h3 class="text-base font-medium text-primary m-0">
                   {{ item.title }}
                 </h3>
 
@@ -141,8 +190,8 @@ function markAsRead(id: number) {
                 </p>
 
                 <RouterLink
-                  v-if="item.link && item.link.startsWith('/')"
-                  :to="item.link"
+                  v-if="resolveNotificationLink(item)"
+                  :to="resolveNotificationLink(item)!"
                   class="inline-block text-xs font-medium text-accent hover:underline no-underline"
                 >
                   Open details

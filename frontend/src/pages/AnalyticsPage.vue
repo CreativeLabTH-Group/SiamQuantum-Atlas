@@ -10,7 +10,7 @@ import Card from '@/components/ui/Card.vue'
 import CountTo from '@/components/ui/CountTo.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import FilterFab from '@/components/ui/FilterFab.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
+import PageHeroBanner from '@/components/ui/PageHeroBanner.vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import {
@@ -46,10 +46,10 @@ const platformNames: Record<string, string> = {
 }
 
 const platformColors: Record<string, string> = {
-  youtube: '#ffffff',
-  gdelt: '#67e8f9',
-  manual_seed: '#329dd2',
-  web: '#a5b4fc',
+  youtube: 'var(--sqa-text-primary)',
+  gdelt: 'var(--sqa-success)',
+  manual_seed: 'var(--sqa-blue)',
+  web: 'var(--sqa-orange)',
 }
 
 const platformKeys = ['youtube', 'gdelt', 'manual_seed', 'web'] as const
@@ -115,7 +115,15 @@ const totalDocuments = computed(() => coverage.value?.total ?? stats.value?.tota
 const domains = computed(() => coverage.value?.by_domain ?? [])
 const maxDomain = computed(() => Math.max(...domains.value.map((item) => item.count), 1))
 
-const domainColors = ['#ffffff', '#67e8f9', '#329dd2', '#a5b4fc', '#f0abfc', '#fbbf24', '#34d399']
+const domainColors = [
+  'var(--sqa-text-primary)',
+  'var(--sqa-blue)',
+  'var(--sqa-success)',
+  'var(--sqa-warning)',
+  'var(--sqa-orange)',
+  'var(--sqa-danger)',
+  'var(--sqa-text-secondary)',
+]
 
 function domainColor(index: number) {
   return domainColors[index % domainColors.length]
@@ -161,7 +169,7 @@ const platformItems = computed(() =>
     key: item.platform,
     name: platformName(item.platform),
     count: item.count,
-    color: platformColors[item.platform.toLowerCase()] ?? '#94a3b8',
+    color: platformColors[item.platform.toLowerCase()] ?? 'var(--sqa-text-secondary)',
   }))
 )
 
@@ -207,52 +215,52 @@ function retryAnalytics() {
 <template>
   <PageShell>
     <div class="w-full select-none pb-6 space-y-6" :aria-busy="analyticsLoading">
-      <PageHeader
+      <PageHeroBanner
         :title="t('Trends & Analytics')"
         :description="t('Quantitative Analytics & Trend Modeling')"
+        image="/covers/models.jpg"
+        :image-alt="t('Trends & Analytics')"
+      />
+
+      <div
+        class="grid w-full grid-cols-2 gap-2 lg:flex lg:w-full lg:flex-nowrap lg:items-center lg:justify-end"
+        :class="filtersOpen ? '' : 'hidden lg:flex'"
       >
-        <template #actions>
-          <div
-            class="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:items-center"
-            :class="filtersOpen ? '' : 'hidden lg:flex'"
-          >
-            <UiSelect v-model="selectedPlatform">
-              <UiSelectTrigger class="w-full lg:w-[178px]">
-                <UiSelectValue />
-              </UiSelectTrigger>
-              <UiSelectContent>
-                <UiSelectItem v-for="option in platformFilterOptions" :key="option.value" :value="option.value">
-                  {{ option.label }}
-                </UiSelectItem>
-              </UiSelectContent>
-            </UiSelect>
+        <UiSelect v-model="selectedPlatform">
+          <UiSelectTrigger class="w-full lg:w-[178px]">
+            <UiSelectValue />
+          </UiSelectTrigger>
+          <UiSelectContent>
+            <UiSelectItem v-for="option in platformFilterOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </UiSelectItem>
+          </UiSelectContent>
+        </UiSelect>
 
-            <UiSelect v-model="selectedYear">
-              <UiSelectTrigger class="w-full lg:w-[130px]">
-                <UiSelectValue />
-              </UiSelectTrigger>
-              <UiSelectContent>
-                <UiSelectItem v-for="option in yearFilterOptions" :key="option.value" :value="option.value">
-                  {{ option.label }}
-                </UiSelectItem>
-              </UiSelectContent>
-            </UiSelect>
+        <UiSelect v-model="selectedYear">
+          <UiSelectTrigger class="w-full lg:w-[130px]">
+            <UiSelectValue />
+          </UiSelectTrigger>
+          <UiSelectContent>
+            <UiSelectItem v-for="option in yearFilterOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </UiSelectItem>
+          </UiSelectContent>
+        </UiSelect>
 
-            <div class="col-span-2 lg:col-span-1">
-              <UiSelect v-model="selectedDomain">
-                <UiSelectTrigger class="w-full lg:w-[178px]">
-                  <UiSelectValue />
-                </UiSelectTrigger>
-                <UiSelectContent>
-                  <UiSelectItem v-for="option in domainFilterOptions" :key="option.value" :value="option.value">
-                    {{ option.label }}
-                  </UiSelectItem>
-                </UiSelectContent>
-              </UiSelect>
-            </div>
-          </div>
-        </template>
-      </PageHeader>
+        <div class="col-span-2 lg:col-span-1">
+          <UiSelect v-model="selectedDomain">
+            <UiSelectTrigger class="w-full lg:w-[178px]">
+              <UiSelectValue />
+            </UiSelectTrigger>
+            <UiSelectContent>
+              <UiSelectItem v-for="option in domainFilterOptions" :key="option.value" :value="option.value">
+                {{ option.label }}
+              </UiSelectItem>
+            </UiSelectContent>
+          </UiSelect>
+        </div>
+      </div>
 
       <Alert v-if="analyticsError" variant="danger" :title="t('Unable to load analytics data')">
         <div class="mt-2">
@@ -266,25 +274,31 @@ function retryAnalytics() {
       <div class="grid grid-cols-1 xl:grid-cols-[1.05fr_0.95fr] gap-4 items-stretch">
         <div class="grid grid-cols-2 gap-3 sm:gap-4">
           <Card padding="compact" custom-class="items-center justify-center text-center min-h-[116px]">
-            <strong class="text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">
-              <CountTo :value="totalDocuments" :duration="1100" />
+            <strong class="flex min-h-[2rem] items-center justify-center text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">
+              <Skeleton v-if="analyticsLoading" height="h-9" width="w-24" />
+              <CountTo v-else :value="totalDocuments" :duration="1100" />
             </strong>
             <span class="text-xs font-medium text-secondary">{{ t('Corpus Sources') }}</span>
           </Card>
           <Card padding="compact" custom-class="items-center justify-center text-center min-h-[116px]">
-            <strong class="text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">
-              <CountTo :value="stats?.total_triplets ?? 0" format :duration="1200" />
+            <strong class="flex min-h-[2rem] items-center justify-center text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">
+              <Skeleton v-if="analyticsLoading" height="h-9" width="w-24" />
+              <CountTo v-else :value="stats?.total_triplets ?? 0" format :duration="1200" />
             </strong>
             <span class="text-xs font-medium text-secondary">{{ t('SRO Triplets') }}</span>
           </Card>
           <Card padding="compact" custom-class="items-center justify-center text-center min-h-[116px]">
-            <strong class="text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">
-              <CountTo :value="coveredYears" :duration="900" />
+            <strong class="flex min-h-[2rem] items-center justify-center text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">
+              <Skeleton v-if="analyticsLoading" height="h-9" width="w-20" />
+              <CountTo v-else :value="coveredYears" :duration="900" />
             </strong>
             <span class="text-xs font-medium text-secondary">{{ t('Years Covered') }}</span>
           </Card>
           <Card padding="compact" custom-class="items-center justify-center text-center min-h-[116px]">
-            <strong class="text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">{{ peakYear.year }}</strong>
+            <strong class="flex min-h-[2rem] items-center justify-center text-3xl sm:text-4xl font-semibold text-primary tabular-nums leading-none">
+              <Skeleton v-if="analyticsLoading" height="h-9" width="w-16" />
+              <template v-else>{{ peakYear.year }}</template>
+            </strong>
             <span class="text-xs font-medium text-secondary">{{ t('Peak Year') }}</span>
           </Card>
         </div>
@@ -328,6 +342,23 @@ function retryAnalytics() {
               <Badge variant="neutral">{{ t('Yearly') }}</Badge>
             </template>
 
+            <div v-if="analyticsLoading" class="space-y-4" aria-hidden="true">
+              <div class="flex h-[180px] items-end gap-2 sm:h-[220px]">
+                <div
+                  v-for="(barHeight, index) in [45, 65, 55, 75, 60, 85, 70, 95]"
+                  :key="index"
+                  class="flex flex-1 items-end"
+                  :style="{ height: `${barHeight}%` }"
+                >
+                  <Skeleton height="h-full" width="w-full" />
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-4">
+                <Skeleton v-for="i in 4" :key="i" height="h-3" width="w-16" />
+              </div>
+            </div>
+
+            <template v-else>
             <div class="space-y-2 sm:hidden">
               <div
                 v-for="row in yearRows"
@@ -379,6 +410,7 @@ function retryAnalytics() {
                 {{ platformName(key) }}
               </span>
             </div>
+            </template>
           </Card>
         </div>
 
@@ -388,7 +420,13 @@ function retryAnalytics() {
           :subtitle="t('Corpus volume segmented by channel of origin')"
           custom-class="h-full"
         >
-          <DonutBreakdown class="flex-1" :items="platformItems" :total="platformTotal" :unit="t('sources')" />
+          <div v-if="analyticsLoading" class="flex flex-1 flex-col items-center justify-center gap-5 py-2" aria-hidden="true">
+            <Skeleton variant="circle" width="w-36" height="h-36" />
+            <div class="w-full space-y-2">
+              <Skeleton v-for="i in 4" :key="i" height="h-4" width="w-full" />
+            </div>
+          </div>
+          <DonutBreakdown v-else class="flex-1" :items="platformItems" :total="platformTotal" :unit="t('sources')" />
         </Card>
       </div>
 

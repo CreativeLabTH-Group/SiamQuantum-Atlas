@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { getSql, type AppEnv } from '../db/client'
-import { profilePayload, requireUser, type LocalUser } from '../lib/auth'
+import { profilePayload, requireCookieAuth, type LocalUser } from '../lib/auth'
 import { fail, nowIso, ok } from '../lib/http'
 import { getStorage } from '../lib/storage'
 
@@ -23,7 +23,7 @@ function oldAvatarKey(url: string | null, userId: string): string | null {
 }
 
 avatarRoutes.post('/profile/avatar', async (c) => {
-  const user = await requireUser(c)
+  const user = await requireCookieAuth(c)
   if (user instanceof Response) return user
 
   const storage = getStorage(c)

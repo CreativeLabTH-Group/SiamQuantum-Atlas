@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { AppEnv, SqlClient } from '../db/client'
 import { currentUser } from '../lib/auth'
+import { canViewBenchmarkRecord } from '../lib/benchmarkAccess'
 
 type SessionUser = NonNullable<Awaited<ReturnType<typeof currentUser>>>
 
@@ -14,6 +15,33 @@ interface BenchmarkMetaRow {
   metric_name: string
   metric_direction: 'asc' | 'desc'
   status: string
+  visibility: string | null
+}
+
+interface SuiteTaskRow {
+  id: number
+  slug: string
+  title: string
+  description: string | null
+  task_type: string
+  metric_name: string
+  metric_direction: string
+  sort_order: number
+}
+
+interface SuiteScoreRow {
+  task_id: number
+  model_id: number
+  score: number
+  notes: string | null
+  created_at: string
+  submitted_by: string | null
+  model_slug: string
+  model_title: string
+  model_framework: string
+  model_owner_id: string
+  owner_display_name: string | null
+  owner_avatar_url: string | null
 }
 
 interface LeaderboardEntryRow {
@@ -61,11 +89,6 @@ function parseJsonObject(raw: string | null): Record<string, unknown> | null {
   }
 }
 
-function canViewBenchmark(benchmark: BenchmarkMetaRow, user: SessionUser | null): boolean {
-  if (benchmark.status !== 'draft') return true
-  return Boolean(user && (user.role === 'admin' || user.id === benchmark.owner_id))
-}
-
 async function resolveBenchmarkForLeaderboard(
   sql: SqlClient,
   slug: string,
@@ -77,13 +100,13 @@ async function resolveBenchmarkForLeaderboard(
 > {
   const rows = ownerId
     ? await sql<BenchmarkMetaRow[]>`
-        SELECT id, slug, owner_id, title, metric_name, metric_direction, status
+        SELECT id, slug, owner_id, title, metric_name, metric_direction, status, visibility
         FROM benchmarks
         WHERE slug = ${slug} AND owner_id = ${ownerId}
         LIMIT 1
       `
     : await sql<BenchmarkMetaRow[]>`
-        SELECT id, slug, owner_id, title, metric_name, metric_direction, status
+        SELECT id, slug, owner_id, title, metric_name, metric_direction, status, visibility
         FROM benchmarks
         WHERE slug = ${slug}
         ORDER BY id ASC
@@ -100,7 +123,7 @@ async function resolveBenchmarkForLeaderboard(
   }
 
   const benchmark = rows[0]
-  if (!benchmark || !canViewBenchmark(benchmark, user)) {
+  if (!benchmark || !(await canViewBenchmarkRecord(sql, benchmark, user))) {
     return {
       ok: false,
       status: 404,
@@ -208,6 +231,147 @@ leaderboardRoutes.get('/benchmarks/:slug/leaderboard', async (c) => {
       : null,
   }))
 
+  const suiteTaskRows = await sql<SuiteTaskRow[]>`
+    SELECT t.id, t.slug, t.title, t.description, t.task_type, t.metric_name,
+           t.metric_direction, l.sort_order
+    FROM benchmark_task_links l
+    INNER JOIN benchmark_tasks t ON t.id = l.task_id
+    WHERE l.benchmark_id = ${benchmark.id}
+    ORDER BY l.sort_order ASC, l.id ASC
+  `
+  const suiteTasks = suiteTaskRows.map((task) => ({
+    id: task.id,
+    slug: task.slug,
+    title: task.title,
+    description: task.description ?? '',
+    task_type: task.task_type,
+    metric_name: task.metric_name,
+    metric_direction: task.metric_direction,
+    sort_order: Number(task.sort_order),
+  }))
+
+  const scoreRows = await sql<SuiteScoreRow[]>`
+    SELECT s.task_id, s.model_id, s.score, s.notes, s.created_at, s.submitted_by,
+           m.slug AS model_slug, m.title AS model_title, m.framework AS model_framework,
+           m.owner_id AS model_owner_id,
+           u.display_name AS owner_display_name, u.avatar_url AS owner_avatar_url
+    FROM benchmark_model_scores s
+    INNER JOIN models m ON m.id = s.model_id
+    LEFT JOIN local_users u ON u.id = m.owner_id
+    WHERE s.benchmark_id = ${benchmark.id}
+      AND EXISTS (
+        SELECT 1 FROM benchmark_task_links l
+        WHERE l.benchmark_id = s.benchmark_id AND l.task_id = s.task_id
+      )
+  `
+
+  type SuiteModelEntry = {
+    id: number
+    slug: string
+    title: string
+    framework: string
+    owner_id: string
+    owner_display_name: string | null
+    owner_avatar_url: string | null
+    scores: Record<
+      string,
+      { score: number; notes: string; created_at: string; submitted_by: string | null }
+    >
+  }
+  const modelEntries = new Map<number, SuiteModelEntry>()
+  for (const row of scoreRows) {
+    let entry = modelEntries.get(row.model_id)
+    if (!entry) {
+      entry = {
+        id: row.model_id,
+        slug: row.model_slug,
+        title: row.model_title,
+        framework: row.model_framework,
+        owner_id: row.model_owner_id,
+        owner_display_name: row.owner_display_name,
+        owner_avatar_url: row.owner_avatar_url,
+        scores: {},
+      }
+      modelEntries.set(row.model_id, entry)
+    }
+    entry.scores[String(row.task_id)] = {
+      score: Number(row.score),
+      notes: row.notes ?? '',
+      created_at: row.created_at,
+      submitted_by: row.submitted_by ?? null,
+    }
+  }
+
+  const taskRanks = new Map<number, Map<number, number>>()
+  for (const task of suiteTasks) {
+    const entries: Array<{ modelId: number; score: number }> = []
+    for (const [modelId, entry] of modelEntries) {
+      const scoreEntry = entry.scores[String(task.id)]
+      if (scoreEntry) entries.push({ modelId, score: scoreEntry.score })
+    }
+    const ascending = task.metric_direction === 'asc'
+    const rankMap = new Map<number, number>()
+    for (const item of entries) {
+      let betterCount = 0
+      for (const other of entries) {
+        if (other.score === item.score) continue
+        if (ascending ? other.score < item.score : other.score > item.score) {
+          betterCount += 1
+        }
+      }
+      rankMap.set(item.modelId, betterCount + 1)
+    }
+    taskRanks.set(task.id, rankMap)
+  }
+
+  const suiteModels = [...modelEntries.values()].map((entry) => {
+    let scoredTasks = 0
+    let rankSum = 0
+    let wins = 0
+    for (const task of suiteTasks) {
+      const rank = taskRanks.get(task.id)?.get(entry.id)
+      if (rank === undefined) continue
+      scoredTasks += 1
+      rankSum += rank
+      if (rank === 1) wins += 1
+    }
+    const avgRank =
+      scoredTasks > 0 ? Math.round((rankSum / scoredTasks) * 100) / 100 : null
+    return {
+      model: {
+        id: entry.id,
+        slug: entry.slug,
+        title: entry.title,
+        framework: entry.framework,
+        owner: entry.owner_id
+          ? {
+              id: entry.owner_id,
+              display_name: entry.owner_display_name ?? entry.owner_id,
+              avatar_url: entry.owner_avatar_url ?? null,
+            }
+          : null,
+      },
+      scores: entry.scores,
+      scored_tasks: scoredTasks,
+      avg_rank: avgRank,
+      wins,
+    }
+  })
+  suiteModels.sort((a, b) => {
+    if (a.scored_tasks !== b.scored_tasks) return b.scored_tasks - a.scored_tasks
+    if (a.avg_rank === null && b.avg_rank !== null) return 1
+    if (a.avg_rank !== null && b.avg_rank === null) return -1
+    if (a.avg_rank !== null && b.avg_rank !== null && a.avg_rank !== b.avg_rank) {
+      return a.avg_rank - b.avg_rank
+    }
+    if (a.wins !== b.wins) return b.wins - a.wins
+    return a.model.title.localeCompare(b.model.title)
+  })
+  const rankedSuiteModels = suiteModels.map((entry, index) => ({
+    rank: index + 1,
+    ...entry,
+  }))
+
   return c.json({
     ok: true,
     data: {
@@ -223,6 +387,11 @@ leaderboardRoutes.get('/benchmarks/:slug/leaderboard', async (c) => {
       page,
       limit,
       total: Number(countRow?.total ?? 0),
+      suite: {
+        tasks: suiteTasks,
+        models: rankedSuiteModels,
+        total_models: rankedSuiteModels.length,
+      },
     },
     error: null,
   })

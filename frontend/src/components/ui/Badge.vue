@@ -1,47 +1,99 @@
 <script setup lang="ts">
-withDefaults(
+import { computed } from 'vue'
+import TechLogo from '@/components/ui/TechLogo.vue'
+import { getTagVariant, type TagVariant } from '@/lib/tagStyle'
+
+type BadgeVariant =
+  | TagVariant
+  | 'primary'
+  | 'info'
+  | 'purple'
+  | 'magenta'
+  | 'orange'
+  | 'success'
+  | 'warning'
+  | 'wire'
+
+const props = withDefaults(
   defineProps<{
-    variant?: 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'wire'
-    size?: 'sm' | 'md'
+    variant?: BadgeVariant
+    size?: 'sm' | 'md' | 'lg'
     dot?: boolean
+    tag?: string
   }>(),
   {
-    variant: 'neutral',
+    variant: undefined,
     size: 'sm',
     dot: false,
+    tag: '',
   }
 )
 
-const variants = {
-  neutral: 'bg-surface text-secondary border border-subtle',
-  primary: 'bg-accent-tint text-accent border border-accent/30',
-  success: 'bg-success/15 text-success border border-success/30',
-  warning: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
-  danger: 'bg-danger/15 text-danger border border-danger/30',
-  wire: 'bg-surface text-secondary border border-subtle hover:bg-surface-hover hover:text-primary',
+const VARIANT_ALIASES: Record<BadgeVariant, TagVariant> = {
+  blue: 'blue',
+  primary: 'blue',
+  info: 'blue',
+  violet: 'violet',
+  purple: 'violet',
+  pink: 'pink',
+  magenta: 'pink',
+  yellow: 'yellow',
+  warning: 'yellow',
+  coral: 'coral',
+  orange: 'coral',
+  emerald: 'emerald',
+  success: 'emerald',
+  danger: 'danger',
+  neutral: 'neutral',
+  wire: 'neutral',
 }
 
-const sizes = {
-  sm: 'text-[11px] px-2 py-0.5 rounded-sm',
-  md: 'text-xs px-2.5 py-1 rounded-sm',
+const variants: Record<TagVariant, string> = {
+  blue: 'bg-[#3B9EFF] text-white border border-subtle',
+  violet: 'bg-[#AB9FF2] text-white border border-subtle',
+  pink: 'bg-[#FC52C6] text-white border border-subtle',
+  yellow: 'bg-[#FFE649] text-[#0B1220] border border-subtle',
+  coral: 'bg-[#FF7A45] text-white border border-subtle',
+  emerald: 'bg-[#34C77B] text-[#0B1220] border border-subtle',
+  danger: 'bg-[#F04452] text-white border border-sqa-orange/40',
+  neutral: 'bg-surface-elevated text-secondary border border-subtle',
 }
+
+const sizes: Record<'sm' | 'md' | 'lg', string> = {
+  sm: 'px-2.5 py-1 text-[11px]',
+  md: 'px-3 py-1.5 text-[12px]',
+  lg: 'px-3.5 py-1.5 text-[13px]',
+}
+
+const resolvedVariant = computed<TagVariant>(() => {
+  if (props.variant) return VARIANT_ALIASES[props.variant] ?? 'neutral'
+  if (props.tag) return getTagVariant(props.tag)
+  return 'neutral'
+})
+
+const resolvedLogoName = computed(() => props.tag.trim())
 </script>
 
 <template>
   <span
-    class="inline-flex items-center gap-1.5 font-medium transition-colors"
-    :class="[variants[variant], sizes[size]]"
+    class="inline-flex items-center gap-1.5 rounded-full font-semibold tracking-tight leading-none select-none [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0"
+    :class="[variants[resolvedVariant], sizes[size]]"
   >
     <span
       v-if="dot"
-      class="w-1.5 h-1.5 rounded-full"
-      :class="{
-        'bg-muted': variant === 'neutral' || variant === 'wire',
-        'bg-accent': variant === 'primary',
-        'bg-success': variant === 'success',
-        'bg-amber-400': variant === 'warning',
-        'bg-danger': variant === 'danger',
-      }"
+      class="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-80"
+      aria-hidden="true"
+    />
+    <span
+      v-if="$slots.icon"
+      class="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center [&_svg]:h-full [&_svg]:w-full [&_svg]:shrink-0"
+    >
+      <slot name="icon" />
+    </span>
+    <TechLogo
+      v-else-if="resolvedLogoName"
+      :name="resolvedLogoName"
+      variant="mono"
     />
     <slot />
   </span>

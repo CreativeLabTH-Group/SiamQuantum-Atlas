@@ -49,6 +49,7 @@ build/
 .wrangler/
 .dev.vars
 .cache/
+tmp/
 
 # tools
 .mypy_cache/

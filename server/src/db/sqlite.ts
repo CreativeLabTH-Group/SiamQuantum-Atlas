@@ -27,6 +27,31 @@ function hasColumn(db: Database, table: string, column: string): boolean {
   return columns.some((entry) => entry.name === column)
 }
 
+export function handleFromEmail(email: string): string {
+  let base = (email.split('@')[0] ?? '').toLowerCase().replace(/[^a-z0-9_-]/g, '')
+  if (base.length < 3) base = (base + 'user').slice(0, Math.max(4, base.length))
+  return base.slice(0, 24)
+}
+
+function backfillHandles(db: Database): void {
+  const rows = db
+    .query('SELECT id, email FROM local_users WHERE handle IS NULL ORDER BY created_at ASC, id ASC')
+    .all() as Array<{ id: string; email: string }>
+  if (rows.length === 0) return
+  const taken = new Set(
+    (db.query('SELECT handle FROM local_users WHERE handle IS NOT NULL').all() as Array<{ handle: string }>).map(
+      (r) => r.handle
+    )
+  )
+  for (const row of rows) {
+    const base = handleFromEmail(row.email)
+    let candidate = base
+    for (let n = 2; taken.has(candidate); n++) candidate = `${base}-${n}`
+    taken.add(candidate)
+    db.run('UPDATE local_users SET handle = ? WHERE id = ?', [candidate, row.id])
+  }
+}
+
 export function ensureSqliteSchema(db: Database): void {
   const migrationsDir = join(import.meta.dir, '..', '..', 'migrations', 'd1')
   const migrationFiles = readdirSync(migrationsDir)
@@ -77,7 +102,16 @@ export function ensureSqliteSchema(db: Database): void {
     );
     CREATE INDEX IF NOT EXISTS idx_competition_participants_benchmark ON competition_participants(benchmark_id, joined_at);
     CREATE INDEX IF NOT EXISTS idx_competition_participants_user ON competition_participants(user_id, joined_at);
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      token TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES local_users(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL
+    );
   `)
+
+  backfillHandles(db)
 
   db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;')
 }

@@ -83,8 +83,16 @@ adminRoutes.patch('/admin/datasets/:id', async (c) => {
   }
 
   const sql = getSql(c)
-  const [existing] = await sql<{ id: number; moderation_status: string; visibility: string; featured: number }[]>`
-    SELECT id, moderation_status, visibility, featured FROM datasets WHERE id = ${id} LIMIT 1
+  const [existing] = await sql<{
+    id: number
+    owner_id: string
+    slug: string
+    title: string
+    moderation_status: string
+    visibility: string
+    featured: number
+  }[]>`
+    SELECT id, owner_id, slug, title, moderation_status, visibility, featured FROM datasets WHERE id = ${id} LIMIT 1
   `
   if (!existing) return fail(c, 404, 'dataset_not_found', 'Dataset not found.')
 
@@ -104,6 +112,22 @@ adminRoutes.patch('/admin/datasets/:id', async (c) => {
   `
 
   await logAdminAction(sql, admin, 'dataset_moderated', 'dataset', String(id), parsed.data)
+
+  if (parsed.data.moderation_status && ['approved', 'hidden', 'rejected'].includes(parsed.data.moderation_status)) {
+    await sql`
+      INSERT INTO notifications (user_id, kind, title, body, link, is_read, created_at)
+      VALUES (
+        ${existing.owner_id},
+        'moderation',
+        ${`Dataset "${existing.title}" ${parsed.data.moderation_status}`},
+        ${`Moderation status updated to ${parsed.data.moderation_status}.`},
+        ${`/datasets/${existing.slug}`},
+        0,
+        ${now}
+      )
+    `
+  }
+
   return ok(c, { dataset: updated })
 })
 
@@ -142,6 +166,9 @@ adminRoutes.patch('/admin/benchmarks/:id', async (c) => {
   const [existing] = await sql<
     {
       id: number
+      owner_id: string
+      slug: string
+      title: string
       status: string
       ends_at: string | null
       rules_text: string | null
@@ -149,7 +176,7 @@ adminRoutes.patch('/admin/benchmarks/:id', async (c) => {
       submission_limit_per_team: number | null
     }[]
   >`
-    SELECT id, status, ends_at, rules_text, submission_limit_per_user, submission_limit_per_team
+    SELECT id, owner_id, slug, title, status, ends_at, rules_text, submission_limit_per_user, submission_limit_per_team
     FROM benchmarks
     WHERE id = ${id}
     LIMIT 1
@@ -178,6 +205,22 @@ adminRoutes.patch('/admin/benchmarks/:id', async (c) => {
   `
 
   await logAdminAction(sql, admin, 'benchmark_updated', 'benchmark', String(id), parsed.data)
+
+  if (parsed.data.status && parsed.data.status !== existing.status && existing.owner_id) {
+    await sql`
+      INSERT INTO notifications (user_id, kind, title, body, link, is_read, created_at)
+      VALUES (
+        ${existing.owner_id},
+        'moderation',
+        ${`Benchmark "${existing.title}" ${parsed.data.status}`},
+        ${`Benchmark status updated to ${parsed.data.status}.`},
+        ${`/benchmarks/${existing.slug}`},
+        0,
+        ${now}
+      )
+    `
+  }
+
   return ok(c, { benchmark: updated })
 })
 
@@ -231,8 +274,12 @@ adminRoutes.patch('/admin/benchmark-submissions/:id', async (c) => {
   }
 
   const sql = getSql(c)
-  const [existing] = await sql<{ id: number }[]>`
-    SELECT id FROM benchmark_submissions WHERE id = ${id} LIMIT 1
+  const [existing] = await sql<{ id: number; user_id: string; title: string; benchmark_slug: string }[]>`
+    SELECT s.id, s.user_id, s.title, b.slug AS benchmark_slug
+    FROM benchmark_submissions s
+    INNER JOIN benchmarks b ON b.id = s.benchmark_id
+    WHERE s.id = ${id}
+    LIMIT 1
   `
   if (!existing) return fail(c, 404, 'submission_not_found', 'Submission not found.')
 
@@ -245,5 +292,83 @@ adminRoutes.patch('/admin/benchmark-submissions/:id', async (c) => {
   `
 
   await logAdminAction(sql, admin, 'benchmark_submission_moderated', 'benchmark_submission', String(id), parsed.data)
+  await sql`
+    INSERT INTO notifications (user_id, kind, title, body, link, is_read, created_at)
+    VALUES (
+      ${existing.user_id},
+      'moderation',
+      ${`Submission "${existing.title}" ${parsed.data.status}`},
+      ${parsed.data.error_text ?? `Submission status updated to ${parsed.data.status}.`},
+      ${`/benchmarks/${existing.benchmark_slug}`},
+      0,
+      ${nowIso()}
+    )
+  `
   return ok(c, { submission: updated })
 })
+
+const entityModerationSchema = z.object({
+  moderation_status: z.enum(['approved', 'rejected', 'flagged', 'pending']),
+  reason: z.string().trim().max(500).optional().nullable(),
+})
+
+for (const [kind, table, label] of [
+  ['models', 'models', 'model'],
+  ['notebooks', 'notebooks', 'notebook'],
+] as const) {
+  adminRoutes.get(`/admin/${kind}`, async (c) => {
+    const admin = await requireAdmin(c)
+    if (admin instanceof Response) return admin
+
+    const sql = getSql(c)
+    const limit = intParam(c.req.query('limit'), 50, 1, 200)
+    const status = c.req.query('moderation_status')?.trim() || ''
+    const rows =
+      status && status !== 'all'
+        ? await sql.unsafe<Record<string, unknown>[]>(
+            `SELECT t.*, u.display_name AS owner_name FROM ${table} t
+             INNER JOIN local_users u ON u.id = t.owner_id
+             WHERE t.moderation_status = $1
+             ORDER BY t.updated_at DESC, t.id DESC LIMIT $2`,
+            [status, limit]
+          )
+        : await sql.unsafe<Record<string, unknown>[]>(
+            `SELECT t.*, u.display_name AS owner_name FROM ${table} t
+             INNER JOIN local_users u ON u.id = t.owner_id
+             ORDER BY t.updated_at DESC, t.id DESC LIMIT $1`,
+            [limit]
+          )
+    return ok(c, { items: rows })
+  })
+
+  adminRoutes.patch(`/admin/${kind}/:id/moderation`, async (c) => {
+    const admin = await requireAdmin(c)
+    if (admin instanceof Response) return admin
+
+    const id = Number(c.req.param('id'))
+    if (!Number.isInteger(id) || id <= 0) return fail(c, 422, `invalid_${label}_id`, `Invalid ${label} id.`)
+    const parsed = entityModerationSchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) {
+      return fail(c, 422, `${label}_moderation_invalid`, `Invalid ${label} moderation payload.`)
+    }
+
+    const sql = getSql(c)
+    const [existing] = await sql.unsafe<{ id: number; owner_id: string; slug: string; title: string; moderation_status: string }[]>(
+      `SELECT id, owner_id, slug, title, moderation_status FROM ${table} WHERE id = $1 LIMIT 1`,
+      [id]
+    )
+    if (!existing) return fail(c, 404, `${label}_not_found`, `${label[0]!.toUpperCase()}${label.slice(1)} not found.`)
+
+    const now = nowIso()
+    const [updated] = await sql.unsafe<Record<string, unknown>[]>(
+      `UPDATE ${table} SET moderation_status = $1, updated_at = $2 WHERE id = $3 RETURNING *`,
+      [parsed.data.moderation_status, now, id]
+    )
+    await logAdminAction(sql, admin, `${label}_moderated`, label, String(id), {
+      from: existing.moderation_status,
+      moderation_status: parsed.data.moderation_status,
+      reason: parsed.data.reason ?? null,
+    })
+    return ok(c, { [label]: updated })
+  })
+}

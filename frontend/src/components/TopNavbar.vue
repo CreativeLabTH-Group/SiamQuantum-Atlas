@@ -1,9 +1,21 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Bell, Globe, LogIn, Search, X } from 'lucide-vue-next'
-import { useNotificationsQuery } from '@/api/queries'
+import { useQueryClient } from '@tanstack/vue-query'
+import {
+  Bell,
+  Globe,
+  KeyRound,
+  LogOut,
+  Menu,
+  Search,
+  ShieldCheck,
+  User,
+} from 'lucide-vue-next'
+import { useLocalLogoutMutation, useNotificationsQuery } from '@/api/queries'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import Button from '@/components/ui/Button.vue'
+import SearchInput from '@/components/ui/SearchInput.vue'
 import { lang, t, toggleLang } from '@/composables/useLocale'
 
 interface SearchHit {
@@ -19,18 +31,32 @@ interface SearchResults {
   notebooks: SearchHit[]
 }
 
-const props = defineProps<{
-  isSignedIn: boolean
-  profileName: string
-  profileAvatar: string
-  isProfilePopupOpen: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    isSignedIn: boolean
+    isAdmin?: boolean
+    profileName: string
+    profileRole?: string
+    profileAvatar: string
+    isDrawerOpen?: boolean
+    isScrolled?: boolean
+  }>(),
+  {
+    isAdmin: false,
+    profileRole: '',
+    isDrawerOpen: false,
+    isScrolled: false,
+  }
+)
 
 const emit = defineEmits<{
   (e: 'open-profile'): void
+  (e: 'open-drawer'): void
 }>()
 
 const router = useRouter()
+const queryClient = useQueryClient()
+const logoutMutation = useLocalLogoutMutation()
 
 const signedInRef = computed(() => props.isSignedIn)
 const { data: notificationsData } = useNotificationsQuery(signedInRef)
@@ -48,6 +74,9 @@ const results = ref<SearchResults>({
   models: [],
   notebooks: [],
 })
+
+const isProfileMenuOpen = ref(false)
+const profileMenuContainerRef = ref<HTMLElement | null>(null)
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let activeController: AbortController | null = null
@@ -85,22 +114,22 @@ async function runSearch(query: string) {
       datasets: (dsRes?.data?.items ?? []).slice(0, 3).map((d: any) => ({
         title: d.title || d.slug,
         slug: d.slug,
-        subtitle: d.domain || 'Dataset',
+        subtitle: d.domain || t('Dataset'),
       })),
       benchmarks: (bmRes?.data?.items ?? []).slice(0, 3).map((b: any) => ({
         title: b.title || b.slug,
         slug: b.slug,
-        subtitle: b.task_type || 'Benchmark',
+        subtitle: b.task_type || t('Benchmark'),
       })),
       models: (mdRes?.data?.items ?? []).slice(0, 3).map((m: any) => ({
         title: m.title || m.slug,
         slug: m.slug,
-        subtitle: m.framework || 'Model',
+        subtitle: m.framework || t('Model'),
       })),
       notebooks: (nbRes?.data?.items ?? []).slice(0, 3).map((n: any) => ({
         title: n.title || n.slug,
         slug: n.slug,
-        subtitle: n.language || 'Notebook',
+        subtitle: n.language || t('Notebook'),
       })),
     }
   } finally {
@@ -143,19 +172,60 @@ function clearSearch() {
   results.value = { datasets: [], benchmarks: [], models: [], notebooks: [] }
 }
 
+function toggleProfileMenu() {
+  isProfileMenuOpen.value = !isProfileMenuOpen.value
+}
+
+function closeProfileMenu() {
+  isProfileMenuOpen.value = false
+}
+
+function handleOpenProfileFromMenu() {
+  closeProfileMenu()
+  emit('open-profile')
+}
+
+function navigateFromProfileMenu(path: string) {
+  closeProfileMenu()
+  void router.push(path)
+}
+
+async function handleSignOut() {
+  closeProfileMenu()
+  try {
+    await logoutMutation.mutateAsync()
+    queryClient.setQueryData(['auth', 'me'], null)
+    await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+  } finally {
+    void router.push('/home')
+  }
+}
+
 function handleDocumentClick(event: MouseEvent) {
-  if (!searchContainerRef.value) return
-  if (!searchContainerRef.value.contains(event.target as Node)) {
+  const target = event.target as Node
+  if (searchContainerRef.value && !searchContainerRef.value.contains(target)) {
     isSearchFocused.value = false
+  }
+  if (profileMenuContainerRef.value && !profileMenuContainerRef.value.contains(target)) {
+    isProfileMenuOpen.value = false
+  }
+}
+
+function handleEscape(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    isSearchFocused.value = false
+    isProfileMenuOpen.value = false
   }
 }
 
 onMounted(() => {
   document.addEventListener('mousedown', handleDocumentClick)
+  window.addEventListener('keydown', handleEscape)
 })
 
 onUnmounted(() => {
   document.removeEventListener('mousedown', handleDocumentClick)
+  window.removeEventListener('keydown', handleEscape)
   if (debounceTimer) clearTimeout(debounceTimer)
   if (activeController) activeController.abort()
 })
@@ -163,132 +233,118 @@ onUnmounted(() => {
 
 <template>
   <header
-    class="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-subtle bg-page px-4 md:px-7 lg:pl-12"
+    class="sticky top-0 z-30 flex h-14 shrink-0 items-center bg-sidebar"
   >
-    <!-- Left: Mobile Brand + Search -->
-    <div class="flex min-w-0 flex-1 items-center gap-3">
-      <router-link
-        to="/home"
-        class="flex shrink-0 items-center gap-2 no-underline lg:hidden"
-        aria-label="SiamQuantum Atlas Home"
+    <div class="mx-auto flex w-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
+    <!-- Left: Mobile Drawer Toggle -->
+    <div class="flex shrink-0 items-center gap-2 md:hidden">
+      <button
+        type="button"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-subtle bg-surface-card text-sqa-text-secondary transition-colors hover:bg-surface-hover hover:text-sqa-text-primary cursor-pointer md:hidden"
+        :aria-label="t('Open navigation menu')"
+        :aria-expanded="isDrawerOpen"
+        @click="emit('open-drawer')"
       >
-        <img
-          src="/SQAlogo.png"
-          alt="SiamQuantum Atlas"
-          class="h-8 w-8 object-contain"
-          width="32"
-          height="32"
-        />
-      </router-link>
+        <Menu class="h-4 w-4 text-white" />
+      </button>
+    </div>
 
-      <div ref="searchContainerRef" class="relative min-w-0 flex-1 max-w-xl">
-        <form @submit.prevent="submitSearch" class="relative flex min-w-0 items-center">
-          <Search
-            class="pointer-events-none absolute left-3.5 h-4 w-4 text-muted"
-            aria-hidden="true"
-          />
-          <input
+    <!-- Full-Width Pill Search Bar -->
+    <div ref="searchContainerRef" class="relative min-w-0 flex-1">
+        <form @submit.prevent="submitSearch" class="relative flex w-full min-w-0 items-center">
+          <SearchInput
             v-model="searchInput"
-            type="search"
-            :placeholder="t('Search datasets, models, benchmarks, or corpus...')"
-            :aria-label="t('Search')"
-            class="h-10 w-full min-w-0 rounded-md border border-subtle bg-surface pl-10 pr-9 text-sm text-primary placeholder:text-muted transition-colors focus:border-accent focus:outline-none"
+            placeholder="Search datasets, models, benchmarks..."
+            aria-label="Search"
+            class="[&_input]:h-11 [&_input]:rounded-full [&_input]:border [&_input]:border-subtle [&_input]:bg-surface-card [&_input]:hover:bg-surface-hover [&_input]:focus:bg-surface-hover"
             @focus="isSearchFocused = true"
-            @keydown.escape="isSearchFocused = false"
+            @escape="isSearchFocused = false"
+            @clear="clearSearch"
           />
-          <button
-            v-if="searchInput"
-            type="button"
-            class="absolute right-2.5 flex h-6 w-6 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
-            :aria-label="t('Clear search')"
-            @click="clearSearch"
-          >
-            <X class="h-3.5 w-3.5" />
-          </button>
         </form>
 
         <!-- Live Search Dropdown -->
         <div
           v-if="showDropdown"
-          class="fixed left-4 right-4 top-[4.25rem] z-50 max-h-[70vh] overflow-y-auto rounded-md border border-subtle bg-surface p-2 shadow-popover sm:absolute sm:left-0 sm:right-0 sm:top-12"
+          class="fixed left-4 right-4 top-[3.75rem] z-50 max-h-[70vh] overflow-y-auto rounded-sqa-md border border-subtle bg-surface-elevated p-2 shadow-overlay sm:absolute sm:left-0 sm:right-0 sm:top-11"
         >
-          <div v-if="isSearching && !hasAnyResults" class="px-3 py-4 text-xs text-secondary">
+          <div v-if="isSearching && !hasAnyResults" class="px-3 py-4 text-xs text-sqa-text-secondary">
             {{ t('Searching...') }}
           </div>
 
           <template v-else-if="hasAnyResults">
             <div v-if="results.datasets.length" class="mb-2">
-              <div class="px-3 py-1 text-xs font-medium text-muted">
+              <div class="px-3 py-1 text-xs font-medium text-sqa-text-muted">
                 {{ t('Datasets') }}
               </div>
               <button
                 v-for="item in results.datasets"
                 :key="`ds-${item.slug}`"
                 type="button"
-                class="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm text-primary transition-colors hover:bg-surface-hover cursor-pointer"
+                class="flex w-full items-center justify-between rounded-sqa-sm px-3 py-2 text-left text-[14px] text-sqa-text-primary transition-colors hover:bg-sqa-surface-hover cursor-pointer border-0 bg-transparent"
                 @click="navigateResult(`/datasets/${item.slug}`)"
               >
                 <span class="truncate font-medium">{{ item.title }}</span>
-                <span class="ml-2 shrink-0 text-xs text-secondary">{{ item.subtitle }}</span>
+                <span class="ml-2 shrink-0 text-xs text-sqa-text-secondary">{{ item.subtitle }}</span>
               </button>
             </div>
 
             <div v-if="results.models.length" class="mb-2">
-              <div class="px-3 py-1 text-xs font-medium text-muted">
+              <div class="px-3 py-1 text-xs font-medium text-sqa-text-muted">
                 {{ t('Models') }}
               </div>
               <button
                 v-for="item in results.models"
                 :key="`md-${item.slug}`"
                 type="button"
-                class="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm text-primary transition-colors hover:bg-surface-hover cursor-pointer"
+                class="flex w-full items-center justify-between rounded-sqa-sm px-3 py-2 text-left text-[14px] text-sqa-text-primary transition-colors hover:bg-sqa-surface-hover cursor-pointer border-0 bg-transparent"
                 @click="navigateResult(`/models/${item.slug}`)"
               >
                 <span class="truncate font-medium">{{ item.title }}</span>
-                <span class="ml-2 shrink-0 text-xs text-secondary">{{ item.subtitle }}</span>
+                <span class="ml-2 shrink-0 text-xs text-sqa-text-secondary">{{ item.subtitle }}</span>
               </button>
             </div>
 
             <div v-if="results.benchmarks.length" class="mb-2">
-              <div class="px-3 py-1 text-xs font-medium text-muted">
+              <div class="px-3 py-1 text-xs font-medium text-sqa-text-muted">
                 {{ t('Benchmarks') }}
               </div>
               <button
                 v-for="item in results.benchmarks"
                 :key="`bm-${item.slug}`"
                 type="button"
-                class="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm text-primary transition-colors hover:bg-surface-hover cursor-pointer"
+                class="flex w-full items-center justify-between rounded-sqa-sm px-3 py-2 text-left text-[14px] text-sqa-text-primary transition-colors hover:bg-sqa-surface-hover cursor-pointer border-0 bg-transparent"
                 @click="navigateResult(`/benchmarks/${item.slug}`)"
               >
                 <span class="truncate font-medium">{{ item.title }}</span>
-                <span class="ml-2 shrink-0 text-xs text-secondary">{{ item.subtitle }}</span>
+                <span class="ml-2 shrink-0 text-xs text-sqa-text-secondary">{{ item.subtitle }}</span>
               </button>
             </div>
 
             <div v-if="results.notebooks.length" class="mb-2">
-              <div class="px-3 py-1 text-xs font-medium text-muted">
+              <div class="px-3 py-1 text-xs font-medium text-sqa-text-muted">
                 {{ t('Notebooks') }}
               </div>
               <button
                 v-for="item in results.notebooks"
                 :key="`nb-${item.slug}`"
                 type="button"
-                class="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm text-primary transition-colors hover:bg-surface-hover cursor-pointer"
+                class="flex w-full items-center justify-between rounded-sqa-sm px-3 py-2 text-left text-[14px] text-sqa-text-primary transition-colors hover:bg-sqa-surface-hover cursor-pointer border-0 bg-transparent"
                 @click="navigateResult(`/notebooks/${item.slug}`)"
               >
                 <span class="truncate font-medium">{{ item.title }}</span>
-                <span class="ml-2 shrink-0 text-xs text-secondary">{{ item.subtitle }}</span>
+                <span class="ml-2 shrink-0 text-xs text-sqa-text-secondary">{{ item.subtitle }}</span>
               </button>
             </div>
           </template>
 
-          <div v-else class="px-3 py-3 text-xs text-secondary">
+          <div v-else class="px-3 py-3 text-xs text-sqa-text-secondary">
             {{ t('No matching datasets, models, benchmarks, or notebooks.') }}
           </div>
 
           <button
             type="button"
-            class="mt-1 flex w-full items-center gap-2 rounded-sm border-t border-subtle px-3 py-2.5 text-left text-xs font-medium text-accent transition-colors hover:bg-surface-hover cursor-pointer"
+            class="mt-1 flex w-full items-center gap-2 rounded-sqa-sm px-3 py-2.5 text-left text-xs font-medium text-sqa-blue transition-colors hover:bg-sqa-surface-hover cursor-pointer border-0 bg-transparent"
             @click="submitSearch"
           >
             <Search class="h-3.5 w-3.5 shrink-0" />
@@ -298,19 +354,18 @@ onUnmounted(() => {
           </button>
         </div>
       </div>
-    </div>
 
-    <!-- Right: Utility Area (Language, Notifications, Profile) -->
-    <div class="flex shrink-0 items-center gap-2">
+    <!-- Right: Utility Area (Language, Notifications, Auth/Profile) -->
+    <div class="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
       <!-- Language Switcher -->
       <AppTooltip :content="t('Switch language')" side="bottom">
         <button
           type="button"
-          class="flex h-10 items-center gap-1.5 rounded-md border border-subtle bg-surface px-3 text-xs font-medium text-secondary transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+          class="flex h-10 items-center gap-1.5 rounded-full border border-subtle bg-surface-card px-3 text-xs font-medium text-sqa-text-secondary transition-colors hover:bg-surface-hover hover:text-sqa-text-primary cursor-pointer"
           :aria-label="t('Switch language')"
           @click="toggleLang"
         >
-          <Globe class="h-4 w-4 shrink-0 text-muted" />
+          <Globe class="h-4 w-4 shrink-0 text-white" />
           <span class="uppercase">{{ lang === 'th' ? 'TH' : 'EN' }}</span>
         </button>
       </AppTooltip>
@@ -319,54 +374,122 @@ onUnmounted(() => {
       <AppTooltip :content="t('Notifications')" side="bottom">
         <router-link
           to="/notifications"
-          class="relative flex h-10 w-10 items-center justify-center rounded-md border border-subtle bg-surface text-secondary transition-colors hover:bg-surface-hover hover:text-primary no-underline"
-          :aria-label="t('Notifications')"
+          class="relative flex h-10 w-10 items-center justify-center rounded-full border border-subtle bg-surface-card text-sqa-text-secondary transition-colors hover:bg-surface-hover hover:text-sqa-text-primary no-underline"
+          :aria-label="unreadCount > 0 ? `${t('Notifications')} (${unreadCount})` : t('Notifications')"
         >
-          <Bell class="h-4 w-4" />
+          <Bell class="h-4 w-4 text-white" />
           <span
             v-if="isSignedIn && unreadCount > 0"
-            class="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white"
-          >
-            {{ unreadCount > 9 ? '9+' : unreadCount }}
-          </span>
+            class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-sqa-orange ring-2 ring-sqa-surface"
+            aria-hidden="true"
+          />
         </router-link>
       </AppTooltip>
 
-      <!-- Profile / Sign In -->
-      <AppTooltip
-        :content="isSignedIn ? t('User Profile & Research Workspace') : t('Sign in to access your profile')"
-        side="bottom"
-      >
+      <!-- Signed-in: Profile Avatar + Dropdown -->
+      <div v-if="isSignedIn" ref="profileMenuContainerRef" class="relative">
         <button
           type="button"
-          class="flex h-10 items-center gap-2.5 rounded-md border px-2 pr-2.5 transition-colors cursor-pointer"
+          class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-subtle p-0 transition-colors cursor-pointer"
           :class="
-            isProfilePopupOpen
-              ? 'border-accent/40 bg-accent-tint text-primary'
-              : 'border-subtle bg-surface text-primary hover:bg-surface-hover'
+            isProfileMenuOpen
+              ? 'bg-surface-hover text-sqa-text-primary'
+              : 'bg-surface-card text-sqa-text-primary hover:bg-surface-hover'
           "
-          :aria-label="isSignedIn ? profileName : t('Sign in')"
-          @click="emit('open-profile')"
+          :aria-label="profileName"
+          aria-haspopup="menu"
+          :aria-expanded="isProfileMenuOpen"
+          @click="toggleProfileMenu"
         >
-          <template v-if="isSignedIn">
-            <span class="h-7 w-7 shrink-0 overflow-hidden rounded-full bg-page">
-              <img v-if="profileAvatar" :src="profileAvatar" alt="" class="h-full w-full object-cover" />
-              <img v-else src="/default-avatar.svg" alt="" class="h-full w-full object-cover" />
-            </span>
-            <span class="hidden max-w-[140px] truncate text-sm font-medium md:inline">
-              {{ profileName }}
-            </span>
-          </template>
-          <template v-else>
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-accent-tint text-accent">
-              <LogIn class="h-4 w-4" />
-            </span>
-            <span class="hidden text-sm font-medium sm:inline">
-              {{ t('Sign in') }}
-            </span>
-          </template>
+          <img v-if="profileAvatar" :src="profileAvatar" alt="" class="h-full w-full object-cover" />
+          <img v-else src="/default-avatar.svg" alt="" class="h-full w-full object-cover" />
         </button>
-      </AppTooltip>
+
+        <div
+          v-if="isProfileMenuOpen"
+          role="menu"
+          :aria-label="t('Account menu')"
+          class="absolute right-0 top-11 z-50 w-56 rounded-sqa-md border border-subtle bg-surface-elevated p-1.5 shadow-overlay"
+        >
+          <div class="mb-1 border-b border-subtle px-3 py-2">
+            <p class="m-0 truncate text-[14px] font-medium text-sqa-text-primary">
+              {{ profileName }}
+            </p>
+            <p v-if="profileRole" class="m-0 truncate text-xs text-sqa-text-muted">
+              {{ t(profileRole) }}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full items-center gap-2.5 rounded-sqa-sm px-3 py-2 text-left text-[14px] font-medium text-sqa-text-secondary transition-colors hover:bg-sqa-surface-hover hover:text-sqa-text-primary cursor-pointer border-0 bg-transparent"
+            @click="handleOpenProfileFromMenu"
+          >
+            <User class="h-4 w-4 shrink-0" />
+            <span class="truncate">{{ t('Profile') }}</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full items-center gap-2.5 rounded-sqa-sm px-3 py-2 text-left text-[14px] font-medium text-sqa-text-secondary transition-colors hover:bg-sqa-surface-hover hover:text-sqa-text-primary cursor-pointer border-0 bg-transparent"
+            @click="navigateFromProfileMenu('/notifications')"
+          >
+            <Bell class="h-4 w-4 shrink-0" />
+            <span class="truncate">{{ t('Notifications') }}</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full items-center gap-2.5 rounded-sqa-sm px-3 py-2 text-left text-[14px] font-medium text-sqa-text-secondary transition-colors hover:bg-sqa-surface-hover hover:text-sqa-text-primary cursor-pointer border-0 bg-transparent"
+            @click="navigateFromProfileMenu('/settings/api-tokens')"
+          >
+            <KeyRound class="h-4 w-4 shrink-0" />
+            <span class="truncate">{{ t('API Tokens') }}</span>
+          </button>
+
+          <button
+            v-if="isAdmin"
+            type="button"
+            role="menuitem"
+            class="flex w-full items-center gap-2.5 rounded-sqa-sm px-3 py-2 text-left text-[14px] font-medium text-sqa-text-secondary transition-colors hover:bg-sqa-surface-hover hover:text-sqa-text-primary cursor-pointer border-0 bg-transparent"
+            @click="navigateFromProfileMenu('/admin')"
+          >
+            <ShieldCheck class="h-4 w-4 shrink-0" />
+            <span class="truncate">{{ t('Admin Panel') }}</span>
+          </button>
+
+          <div class="my-1" />
+
+          <button
+            type="button"
+            role="menuitem"
+            :disabled="logoutMutation.isPending.value"
+            class="flex w-full items-center gap-2.5 rounded-sqa-sm px-3 py-2 text-left text-[14px] font-medium text-sqa-danger transition-colors hover:bg-sqa-danger/10 cursor-pointer border-0 bg-transparent disabled:opacity-50"
+            @click="handleSignOut"
+          >
+            <LogOut class="h-4 w-4 shrink-0" />
+            <span class="truncate">{{ t('Sign out') }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Signed-out: Sign in (Ghost) + Sign Up (Primary Siam Blue) -->
+      <div v-else class="flex shrink-0 items-center gap-1.5">
+        <router-link to="/login" class="hidden sm:inline-block no-underline shrink-0">
+          <Button variant="ghost" size="md" class="rounded-full whitespace-nowrap px-4 lg:px-6">
+            {{ t('Sign in') }}
+          </Button>
+        </router-link>
+        <router-link to="/login?mode=register" class="no-underline shrink-0">
+          <Button variant="primary" size="md" class="rounded-full whitespace-nowrap px-4 sm:px-5 lg:px-6">
+            {{ t('Sign Up') }}
+          </Button>
+        </router-link>
+      </div>
+    </div>
     </div>
   </header>
 </template>
