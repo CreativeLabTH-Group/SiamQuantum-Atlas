@@ -214,6 +214,22 @@ publicRoutes.get('/corpus/coverage', async (c) => {
   }
 })
 
+const CURATED_SOURCE_CLAUSE = `(s.platform = 'manual_seed' OR (s.platform = 'web' AND COALESCE(s.relevance_confidence, 0) >= 0.9))`
+const PRESS_SOURCE_CLAUSE = `(s.platform IN ('gdelt', 'web') AND NOT (s.platform = 'manual_seed' OR (s.platform = 'web' AND COALESCE(s.relevance_confidence, 0) >= 0.9)))`
+const YOUTUBE_SOURCE_CLAUSE = `s.platform = 'youtube'`
+const SOURCE_CREDIBILITY_ORDER = `
+  CASE
+    WHEN s.platform = 'manual_seed' THEN 0
+    WHEN s.platform = 'web' THEN 1
+    WHEN s.platform = 'gdelt' THEN 2
+    WHEN s.platform = 'youtube' THEN 3
+    ELSE 4
+  END ASC,
+  COALESCE(s.relevance_confidence, 0) DESC,
+  (COALESCE(s.view_count, 0) + COALESCE(s.like_count, 0) + COALESCE(s.comment_count, 0)) DESC,
+  COALESCE(s.published_year, 0) DESC,
+  s.id DESC`
+
 publicRoutes.get('/sources', async (c) => {
   const sql = getSql(c)
   try {
@@ -225,6 +241,17 @@ publicRoutes.get('/sources', async (c) => {
     const add = (clause: (placeholder: string) => string, value: unknown) => {
       params.push(value)
       conditions.push(clause(`$${params.length}`))
+    }
+
+    const qualityParam = c.req.query('quality')?.trim().toLowerCase() ?? ''
+    if (qualityParam === 'verified' || qualityParam === 'curated') {
+      conditions.push(CURATED_SOURCE_CLAUSE)
+    } else if (qualityParam === 'press' || qualityParam === 'news') {
+      conditions.push(PRESS_SOURCE_CLAUSE)
+    } else if (qualityParam === 'youtube') {
+      conditions.push(YOUTUBE_SOURCE_CLAUSE)
+    } else if (qualityParam !== '' && qualityParam !== 'all') {
+      return fail(c, 422, 'quality_invalid', 'Invalid quality filter. Expected one of: all, verified, curated, press, news, youtube.')
     }
 
     const sourceId = c.req.query('source_id')
@@ -257,7 +284,7 @@ publicRoutes.get('/sources', async (c) => {
        FROM sources s
        LEFT JOIN entities e ON e.source_id = s.id
        ${where}
-       ORDER BY s.published_year DESC, s.id DESC
+       ORDER BY ${SOURCE_CREDIBILITY_ORDER}
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, pageSize, offset]
     )

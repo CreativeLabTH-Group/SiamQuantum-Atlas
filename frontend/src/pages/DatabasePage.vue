@@ -18,12 +18,14 @@ import { t } from '@/composables/useLocale'
 import { formatCompactNumber } from '@/lib/format'
 
 const route = useRoute()
-const { data: sources, isPending, isError, error: sourcesError, refetch } = useSourcesQuery()
-const { data: approvedSubmissions } = useApprovedSubmissionsQuery()
-
 const searchQuery = ref(String(route.query.q ?? ''))
 const selectedPlatform = ref('all')
 const selectedYear = ref('all')
+const selectedQuality = ref('all')
+const { data: sources, isPending, isError, error: sourcesError, refetch } = useSourcesQuery(
+  computed(() => ({ quality: selectedQuality.value }))
+)
+const { data: approvedSubmissions } = useApprovedSubmissionsQuery()
 const filtersOpen = ref(false)
 
 function toggleFilters() {
@@ -77,8 +79,41 @@ function submissionToSource(item: AdminSubmission): SourceItem | null {
   }
 }
 
+function sourcePriority(platform: string): number {
+  switch (platform) {
+    case 'manual_seed':
+      return 0
+    case 'web':
+      return 1
+    case 'gdelt':
+      return 2
+    case 'youtube':
+      return 3
+    default:
+      return 4
+  }
+}
+
+function compareSources(a: SourceItem, b: SourceItem): number {
+  const priorityDiff = sourcePriority(a.platform) - sourcePriority(b.platform)
+  if (priorityDiff !== 0) return priorityDiff
+  const confidenceDiff =
+    Number(b.relevance_confidence ?? 0) - Number(a.relevance_confidence ?? 0)
+  if (confidenceDiff !== 0) return confidenceDiff
+  const engagementA =
+    Number(a.view_count ?? 0) + Number(a.like_count ?? 0) + Number(a.comment_count ?? 0)
+  const engagementB =
+    Number(b.view_count ?? 0) + Number(b.like_count ?? 0) + Number(b.comment_count ?? 0)
+  if (engagementA !== engagementB) return engagementB - engagementA
+  const yearDiff = Number(b.published_year ?? 0) - Number(a.published_year ?? 0)
+  if (yearDiff !== 0) return yearDiff
+  return b.id - a.id
+}
+
 const allSources = computed(() => {
   const base = sources.value ?? []
+  const includeCommunity = selectedQuality.value === 'all' || selectedQuality.value === 'verified'
+  if (!includeCommunity) return [...base].sort(compareSources)
   const seen = new Set(base.map((item) => item.url))
   const community = (approvedSubmissions.value ?? [])
     .map(submissionToSource)
@@ -87,9 +122,7 @@ const allSources = computed(() => {
       seen.add(item.url)
       return true
     })
-  return [...base, ...community].sort(
-    (a, b) => (b.published_year ?? 0) - (a.published_year ?? 0) || b.id - a.id
-  )
+  return [...base, ...community].sort(compareSources)
 })
 
 const filteredSources = computed(() => {
@@ -119,7 +152,7 @@ const shownStart = computed(() =>
 )
 const shownEnd = computed(() => Math.min(currentPage.value * pageSize, filteredSources.value.length))
 
-watch([searchQuery, selectedPlatform, selectedYear], () => {
+watch([searchQuery, selectedPlatform, selectedYear, selectedQuality], () => {
   currentPage.value = 1
 })
 
@@ -271,7 +304,24 @@ function formatCount(value?: number): string {
             </Select>
           </div>
 
-          <div class="order-3 min-w-0 w-full sm:w-auto">
+          <div class="order-2 min-w-0 w-full sm:w-auto">
+            <Select v-model="selectedQuality">
+              <SelectTrigger
+                class="w-full sm:w-[178px] bg-surface border-subtle hover:bg-surface-hover"
+                :aria-label="t('Source quality')"
+              >
+                <SelectValue :placeholder="t('All Sources')" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{{ t('All Sources') }}</SelectItem>
+                <SelectItem value="verified">{{ t('Verified / Curated') }}</SelectItem>
+                <SelectItem value="press">{{ t('News & Press') }}</SelectItem>
+                <SelectItem value="youtube">{{ t('YouTube') }}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div class="order-3 col-span-2 min-w-0 w-full sm:col-span-1 sm:w-auto">
             <Select v-model="selectedYear">
               <SelectTrigger class="w-full sm:w-[130px] bg-surface border-subtle hover:bg-surface-hover">
                 <SelectValue :placeholder="t('All Years')" />

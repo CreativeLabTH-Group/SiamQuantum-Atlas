@@ -291,31 +291,26 @@ watch(mode, () => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-page text-primary">
-    <div class="min-w-0 shrink-0 px-4 pt-3 md:px-7 md:pt-4">
-      <div class="flex min-w-0 items-center justify-end pb-2">
-        <div class="flex w-full min-w-0 max-w-full items-center gap-1 overflow-hidden atlas-ci-bar rounded-full p-1 sm:w-auto">
-          <button
-            type="button"
-            class="min-h-[36px] min-w-0 flex-1 justify-center rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:flex-none sm:px-4 cursor-pointer"
-            :class="isGlobe ? 'bg-accent text-white' : 'text-secondary hover:text-primary hover:bg-surface-hover'"
-            @click="setMode('globe')"
-          >
-            {{ t('Globe') }}
-          </button>
-          <button
-            type="button"
-            class="min-h-[36px] min-w-0 flex-1 justify-center rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:flex-none sm:px-4 cursor-pointer"
-            :class="!isGlobe ? 'bg-accent text-white' : 'text-secondary hover:text-primary hover:bg-surface-hover'"
-            @click="setMode('network')"
-          >
-            {{ t('Network') }}
-          </button>
-        </div>
-      </div>
-    </div>
-
+  <div class="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-page text-primary">
     <div class="relative min-h-0 min-w-0 w-full flex-1 overflow-hidden">
+      <div class="absolute right-4 top-4 z-40 flex w-auto min-w-0 max-w-[calc(100%-2rem)] items-center gap-1 overflow-hidden atlas-ci-bar rounded-full p-1 md:right-7">
+        <button
+          type="button"
+          class="min-h-[36px] min-w-0 flex-none justify-center rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:px-4 cursor-pointer"
+          :class="isGlobe ? 'bg-accent text-white' : 'text-secondary hover:text-primary hover:bg-surface-hover'"
+          @click="setMode('globe')"
+        >
+          {{ t('Globe') }}
+        </button>
+        <button
+          type="button"
+          class="min-h-[36px] min-w-0 flex-none justify-center rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:px-4 cursor-pointer"
+          :class="!isGlobe ? 'bg-accent text-white' : 'text-secondary hover:text-primary hover:bg-surface-hover'"
+          @click="setMode('network')"
+        >
+          {{ t('Network') }}
+        </button>
+      </div>
       <div v-if="geoPending" class="h-full min-h-0 w-full min-w-0 overflow-hidden bg-page p-4 md:p-7" aria-busy="true">
         <div class="relative h-full w-full overflow-hidden rounded-md border border-subtle bg-surface">
           <div class="absolute inset-0 flex items-center justify-center">
@@ -327,30 +322,32 @@ watch(mode, () => {
             <Skeleton height="h-10" width="w-full" />
             <Skeleton height="h-10" width="w-full" />
           </div>
-          <div class="absolute right-4 top-4 hidden w-80 space-y-2 rounded-md border border-subtle bg-page p-4 lg:block">
+          <div class="absolute right-4 top-16 hidden w-80 space-y-2 rounded-md border border-subtle bg-page p-4 lg:block">
             <Skeleton height="h-4" width="w-32" />
             <Skeleton v-for="i in 3" :key="i" height="h-14" width="w-full" />
           </div>
         </div>
       </div>
       <template v-else-if="isGlobe">
-        <QuantumGlobe
-          v-if="webglAvailable"
-          ref="globeRef"
-          :clusters="clusters"
-          :selected-key="selectedKey"
-          class="absolute inset-0"
-          @select-cluster="selectCluster"
-        />
-        <GeoMap
-          v-else
-          :points="filteredItems"
-          :selected-id="selectedCluster?.primary.source_id ?? null"
-          height="100%"
-          class="absolute inset-0"
-          @select-point="onGeoPointSelect"
-          @select-source="onGeoSourceSelect"
-        />
+        <div class="absolute inset-0 overflow-hidden">
+          <QuantumGlobe
+            v-if="webglAvailable"
+            ref="globeRef"
+            :clusters="clusters"
+            :selected-key="selectedKey"
+            class="h-full w-full"
+            @select-cluster="selectCluster"
+          />
+          <GeoMap
+            v-else
+            :points="filteredItems"
+            :selected-id="selectedCluster?.primary.source_id ?? null"
+            height="100%"
+            class="h-full w-full"
+            @select-point="onGeoPointSelect"
+            @select-source="onGeoSourceSelect"
+          />
+        </div>
 
         <div class="pointer-events-none absolute inset-0 z-20">
           <div class="pointer-events-auto absolute bottom-24 right-5 z-40 hidden md:block lg:hidden">
@@ -358,7 +355,7 @@ watch(mode, () => {
           </div>
 
           <aside
-            class="pointer-events-auto absolute left-4 right-4 top-4 max-h-[calc(100%-2rem)] w-auto max-w-none overflow-y-auto atlas-ci-panel rounded-md p-4 text-primary md:left-4 md:right-auto md:top-4 md:max-w-[min(42%,19rem)] lg:left-7 lg:top-5 lg:ml-6 lg:max-h-[calc(100%-2.5rem)]"
+            class="pointer-events-auto absolute left-4 right-4 top-16 max-h-[calc(100%-5rem)] w-auto max-w-none overflow-y-auto atlas-ci-panel rounded-md p-4 text-primary md:left-4 md:right-auto md:top-4 md:max-h-[calc(100%-2rem)] md:max-w-[min(42%,19rem)] lg:left-7 lg:top-5 lg:ml-6 lg:max-h-[calc(100%-2.5rem)]"
             :class="filtersOpen ? 'block' : 'hidden lg:block'"
           >
           <div class="flex items-center justify-between gap-3">
@@ -431,7 +428,7 @@ watch(mode, () => {
 
         <section
           ref="panelRef"
-          class="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-4 right-4 z-30 min-w-0 max-h-[42%] flex-col overflow-hidden atlas-ci-panel rounded-md text-primary md:bottom-auto md:left-auto md:right-4 md:top-4 md:max-h-[calc(100%-2rem)] md:w-[min(46%,22rem)] lg:right-7 lg:top-5 lg:max-h-[calc(100%-2.5rem)] lg:w-[22rem]"
+          class="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-4 right-4 z-30 min-w-0 max-h-[42%] flex-col overflow-hidden atlas-ci-panel rounded-md text-primary md:bottom-auto md:left-auto md:right-4 md:top-[4.25rem] md:max-h-[calc(100%-5.25rem)] md:w-[min(46%,22rem)] lg:right-7 lg:top-[4.25rem] lg:max-h-[calc(100%-5.25rem)] lg:w-[22rem]"
           :class="selectedCluster ? 'flex' : 'hidden md:flex'"
         >
           <template v-if="selectedCluster && selectedSource">

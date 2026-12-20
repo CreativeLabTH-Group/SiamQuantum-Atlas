@@ -53,13 +53,18 @@ const provinceLabelOverrides: Record<string, string> = {
   Phetchabun: 'จังหวัดเพชรบูรณ์',
 }
 const globeRadius = 1
+const atmosphereRadius = globeRadius * 1.105
+const fitRadius = atmosphereRadius * 1.15
+const framingOccupancy = 0.72
 const overlayRadius = globeRadius + 0.006
 const markerRadius = overlayRadius + 0.001
 const provinceLabelRadius = overlayRadius + 0.0004
+const markerHorizonThreshold = 0.38
+const defaultCenter = { lat: 15.87, lng: 100.99 }
 const baseRotateSpeed = 0.55
 const baseAutoRotateSpeed = 0.25
 const baseZoomSpeed = 0.75
-const referenceDistance = 4.1
+let referenceDistance = 4.1
 const minCameraDistance = 1.03
 
 let scene: THREE.Scene | null = null
@@ -95,13 +100,15 @@ let resizeFrame = 0
 let frameId = 0
 let pointerDownAt: { x: number; y: number } | null = null
 let autoRotateTimer: number | null = null
+type FramingMode = 'default' | 'manual' | 'cluster'
+let framingMode: FramingMode = 'default'
+let previousView: { position: THREE.Vector3; mode: 'default' | 'manual' } | null = null
 let cameraTween: {
   from: THREE.Vector3
   to: THREE.Vector3
   start: number
   duration: number
 } | null = null
-let previousCameraPosition: THREE.Vector3 | null = null
 const raycaster = new THREE.Raycaster()
 const pointer = new THREE.Vector2()
 const prefersReducedMotion =
@@ -129,6 +136,20 @@ function latLngToVector3(lat: number, lng: number, radius: number) {
     radius * Math.cos(phi),
     radius * Math.sin(phi) * Math.sin(theta)
   )
+}
+
+function getDefaultCameraDistance() {
+  if (!camera) return referenceDistance
+  const aspect = Math.max(camera.aspect, 0.05)
+  const verticalHalfFov = THREE.MathUtils.degToRad(camera.fov) / 2
+  const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * aspect)
+  const limitingHalfFov = Math.min(verticalHalfFov, horizontalHalfFov)
+  const targetHalfAngle = Math.atan(
+    Math.tan(limitingHalfFov) * framingOccupancy
+  )
+  const fitDistance = fitRadius / Math.sin(limitingHalfFov)
+  const occupancyDistance = atmosphereRadius / Math.sin(targetHalfAngle)
+  return Math.max(fitDistance, occupancyDistance)
 }
 
 function makeRadialTexture(size: number, innerStop: number) {
@@ -266,15 +287,15 @@ function buildLandDots() {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   const material = new THREE.PointsMaterial({
-    color: 0xff4c2b,
+    color: 0x5bc0de,
     size: 2,
     map: dotTexture,
     transparent: true,
-    opacity: 0.74,
+    opacity: 0.5,
     alphaTest: 0.1,
     sizeAttenuation: false,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   })
   scene.add(new THREE.Points(geometry, material))
 }
@@ -654,6 +675,7 @@ function buildMarkers() {
 
   scene.add(markerGroup)
   applySelection()
+  updateMarkerVisibility()
 }
 
 function applySelection() {
@@ -694,15 +716,25 @@ function animateCameraTo(lat: number, lng: number, distance: number, duration = 
 }
 
 function focusThailand() {
-  animateCameraTo(15.87, 100.99, 2.05)
+  framingMode = 'manual'
+  previousView = null
+  animateCameraTo(
+    defaultCenter.lat,
+    defaultCenter.lng,
+    Math.max(2.05, getDefaultCameraDistance() * 0.92)
+  )
 }
 
 function resetView() {
-  animateCameraTo(18, 80, 4.1)
+  framingMode = 'default'
+  previousView = null
+  animateCameraTo(defaultCenter.lat, defaultCenter.lng, getDefaultCameraDistance())
 }
 
 function focusCluster(cluster: GeoCluster) {
-  animateCameraTo(cluster.lat, cluster.lng, 2.05)
+  const defaultDistance = getDefaultCameraDistance()
+  const distance = Math.min(Math.max(2.05, defaultDistance * 0.55), 3.6)
+  animateCameraTo(cluster.lat, cluster.lng, distance)
 }
 
 function updateMarkerVisibility() {
@@ -711,7 +743,8 @@ function updateMarkerVisibility() {
   const viewDirection = camera.position.clone().normalize()
   for (const child of markerGroup.children) {
     const sprite = child as THREE.Sprite
-    sprite.visible = sprite.position.clone().normalize().dot(viewDirection) > 0.18
+    sprite.visible =
+      sprite.position.clone().normalize().dot(viewDirection) > markerHorizonThreshold
   }
 }
 
@@ -772,7 +805,7 @@ function pickCluster(event: PointerEvent) {
     if (!cluster) continue
     const normal = hit.object.position.clone().normalize()
     const viewDirection = camera.position.clone().normalize()
-    if (normal.dot(viewDirection) < 0.18) continue
+    if (normal.dot(viewDirection) < markerHorizonThreshold) continue
     return cluster
   }
 
@@ -785,8 +818,19 @@ function onPointerDown(event: PointerEvent) {
   tooltip.value.visible = false
 }
 
+function markManualFraming() {
+  if (framingMode === 'default') framingMode = 'manual'
+}
+
 function onPointerMove(event: PointerEvent) {
   if (!renderer) return
+
+  if (
+    pointerDownAt &&
+    Math.hypot(event.clientX - pointerDownAt.x, event.clientY - pointerDownAt.y) > 5
+  ) {
+    markManualFraming()
+  }
 
   const cluster = pickCluster(event)
   if (cluster && !pointerDownAt) {
@@ -835,6 +879,7 @@ function onPointerLeave() {
 }
 
 function onWheel() {
+  markManualFraming()
   pauseAutoRotate()
   scheduleAutoRotate()
 }
@@ -850,6 +895,27 @@ function applyResize() {
   renderer.setSize(width, height, false)
   camera.aspect = width / Math.max(height, 1)
   camera.updateProjectionMatrix()
+
+  const defaultDistance = getDefaultCameraDistance()
+  referenceDistance = defaultDistance
+  if (controls) {
+    controls.maxDistance = Math.max(5.2, defaultDistance * 1.35)
+  }
+  if (framingMode === 'default') {
+    if (cameraTween) {
+      const direction = cameraTween.to.clone().normalize()
+      if (direction.lengthSq() > 0) {
+        cameraTween.to.copy(direction.multiplyScalar(defaultDistance))
+      }
+    } else {
+      const direction = camera.position.clone().normalize()
+      if (direction.lengthSq() > 0) {
+        camera.position.copy(direction.multiplyScalar(defaultDistance))
+      }
+    }
+  }
+
+  controls?.update()
   updateProvinceLabelScales()
   renderer.render(scene, camera)
 }
@@ -901,7 +967,7 @@ function init() {
   scene.background = new THREE.Color(backgroundColor)
 
   camera = new THREE.PerspectiveCamera(42, 1, 0.01, 60)
-  camera.position.copy(latLngToVector3(18, 80, 4.1))
+  camera.position.copy(latLngToVector3(defaultCenter.lat, defaultCenter.lng, 4.1))
 
   renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -929,7 +995,7 @@ function init() {
   controls.enableDamping = true
   controls.dampingFactor = 0.06
   controls.minDistance = minCameraDistance
-  controls.maxDistance = 5.2
+  controls.maxDistance = Math.max(5.2, getDefaultCameraDistance() * 1.35)
   controls.rotateSpeed = baseRotateSpeed
   controls.zoomSpeed = baseZoomSpeed
   controls.autoRotateSpeed = baseAutoRotateSpeed
@@ -958,7 +1024,7 @@ function init() {
   scene.add(globe)
 
   const atmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(globeRadius * 1.105, 64, 64),
+    new THREE.SphereGeometry(atmosphereRadius, 64, 64),
     new THREE.ShaderMaterial({
       vertexShader: `
         varying vec3 vNormal;
@@ -1018,19 +1084,38 @@ watch(
     applySelection()
     const selected = props.clusters.find((cluster) => cluster.key === props.selectedKey)
     if (selected) {
-      if (!previousCameraPosition && camera) {
-        previousCameraPosition = camera.position.clone()
+      if (camera && !previousView) {
+        previousView = {
+          position: camera.position.clone(),
+          mode: framingMode === 'default' ? 'default' : 'manual',
+        }
       }
+      framingMode = 'cluster'
       focusCluster(selected)
       return
     }
 
-    if (previousCameraPosition) {
-      tweenCameraTo(previousCameraPosition)
-      previousCameraPosition = null
-    } else {
-      scheduleAutoRotate()
+    if (previousView) {
+      const saved = previousView
+      previousView = null
+      if (saved.mode === 'default') {
+        const direction = saved.position.clone().normalize()
+        framingMode = 'default'
+        tweenCameraTo(direction.multiplyScalar(getDefaultCameraDistance()))
+      } else {
+        framingMode = 'manual'
+        tweenCameraTo(saved.position)
+      }
+      return
     }
+
+    if (framingMode === 'cluster' && camera) {
+      framingMode = 'default'
+      animateCameraTo(defaultCenter.lat, defaultCenter.lng, getDefaultCameraDistance())
+      return
+    }
+
+    scheduleAutoRotate()
   }
 )
 

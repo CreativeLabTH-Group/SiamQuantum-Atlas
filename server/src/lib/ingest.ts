@@ -1,5 +1,17 @@
 import type { SqlClient } from '../db/client'
 import { nowIso } from './http'
+import {
+  assessSourceQuality,
+  formatRejectionReason,
+  hasThaiSignal,
+  HEURISTIC_FALLBACK_CONFIDENCE,
+  inferHeuristicDomain,
+  MIN_AI_CONFIDENCE,
+  MIN_PUBLIC_CONFIDENCE,
+  selectUniqueSources,
+  type QualityAssessment,
+  type QualitySourceFields,
+} from './corpusQuality'
 
 export interface IngestOptions {
   youtubeApiKey?: string
@@ -62,6 +74,29 @@ interface Classification {
   thai: number
   domain: string | null
   confidence: number | null
+  rejectionReason: string | null
+}
+
+interface ExistingSourceRow {
+  id: number
+  platform: string
+  url: string
+  title: string | null
+  raw_text: string | null
+  channel_title: string | null
+  view_count: number | null
+  like_count: number | null
+  comment_count: number | null
+  relevance_confidence: number | null
+  is_quantum_tech: number | null
+  is_thailand_related: number | null
+  rejection_reason: string | null
+  fetched_at: string | null
+  published_year: number | null
+}
+
+interface DedupeEntry extends QualitySourceFields {
+  candidateIndex?: number
 }
 
 const DOMAIN_IDS = [
@@ -76,26 +111,103 @@ const DOMAIN_IDS = [
   'not_applicable',
 ]
 
-const DOMAIN_PATTERNS: Array<[string, RegExp]> = [
-  ['quantum_communication', /(quantum communicat|qkd|cryptograph|encrypt|post-quantum|เข้ารหัส|สื่อสารควอนตัม)/i],
-  ['quantum_sensing', /(quantum sens|sensor|radar|magnetomet|atomic clock|ตรวจจับ|เซนเซอร์)/i],
-  ['quantum_materials', /(material|hardware|chip|semiconductor|superconduct|วัสดุ|ชิป|ฮาร์ดแวร์)/i],
-  ['quantum_education', /(education|course|tutorial|class|เรียน|การศึกษา|สอน|บรรยาย)/i],
-  ['quantum_policy_industry', /(policy|government|industry|investment|startup|นโยบาย|ลงทุน|อุตสาหกรรม|รัฐบาล|บริษัท)/i],
-  ['quantum_computing', /(quantum comput|qubit|quantum algorithm|คอมพิวเตอร์ควอนตัม|คิวบิต|ซูเปอร์คอมพิวเตอร|jiuzhang|sycamore)/i],
-  ['quantum_fundamentals', /(physics|mechanics|entangle|theory|ฟิสิกส์|กลศาสตร์|ทฤษฎี|อนุภาค)/i],
-]
+function rejectedClassification(reason: string, confidence = 0.1): Classification {
+  return {
+    quantum: 0,
+    thai: 0,
+    domain: 'not_applicable',
+    confidence,
+    rejectionReason: reason,
+  }
+}
+
+function qualityGateRejection(assessment: QualityAssessment): Classification {
+  const reason =
+    assessment.rejectionReason ??
+    formatRejectionReason(assessment.primaryReason ?? 'not_quantum_tech')
+  return rejectedClassification(reason)
+}
+
+function normalizeDomain(value: string | null, text: string): string {
+  if (value) {
+    const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, '_')
+    if (DOMAIN_IDS.includes(normalized)) return normalized
+  }
+  return inferHeuristicDomain(text)
+}
 
 function heuristicClassification(row: SourceRow): Classification {
+  const assessment = assessSourceQuality(row)
+  if (!assessment.accepted) return qualityGateRejection(assessment)
   const text = `${row.title ?? ''} ${row.raw_text ?? ''}`
-  let domain = 'quantum_information'
-  for (const [id, pattern] of DOMAIN_PATTERNS) {
-    if (pattern.test(text)) {
-      domain = id
-      break
+  if (!hasThaiSignal(text)) {
+    return rejectedClassification('quality_gate:not_thailand_related', 0.2)
+  }
+  return {
+    quantum: 1,
+    thai: 1,
+    domain: inferHeuristicDomain(text),
+    confidence: HEURISTIC_FALLBACK_CONFIDENCE,
+    rejectionReason: 'quality_gate:low_confidence',
+  }
+}
+
+function finalizeAiClassification(ai: Classification, row: SourceRow): Classification {
+  const text = `${row.title ?? ''} ${row.raw_text ?? ''}`
+  const domain = ai.quantum === 0 ? 'not_applicable' : normalizeDomain(ai.domain, text)
+  const confidence = ai.confidence
+  if (confidence === null || confidence < MIN_AI_CONFIDENCE) {
+    return {
+      quantum: ai.quantum,
+      thai: ai.thai,
+      domain,
+      confidence: confidence ?? 0.2,
+      rejectionReason: 'quality_gate:low_confidence',
     }
   }
-  return { quantum: 1, thai: 1, domain, confidence: 0.7 }
+  if (ai.quantum === 0) {
+    return {
+      quantum: 0,
+      thai: 0,
+      domain: 'not_applicable',
+      confidence,
+      rejectionReason: 'quality_gate:not_quantum_tech',
+    }
+  }
+  if (ai.thai === 0) {
+    return {
+      quantum: 1,
+      thai: 0,
+      domain,
+      confidence,
+      rejectionReason: 'quality_gate:not_thailand_related',
+    }
+  }
+  return { quantum: 1, thai: 1, domain, confidence, rejectionReason: null }
+}
+
+function isRejectedClassification(classification: Classification): boolean {
+  if (classification.rejectionReason) return true
+  if (classification.quantum === 0 || classification.thai === 0) return true
+  return (
+    classification.confidence !== null &&
+    classification.confidence < MIN_PUBLIC_CONFIDENCE
+  )
+}
+
+function toDedupeEntry(row: SourceRow, candidateIndex: number): DedupeEntry {
+  return {
+    platform: row.platform,
+    url: row.url,
+    title: row.title,
+    raw_text: row.raw_text,
+    channel_title: row.channel_title,
+    view_count: row.view_count,
+    like_count: row.like_count,
+    comment_count: row.comment_count,
+    published_year: row.published_year,
+    candidateIndex,
+  }
 }
 
 async function fetchJson(url: string): Promise<any> {
@@ -212,11 +324,16 @@ async function classifyBatch(
         {
           role: 'system',
           content:
-            'You classify items for a Thai quantum-technology research corpus. For each item decide: ' +
-            'quantum = 1 if the content is about quantum technology, quantum science, quantum computing, quantum sensing, quantum communications, quantum materials or quantum policy/education, else 0. ' +
-            'thai = 1 if the content relates to Thailand, Thai organizations/institutions, Thai language, or the Thai quantum ecosystem, else 0. ' +
+            'You classify items for a Thai quantum-technology research corpus. Strictly reject items that are not genuinely about quantum technology/science or the Thai quantum ecosystem. ' +
+            'Set quantum = 0 for crypto/Bitcoin/Satoshi/blockchain/token "quantum hack" sensationalism or crypto market hype, unless it is genuine post-quantum cryptography research such as NIST FIPS 203/204/205, ML-KEM, ML-DSA, SLH-DSA, or quantum-resistant encryption research. ' +
+            'Set quantum = 0 for multiverse, sci-fi, anime, movie, gaming, time-travel or other entertainment; pseudoscience, quantum mysticism, quantum healing/wellness/coffee/water, manifestation, law of attraction, astrology, horoscopes, amulets, religion, self-help or lifestyle uses of "quantum"/"ควอนตัม"; clickbait, spam, gambling, promotions, affiliate or advertising; and non-technical uses. ' +
+            'Reject low-effort Shorts and YouTube videos with fewer than 50 views unless from an allowlisted academic, research or news channel. ' +
+            'Be cautious: if uncertain whether an item is genuine quantum technology/science or genuinely Thai-related, set quantum = 0 or thai = 0 and give a low confidence. ' +
+            'quantum = 1 only if the content is genuinely about quantum technology, quantum science, quantum computing, quantum sensing, quantum communications, quantum materials or quantum policy/education, else 0. ' +
+            'thai = 1 only if the content relates to Thailand, Thai organizations/institutions, Thai language, or the Thai quantum ecosystem, else 0. ' +
             'domain = one of "quantum_computing", "quantum_sensing", "quantum_communication", "quantum_materials", "quantum_education", "quantum_policy_industry", "quantum_fundamentals", "quantum_information", "not_applicable". ' +
-            'confidence = 0 to 1. Respond ONLY with a JSON array like [{"i":0,"quantum":1,"thai":1,"domain":"Quantum Computing","confidence":0.9}]. No markdown, no explanation.',
+            'confidence = 0 to 1; use >= 0.75 only when clearly confident, and lower when uncertain. ' +
+            'Respond ONLY with a JSON array like [{"i":0,"quantum":1,"thai":1,"domain":"quantum_computing","confidence":0.9}]. No markdown, no explanation.',
         },
         { role: 'user', content: JSON.stringify(items) },
       ],
@@ -240,17 +357,31 @@ async function classifyBatch(
   const parsed = extractJsonArray(content)
   if (!parsed) throw new Error('AI response did not contain a JSON array')
 
+  const parseFlag = (value: unknown): number =>
+    value === 1 || value === true || value === '1' ? 1 : 0
+
   for (const entry of parsed) {
     if (!entry || typeof entry !== 'object') continue
     const item = entry as Record<string, unknown>
     const index = Number(item.i)
     if (!Number.isFinite(index)) continue
     const domain = typeof item.domain === 'string' ? item.domain : null
+    const rawConfidence = item.confidence
+    const numericConfidence =
+      typeof rawConfidence === 'number'
+        ? rawConfidence
+        : typeof rawConfidence === 'string' && rawConfidence.trim() !== ''
+          ? Number(rawConfidence)
+          : Number.NaN
+    const confidence = Number.isFinite(numericConfidence)
+      ? Math.max(0, Math.min(1, numericConfidence))
+      : null
     map.set(index, {
-      quantum: item.quantum === 0 || item.quantum === false ? 0 : 1,
-      thai: item.thai === 0 || item.thai === false ? 0 : 1,
+      quantum: parseFlag(item.quantum),
+      thai: parseFlag(item.thai),
       domain,
-      confidence: Number.isFinite(Number(item.confidence)) ? Number(item.confidence) : null,
+      confidence,
+      rejectionReason: null,
     })
   }
 
@@ -282,23 +413,34 @@ async function classifyRows(
     }
   }
   for (let index = 0; index < rows.length; index += 1) {
-    const classification = map.get(index)
-    if (!classification) {
-      map.set(index, heuristicClassification(rows[index]!))
+    const row = rows[index]!
+    const assessment = assessSourceQuality(row)
+    if (!assessment.accepted) {
+      map.set(index, qualityGateRejection(assessment))
       continue
     }
-    if (!classification.domain || !DOMAIN_IDS.includes(classification.domain)) {
-      map.set(index, { ...classification, domain: heuristicClassification(rows[index]!).domain })
+    const classification = map.get(index)
+    if (!classification) {
+      map.set(index, heuristicClassification(row))
+      continue
     }
+    map.set(index, finalizeAiClassification(classification, row))
   }
   return map
 }
 
 async function insertSource(sql: SqlClient, row: SourceRow, classification?: Classification): Promise<boolean> {
   const fetchedAt = nowIso()
-  const quantum = classification?.quantum ?? 1
-  const thai = classification?.thai ?? 1
-  const rejected = classification && (quantum === 0 || thai === 0)
+  const resolved: Classification = classification ?? {
+    quantum: 1,
+    thai: 1,
+    domain: null,
+    confidence: null,
+    rejectionReason: null,
+  }
+  const rejected = isRejectedClassification(resolved)
+  const quantum = rejected ? 0 : resolved.quantum === 1 ? 1 : 0
+  const thai = rejected ? 0 : resolved.thai === 1 ? 1 : 0
   const inserted = await sql<{ id: number }[]>`
     INSERT INTO sources (
       platform, url, title, raw_text, published_year, fetched_at,
@@ -310,9 +452,9 @@ async function insertSource(sql: SqlClient, row: SourceRow, classification?: Cla
     VALUES (
       ${row.platform}, ${row.url}, ${row.title}, ${row.raw_text}, ${row.published_year}, ${fetchedAt},
       ${row.view_count}, ${row.like_count}, ${row.comment_count},
-      ${quantum}, ${thai}, ${classification?.domain ?? null},
-      ${classification?.confidence ?? null}, ${classification ? fetchedAt : null},
-      ${rejected ? 'ai_relevance_filter' : null},
+      ${quantum}, ${thai}, ${resolved.domain},
+      ${resolved.confidence}, ${classification ? fetchedAt : null},
+      ${resolved.rejectionReason},
       ${row.channel_id}, ${row.channel_title}, ${row.source_meta}
     )
     ON CONFLICT(url) DO NOTHING
@@ -480,34 +622,70 @@ async function ingestBingNews(errors: string[]): Promise<SourceRow[]> {
   return rows
 }
 
+async function loadAcceptedExistingSources(sql: SqlClient): Promise<ExistingSourceRow[]> {
+  const rows = await sql<ExistingSourceRow[]>`
+    SELECT id, platform, url, title, raw_text, channel_title, view_count, like_count, comment_count,
+           relevance_confidence, is_quantum_tech, is_thailand_related, rejection_reason, fetched_at, published_year
+    FROM sources
+    WHERE is_quantum_tech = 1 AND rejection_reason IS NULL
+    LIMIT 5000
+  `
+  return rows.filter(
+    (row) =>
+      row.is_quantum_tech === 1 &&
+      row.rejection_reason === null &&
+      assessSourceQuality(row).accepted
+  )
+}
+
+async function findDuplicateCandidateIndexes(
+  sql: SqlClient,
+  candidates: SourceRow[]
+): Promise<Set<number>> {
+  const existing = await loadAcceptedExistingSources(sql)
+  const existingEntries: DedupeEntry[] = existing.map((row) => ({
+    id: row.id,
+    platform: row.platform,
+    url: row.url,
+    title: row.title,
+    raw_text: row.raw_text,
+    channel_title: row.channel_title,
+    view_count: Math.max(Number(row.view_count ?? 0) || 0, 1_000_000_000),
+    like_count: Math.max(Number(row.like_count ?? 0) || 0, 1_000_000_000),
+    comment_count: Math.max(Number(row.comment_count ?? 0) || 0, 1_000_000_000),
+    relevance_confidence: 1,
+  }))
+  const candidateEntries: DedupeEntry[] = []
+  candidates.forEach((row, candidateIndex) => {
+    if (assessSourceQuality(row).accepted) {
+      candidateEntries.push(toDedupeEntry(row, candidateIndex))
+    }
+  })
+  const { duplicates } = selectUniqueSources<DedupeEntry>([
+    ...existingEntries,
+    ...candidateEntries,
+  ])
+  const duplicateIndexes = new Set<number>()
+  for (const duplicate of duplicates) {
+    if (typeof duplicate.candidateIndex === 'number') {
+      duplicateIndexes.add(duplicate.candidateIndex)
+    }
+  }
+  return duplicateIndexes
+}
+
 async function backfillDomains(sql: SqlClient): Promise<number> {
-  await sql`UPDATE sources SET relevance_confidence = 0.7 WHERE relevance_confidence = 0.35`
   const rows = await sql<{ id: number; title: string | null; raw_text: string | null }[]>`
     SELECT id, title, raw_text FROM sources
     WHERE quantum_domain IS NULL AND is_quantum_tech = 1 AND is_thailand_related = 1
     LIMIT 500
   `
-  const checkedAt = nowIso()
   let updated = 0
   for (const row of rows) {
-    const domain = heuristicClassification({
-      platform: '',
-      url: '',
-      title: row.title,
-      raw_text: row.raw_text,
-      published_year: 0,
-      view_count: null,
-      like_count: null,
-      comment_count: null,
-      channel_id: null,
-      channel_title: null,
-      source_meta: null,
-    }).domain
+    const domain = inferHeuristicDomain(`${row.title ?? ''} ${row.raw_text ?? ''}`)
     await sql`
       UPDATE sources
-      SET quantum_domain = ${domain},
-          relevance_confidence = COALESCE(relevance_confidence, 0.7),
-          relevance_checked_at = COALESCE(relevance_checked_at, ${checkedAt})
+      SET quantum_domain = ${domain}
       WHERE id = ${row.id}
     `
     updated += 1
@@ -560,7 +738,14 @@ export async function manualIngest(sql: SqlClient, options: IngestOptions = {}):
   }
 
   const candidates = [...uniqueByUrl.values()].filter((row) => !existingUrls.has(row.url))
+  const duplicateCandidateIndexes = await findDuplicateCandidateIndexes(sql, candidates)
   const classifications = await classifyRows(candidates, options, errors)
+  for (const candidateIndex of duplicateCandidateIndexes) {
+    classifications.set(
+      candidateIndex,
+      rejectedClassification(formatRejectionReason('duplicate_title'))
+    )
+  }
 
   let inserted = 0
   let skipped = existingUrls.size
@@ -571,10 +756,9 @@ export async function manualIngest(sql: SqlClient, options: IngestOptions = {}):
 
   for (let index = 0; index < candidates.length; index += 1) {
     const row = candidates[index]!
-    const classification = classifications.get(index)
-    if (classification && (classification.quantum === 0 || classification.thai === 0)) {
-      filtered += 1
-    }
+    const classification =
+      classifications.get(index) ?? rejectedClassification('quality_gate:low_confidence')
+    if (isRejectedClassification(classification)) filtered += 1
     if (await insertSource(sql, row, classification)) {
       inserted += 1
       if (row.platform === 'youtube') youtube += 1

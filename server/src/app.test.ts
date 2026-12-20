@@ -235,6 +235,7 @@ describe('SiamQuantum Hono API', () => {
       '0009_profiles.sql',
       '0010_api_tokens.sql',
       '0011_benchmark_suite.sql',
+      '0012_password_reset_tokens.sql',
     ])
 
     const tables = database

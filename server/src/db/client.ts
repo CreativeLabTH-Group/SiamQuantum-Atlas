@@ -184,7 +184,8 @@ export function getSql(c: AppContext): SqlClient {
 
 export const PUBLIC_SCOPE = `s.is_quantum_tech = 1
   AND s.is_thailand_related = 1
-  AND (s.relevance_confidence IS NULL OR s.relevance_confidence >= 0.65)`
+  AND s.rejection_reason IS NULL
+  AND (s.relevance_confidence IS NULL OR s.relevance_confidence >= 0.7)`
 
 export const SCOPE_BY_NAME: Record<string, string> = {
   strict: PUBLIC_SCOPE,

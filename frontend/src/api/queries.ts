@@ -110,6 +110,9 @@ export interface SourceItem {
   raw_text?: string
   channel_title?: string
   view_count?: number
+  like_count?: number
+  comment_count?: number
+  relevance_confidence?: number | null
 }
 
 export interface AnalyticsFilters {
@@ -228,11 +231,23 @@ export function useNetworkGraphQuery() {
   })
 }
 
-export function useSourcesQuery(params: { year?: string; platform?: string; q?: string } = {}) {
+export interface SourcesQueryParams {
+  year?: string
+  platform?: string
+  q?: string
+  quality?: string
+}
+
+export function useSourcesQuery(params: MaybeRefOrGetter<SourcesQueryParams> = {}) {
   return useQuery({
-    queryKey: ['sources', params],
+    queryKey: computed(() => {
+      const value = toValue(params) ?? {}
+      return ['sources', value.year ?? '', value.platform ?? '', value.q ?? '', value.quality ?? '']
+    }),
     queryFn: async (): Promise<SourceItem[]> => {
-      if (!params.year && !params.platform && !params.q) {
+      const value = toValue(params) ?? {}
+      const quality = value.quality && value.quality !== 'all' ? value.quality : undefined
+      if (!value.year && !value.platform && !value.q && !quality) {
         const data = await fetchSnapshot<{ items?: SourceItem[] }>(
           '/data/sources.json',
           '/api/sources?page=1&page_size=1000',
@@ -243,9 +258,10 @@ export function useSourcesQuery(params: { year?: string; platform?: string; q?: 
 
       const buildQuery = (page: number) => {
         const query = new URLSearchParams()
-        if (params.year) query.set('year', params.year)
-        if (params.platform) query.set('platform', params.platform)
-        if (params.q) query.set('search', params.q)
+        if (value.year) query.set('year', value.year)
+        if (value.platform) query.set('platform', value.platform)
+        if (value.q) query.set('search', value.q)
+        if (quality) query.set('quality', quality)
         query.set('page_size', '100')
         query.set('page', String(page))
         return query.toString()
