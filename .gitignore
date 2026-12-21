@@ -14,7 +14,7 @@ CLAUDE.md
 .playwright-cli/
 archive/
 screenshots/
-docs/
+/docs/
 Screenshot*.png
 scripts/download_geoip.sh
 
