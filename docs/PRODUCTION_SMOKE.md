@@ -96,13 +96,35 @@ rm -f /tmp/prod-cookies.txt
 
 ## 5. Release Verification Checklist
 
-- [ ] `cd server && bun test` passes (all unit + `#16` E2E smoke + `#17` privacy boundary tests).
-- [ ] `cd server && bun run typecheck` passes with 0 errors.
-- [ ] `cd frontend && bun --bun ./node_modules/.bin/vue-tsc --noEmit` passes with 0 errors.
-- [ ] `cd frontend && bun --bun ./node_modules/.bin/vite build` succeeds cleanly.
-- [ ] Fresh D1 migration test on `/tmp/fresh_d1_test.db` applies all `server/migrations/d1/*.sql` files cleanly.
-- [ ] Production D1 backup exported and `wrangler d1 migrations apply qatlas_db --remote` succeeded.
-- [ ] R2 `put/get/delete` smoke check succeeded on `qatlas-storage`.
-- [ ] Production `/healthz`, `/api/datasets`, `/api/benchmarks`, `/api/notebooks`, and auth login/session cookie verified.
-- [ ] `?create=1` deep links open create modals on `/datasets?create=1`, `/notebooks?create=1`, and `/benchmarks?create=1` (or prompt sign-in when logged out).
-- [ ] Admin dataset moderation (`Approve`, `Hide`, `Reject`) and discussion moderation (`Hide` thread/reply) verified.
+- [x] `bun test` passes — 123/123 tests (1,883 assertions) across 13 files, including E2E smoke, privacy boundary, and `security-hardening.test.ts`.
+- [x] `cd server && bun run typecheck` passes with 0 errors.
+- [x] `cd frontend && bun --bun ./node_modules/.bin/vue-tsc --noEmit` passes with 0 errors.
+- [x] `cd frontend && bun --bun ./node_modules/.bin/vite build` succeeds cleanly.
+- [x] Fresh D1 migration test applies all `server/migrations/d1/*.sql` files (`0001`–`0013`) cleanly.
+- [x] Production D1 backup exported (`/tmp/qatlas_db-backup-20261221-132044.sql`) and `wrangler d1 migrations apply qatlas_db --remote` succeeded through `0013_notebook_colab_url.sql`.
+- [x] R2 upload/download verified on `qatlas-storage` in live production (`https://qatlas.creativelabth.com`).
+- [x] Production `/healthz`, `/api/sources`, `/api/datasets`, `/api/benchmarks`, `/api/notebooks`, and login / forgot-password flow verified.
+- [x] `+ Create` modals and `?create=1` flows verified on live production.
+- [x] Admin dataset moderation (`Approve`, `Hide`, `Reject`) and discussion moderation (`Hide` thread/reply) verified via automated route tests (default publish moderation set to `approved`).
+
+## 6. Verified Production Smoke Log (2026-12-21 / 2026-12-22 ICT)
+
+- **Repository & Commit:** `CreativeLabTH-Group/SiamQuantum-Atlas` `main` @ `63a7ba5a9ebca23a833433725f0199a8ec7f0223`
+- **GitHub Actions CI:** Passed (`https://github.com/CreativeLabTH-Group/SiamQuantum-Atlas/actions/runs/50852574943`, completed 2026-12-22 00:01 ICT)
+- **Production Origin:** `https://qatlas.creativelabth.com`
+- **Cloudflare Worker:** `siamquantum-atlas` (`worker/wrangler.jsonc`), Version ID `3eec61a5-b7e4-4a09-a4ec-f9b737e7d15b` (68 static assets uploaded)
+- **D1 Database:** `qatlas_db` (`8dac1c14-08d5-401e-a1bf-f603c650cbb2`), latest applied migration `0013_notebook_colab_url.sql`
+- **Quality Gates (local & CI):**
+  - `bun test`: 123 pass, 0 fail (1,883 `expect()` calls)
+  - `bun run check:i18n`: 1,804 / 1,804 keys (0 missing/unused, 0 hardcoded English)
+  - `bun run check:ui`: 0 raw hex violations across 35 page files
+  - `bun run check:slop`: PASS (191 files scanned, 0 violations)
+  - `bun run check:docs`: PASS (123 endpoints across 18 route groups)
+- **Live Endpoint Smoke Checks (`2026-12-22 00:01 ICT`):**
+  - `GET /database` → `200 text/html`
+  - `GET /covers/datasets.jpg` → `200 image/jpeg` (140,111 bytes)
+  - `GET /api/sources` → `200`, 1,183 total records with `credibility_tier` & `credibility_label` (Tier 1 Institutional: 44, Tier 2 Verified Media: 82, Tier 3 Community: 1,057)
+  - `GET /api/sources?tier=1`, `?tier=2`, `?tier=3` → `200`, matching tier totals
+  - `GET /api/notebooks/vqe-h2-chemical-accuracy-starter-notebook/ipynb` → `200`, valid `nbformat` 4.5
+- **Manual Owner Verification on Live Production (`2026-12-22 00:11 ICT`):**
+  - Verified `/map` (globe framing), `/database` (cover fallback & 3-tier credibility filter), `/settings/profile` (banner themes), login & forgot-password, R2 file upload/download, and `+ Create` modals all working on `https://qatlas.creativelabth.com`.
