@@ -17,6 +17,27 @@ const ALLOWED_EXTENSIONS = new Set([
 
 const SCORER_EXTENSIONS = new Set(['csv', 'tsv', 'json', 'jsonl', 'qasm'])
 
+const MODEL_ALLOWED_EXTENSIONS = new Set([
+  'safetensors',
+  'onnx',
+  'pt',
+  'pth',
+  'bin',
+  'gguf',
+  'h5',
+  'keras',
+  'pkl',
+  'joblib',
+  'qpy',
+  'qasm',
+  'json',
+  'npz',
+  'npy',
+  'pb',
+  'tflite',
+  'zip',
+])
+
 export interface ArtifactMetadata {
   row_count: number | null
   schema_json: string | null
@@ -33,6 +54,12 @@ export function isAllowedArtifact(fileName: string, _contentType?: string): bool
 
 export function isScorableArtifact(fileName: string): boolean {
   return SCORER_EXTENSIONS.has(extensionOf(fileName))
+}
+
+export function isAllowedModelArtifact(fileName: string): boolean {
+  const lower = fileName.toLowerCase()
+  if (lower.endsWith('.tar.gz') && lower.length > '.tar.gz'.length) return true
+  return MODEL_ALLOWED_EXTENSIONS.has(extensionOf(fileName))
 }
 
 export function safeFileName(fileName: string): string {

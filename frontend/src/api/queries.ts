@@ -2066,6 +2066,7 @@ export interface NotebookItem {
   code_content?: string
   output_json?: string | null
   execution_status: string
+  colab_url?: string | null
   dataset_id: number | null
   dataset_version_id: number | null
   benchmark_id: number | null
@@ -2126,6 +2127,7 @@ export function useCreateNotebookMutation() {
       summary?: string
       language: 'python' | 'qasm' | 'typescript'
       code_content: string
+      colab_url?: string | null
       dataset_id?: number | null
       benchmark_id?: number | null
       visibility: 'public' | 'private'
@@ -2170,6 +2172,7 @@ export function useUpdateNotebookMutation() {
       summary?: string | null
       language?: 'python' | 'qasm' | 'typescript'
       code_content?: string
+      colab_url?: string | null
       output_json?: string | null
       execution_status?: string
       visibility?: 'public' | 'private'

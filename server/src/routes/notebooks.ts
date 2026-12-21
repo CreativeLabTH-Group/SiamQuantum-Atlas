@@ -8,12 +8,33 @@ import { allocateSuffixedSlug, slugify, slugSchema } from '../lib/slug'
 
 export const notebookRoutes = new Hono<AppEnv>()
 
+const COLAB_URL_PREFIX = 'https://colab.research.google.com/'
+
+function isAllowedColabUrl(value: string): boolean {
+  if (!value.startsWith(COLAB_URL_PREFIX)) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && url.hostname === 'colab.research.google.com'
+  } catch {
+    return false
+  }
+}
+
+const colabUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine(isAllowedColabUrl, {
+    message: 'colab_url must be an https URL under https://colab.research.google.com/',
+  })
+
 const createNotebookSchema = z.object({
   title: z.string().trim().min(1).max(200),
   slug: slugSchema.optional(),
   summary: z.string().trim().max(500).optional().nullable(),
   language: z.enum(['python', 'qasm', 'typescript']).default('python'),
   code_content: z.string().max(200_000).default(''),
+  colab_url: colabUrlSchema.nullable().optional(),
   dataset_id: z.number().int().positive().optional().nullable(),
   dataset_version_id: z.number().int().positive().optional().nullable(),
   benchmark_id: z.number().int().positive().optional().nullable(),
@@ -27,6 +48,7 @@ const updateNotebookSchema = z.object({
   summary: z.string().trim().max(500).nullable().optional(),
   language: z.enum(['python', 'qasm', 'typescript']).optional(),
   code_content: z.string().max(200_000).optional(),
+  colab_url: colabUrlSchema.nullable().optional(),
   output_json: z
     .union([z.string().max(500_000), z.record(z.string(), z.unknown()), z.array(z.unknown())])
     .nullable()
@@ -40,6 +62,120 @@ const updateNotebookSchema = z.object({
 const forkNotebookSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
 })
+
+interface IpynbCell {
+  cell_type: 'code' | 'markdown'
+  metadata: Record<string, unknown>
+  source: string[]
+  execution_count?: number | null
+  outputs?: unknown[]
+}
+
+function toIpynbLines(text: string): string[] {
+  if (!text) return []
+  const lines = text.split('\n')
+  return lines.map((line, idx) => (idx < lines.length - 1 ? `${line}\n` : line))
+}
+
+function kernelspecForLanguage(language: string): {
+  display_name: string
+  language: string
+  name: string
+} {
+  const norm = language.toLowerCase()
+  if (norm === 'python') {
+    return { display_name: 'Python 3', language: 'python', name: 'python3' }
+  }
+  if (norm === 'typescript') {
+    return { display_name: 'TypeScript', language: 'typescript', name: 'tslab' }
+  }
+  if (norm === 'qasm') {
+    return { display_name: 'OpenQASM', language: 'qasm', name: 'qasm' }
+  }
+  return { display_name: language, language: norm, name: norm }
+}
+
+function splitCodeIntoCells(code: string): IpynbCell[] {
+  const normalized = code.replace(/\r\n/g, '\n')
+  const markerRegex = /^# %%(?: \[([^\]]+)\])?[ \t]*$/gm
+  const matches = Array.from(normalized.matchAll(markerRegex))
+
+  if (matches.length === 0) {
+    return [
+      {
+        cell_type: 'code',
+        execution_count: null,
+        metadata: {},
+        outputs: [],
+        source: toIpynbLines(normalized),
+      },
+    ]
+  }
+
+  const cells: IpynbCell[] = []
+  const first = matches[0]
+  const leading = normalized.slice(0, first?.index ?? 0).trim()
+  if (leading) {
+    cells.push({
+      cell_type: 'code',
+      execution_count: null,
+      metadata: {},
+      outputs: [],
+      source: toIpynbLines(leading),
+    })
+  }
+
+  for (let i = 0; i < matches.length; i++) {
+    const match = matches[i]
+    if (!match) continue
+    const next = matches[i + 1]
+    const cellKind = (match[1] ?? 'code').toLowerCase()
+    const bodyStart = (match.index ?? 0) + match[0].length
+    const bodyEnd = next?.index ?? normalized.length
+    const body = normalized.slice(bodyStart, bodyEnd).replace(/^\n+/, '').replace(/\n+$/, '')
+
+    if (cellKind === 'markdown') {
+      const unwrapped = body
+        .split('\n')
+        .map((line) => line.replace(/^# ?/, ''))
+        .join('\n')
+      cells.push({
+        cell_type: 'markdown',
+        metadata: {},
+        source: toIpynbLines(unwrapped),
+      })
+    } else {
+      cells.push({
+        cell_type: 'code',
+        execution_count: null,
+        metadata: {},
+        outputs: [],
+        source: toIpynbLines(body),
+      })
+    }
+  }
+
+  return cells
+}
+
+function buildNotebookIpynb(notebook: Record<string, unknown>) {
+  const title = typeof notebook.title === 'string' ? notebook.title : ''
+  const language = typeof notebook.language === 'string' ? notebook.language : 'python'
+  const codeContent = typeof notebook.code_content === 'string' ? notebook.code_content : ''
+
+  return {
+    cells: splitCodeIntoCells(codeContent),
+    metadata: {
+      title,
+      kernelspec: kernelspecForLanguage(language),
+      language_info: {
+        name: language.toLowerCase(),
+      },
+    },
+    nbformat: 4,
+    nbformat_minor: 5,
+  }
+}
 
 type NotebookSql = ReturnType<typeof getSql>
 
@@ -113,7 +249,7 @@ notebookRoutes.get('/notebooks', async (c) => {
 
   const where = `WHERE ${conditions.join(' AND ')}`
   const rows = await sql.unsafe<Record<string, unknown>[]>(
-    `SELECT n.id, n.slug, n.owner_id, n.title, n.summary, n.language, n.execution_status,
+    `SELECT n.id, n.slug, n.owner_id, n.title, n.summary, n.language, n.execution_status, n.colab_url,
             n.dataset_id, n.dataset_version_id, n.benchmark_id, n.visibility, n.created_at, n.updated_at,
             u.display_name AS owner_name, u.avatar_url AS owner_avatar
      FROM notebooks n
@@ -164,6 +300,29 @@ notebookRoutes.get('/notebooks/:slug', async (c) => {
   })
 })
 
+notebookRoutes.get('/notebooks/:slug/ipynb', async (c) => {
+  const sql = getSql(c)
+  const user = await currentUser(c)
+  const slug = c.req.param('slug').trim()
+  const ownerId = c.req.query('owner')?.trim()
+
+  const { row, ambiguous } = await findNotebookBySlug(sql, slug, ownerId)
+  if (ambiguous) {
+    return fail(c, 409, 'notebook_slug_ambiguous', 'Multiple notebooks share this slug; pass ?owner=<user_id>.')
+  }
+  if (!row) return fail(c, 404, 'notebook_not_found', 'Notebook not found.')
+
+  const isPublic = row.visibility === 'public' && row.moderation_status === 'approved'
+  const canView = isPublic || (user && (user.role === 'admin' || user.id === row.owner_id))
+  if (!canView) return fail(c, 404, 'notebook_not_found', 'Notebook not found.')
+
+  const filename = `${slug}.ipynb`.replace(/["\r\n]/g, '')
+  return c.body(JSON.stringify(buildNotebookIpynb(row), null, 2), 200, {
+    'Content-Type': 'application/x-ipynb+json',
+    'Content-Disposition': `attachment; filename="${filename}"`,
+  })
+})
+
 notebookRoutes.post('/notebooks', async (c) => {
   const user = await requireUser(c)
   if (user instanceof Response) return user
@@ -187,11 +346,11 @@ notebookRoutes.post('/notebooks', async (c) => {
   const now = nowIso()
   const [created] = await sql<Record<string, unknown>[]>`
     INSERT INTO notebooks
-      (slug, owner_id, title, summary, language, code_content, execution_status,
+      (slug, owner_id, title, summary, language, code_content, execution_status, colab_url,
        dataset_id, dataset_version_id, benchmark_id, visibility, moderation_status, created_at, updated_at)
     VALUES
       (${slug}, ${user.id}, ${parsed.data.title}, ${parsed.data.summary ?? null}, ${parsed.data.language},
-       ${parsed.data.code_content}, 'idle', ${parsed.data.dataset_id ?? null},
+       ${parsed.data.code_content}, 'idle', ${parsed.data.colab_url ?? null}, ${parsed.data.dataset_id ?? null},
        ${parsed.data.dataset_version_id ?? null}, ${parsed.data.benchmark_id ?? null},
        ${parsed.data.visibility}, 'approved', ${now}, ${now})
     RETURNING *
@@ -213,7 +372,7 @@ notebookRoutes.post('/notebooks/:slug/queue', async (c) => {
   `
   if (!existing) return fail(c, 404, 'notebook_not_found', 'Notebook not found.')
 
-  // Mark queued for external runner; code is never executed inside Hono request path.
+  // Legacy/optional status hook: records queued state for client workflows; no external execution runner is required.
   const [updated] = await sql<Record<string, unknown>[]>`
     UPDATE notebooks
     SET execution_status = 'queued', updated_at = ${nowIso()}
@@ -263,6 +422,7 @@ notebookRoutes.patch('/notebooks/:slug', async (c) => {
         summary = ${parsed.data.summary !== undefined ? parsed.data.summary : ((existing.summary as string | null) ?? null)},
         language = ${parsed.data.language ?? (existing.language as string)},
         code_content = ${parsed.data.code_content ?? (existing.code_content as string)},
+        colab_url = ${parsed.data.colab_url !== undefined ? parsed.data.colab_url : ((existing.colab_url as string | null) ?? null)},
         output_json = ${nextOutputJson},
         execution_status = ${parsed.data.execution_status ?? (existing.execution_status as string)},
         visibility = ${parsed.data.visibility ?? (existing.visibility as string)},
@@ -330,12 +490,13 @@ notebookRoutes.post('/notebooks/:slug/fork', async (c) => {
 
   const [created] = await sql<Record<string, unknown>[]>`
     INSERT INTO notebooks
-      (slug, owner_id, title, summary, language, code_content, output_json, execution_status,
+      (slug, owner_id, title, summary, language, code_content, output_json, execution_status, colab_url,
        dataset_id, dataset_version_id, benchmark_id, visibility, moderation_status, created_at, updated_at)
     VALUES
       (${forkSlug}, ${user.id}, ${forkTitle}, ${(existing.summary as string | null) ?? null},
        ${existing.language as string}, ${existing.code_content as string},
        ${(existing.output_json as string | null) ?? null}, ${existing.execution_status as string},
+       ${(existing.colab_url as string | null) ?? null},
        ${(existing.dataset_id as number | null) ?? null}, ${(existing.dataset_version_id as number | null) ?? null},
        ${(existing.benchmark_id as number | null) ?? null}, 'public', 'approved', ${now}, ${now})
     RETURNING *

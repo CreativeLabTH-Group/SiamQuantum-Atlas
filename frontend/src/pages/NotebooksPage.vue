@@ -56,6 +56,16 @@ const { data: benchmarksData } = useBenchmarksQuery(benchmarksParams)
 
 const createMutation = useCreateNotebookMutation()
 
+function isAllowedColabUrl(value: string): boolean {
+  if (!value.startsWith('https://colab.research.google.com/')) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && url.hostname === 'colab.research.google.com'
+  } catch {
+    return false
+  }
+}
+
 const items = computed(() => notebooks.value ?? [])
 
 const filteredItems = computed(() => {
@@ -121,6 +131,7 @@ const formVisibility = ref<'public' | 'private'>('public')
 const formDatasetId = ref<string>('')
 const formBenchmarkId = ref<string>('')
 const formCodeContent = ref('# Quantum notebook\n')
+const formColabUrl = ref('')
 const formError = ref('')
 const importNotice = ref('')
 const languageTouched = ref(false)
@@ -216,6 +227,11 @@ async function handleCreateSubmit() {
     formError.value = t('Code content is required.')
     return
   }
+  const trimmedColabUrl = formColabUrl.value.trim()
+  if (trimmedColabUrl && !isAllowedColabUrl(trimmedColabUrl)) {
+    formError.value = t('Colab URL must start with https://colab.research.google.com/')
+    return
+  }
   try {
     const created = await createMutation.mutateAsync({
       title: formTitle.value.trim(),
@@ -225,6 +241,7 @@ async function handleCreateSubmit() {
       dataset_id: formDatasetId.value ? Number(formDatasetId.value) : null,
       benchmark_id: formBenchmarkId.value ? Number(formBenchmarkId.value) : null,
       code_content: formCodeContent.value,
+      colab_url: trimmedColabUrl || null,
     })
     formTitle.value = ''
     formSummary.value = ''
@@ -233,6 +250,7 @@ async function handleCreateSubmit() {
     formDatasetId.value = ''
     formBenchmarkId.value = ''
     formCodeContent.value = '# Quantum notebook\n'
+    formColabUrl.value = ''
     importNotice.value = ''
     languageTouched.value = false
     isCreateOpen.value = false
@@ -465,6 +483,20 @@ async function handleCreateSubmit() {
             type="text"
             maxlength="500"
             :placeholder="t('Brief description of the experiment or analysis')"
+            class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-secondary">
+            {{ t('Google Colab URL (optional)') }}
+          </label>
+          <input
+            v-model="formColabUrl"
+            type="text"
+            inputmode="url"
+            maxlength="2048"
+            placeholder="https://colab.research.google.com/drive/..."
             class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent"
           />
         </div>

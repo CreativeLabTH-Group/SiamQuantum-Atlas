@@ -167,8 +167,16 @@ async function findDatasetForWrite(
   if (!first) return { status: 'not_found' }
   const owned = rows.find((row) => row.owner_id === user.id)
   if (owned) return { status: 'ok', dataset: owned }
-  if (rows.length > 1 && user.role === 'admin') return { status: 'ambiguous' }
-  return { status: 'ok', dataset: first }
+  if (user.role === 'admin') {
+    if (rows.length > 1) return { status: 'ambiguous' }
+    return { status: 'ok', dataset: first }
+  }
+  const visible = rows.filter(
+    (row) => row.visibility === 'public' && row.moderation_status === 'approved'
+  )
+  const [firstVisible] = visible
+  if (!firstVisible) return { status: 'not_found' }
+  return { status: 'ok', dataset: firstVisible }
 }
 
 async function resolveDatasetSlug(

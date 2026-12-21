@@ -50,6 +50,12 @@ describe('CORS and CSRF origin enforcement', () => {
     expect(res.status).toBe(403)
     const body = (await res.json()) as any
     expect(body.error.code).toBe('csrf_origin_denied')
+    expect(res.headers.get('access-control-allow-origin')).toBeNull()
+
+    const corsRes = await app.request('/api/auth/me', {
+      headers: { Origin: 'https://evil.example' },
+    })
+    expect(corsRes.headers.get('access-control-allow-origin')).toBeNull()
   })
 
   it('allows same-origin HTTPS requests in production', async () => {
@@ -84,6 +90,52 @@ describe('CORS and CSRF origin enforcement', () => {
       { APP_ENV: 'production', ALLOWED_ORIGINS: 'https://app.atlas.example, https://other.example' }
     )
     expect(res.status).toBe(401)
+    expect(res.headers.get('access-control-allow-origin')).toBe('https://app.atlas.example')
+
+    const corsRes = await app.request(
+      'https://api.atlas.example/api/auth/me',
+      { headers: { Origin: 'https://other.example' } },
+      { APP_ENV: 'production', ALLOWED_ORIGINS: 'https://app.atlas.example, https://other.example' }
+    )
+    expect(corsRes.status).toBe(200)
+    expect(corsRes.headers.get('access-control-allow-origin')).toBe('https://other.example')
+  })
+
+  it('allows APP_URL origin in production for CORS and mutating requests', async () => {
+    const res = await app.request(
+      'https://api.atlas.example/api/auth/local/login',
+      {
+        method: 'POST',
+        headers: { ...json, Origin: 'https://atlas.example.com' },
+        body: loginBody,
+      },
+      { APP_ENV: 'production', APP_URL: 'https://atlas.example.com/app/welcome' }
+    )
+    expect(res.status).toBe(401)
+    expect(res.headers.get('access-control-allow-origin')).toBe('https://atlas.example.com')
+
+    const corsRes = await app.request(
+      'https://api.atlas.example/api/auth/me',
+      { headers: { Origin: 'https://atlas.example.com' } },
+      { APP_ENV: 'production', APP_URL: 'https://atlas.example.com/app/welcome' }
+    )
+    expect(corsRes.status).toBe(200)
+    expect(corsRes.headers.get('access-control-allow-origin')).toBe('https://atlas.example.com')
+  })
+
+  it('ignores invalid APP_URL values in production', async () => {
+    const res = await app.request(
+      'https://api.atlas.example/api/auth/local/login',
+      {
+        method: 'POST',
+        headers: { ...json, Origin: 'https://atlas.example.com' },
+        body: loginBody,
+      },
+      { APP_ENV: 'production', APP_URL: 'not a valid url' }
+    )
+    expect(res.status).toBe(403)
+    expect(((await res.json()) as any).error.code).toBe('csrf_origin_denied')
+    expect(res.headers.get('access-control-allow-origin')).toBeNull()
   })
 
   it('does not allow localhost defaults in production unless same-origin', async () => {

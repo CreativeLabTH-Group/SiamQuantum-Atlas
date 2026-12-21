@@ -83,6 +83,7 @@ export function ensureSqliteSchema(db: Database): void {
     ['local_users', 'focus', 'TEXT'],
     ['local_users', 'citation', 'TEXT'],
     ['local_submitted_data', 'province_code', 'TEXT'],
+    ['notebooks', 'colab_url', 'TEXT'],
   ]
 
   for (const [table, column, type] of columns) {

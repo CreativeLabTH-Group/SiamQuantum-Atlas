@@ -61,6 +61,16 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback
 }
 
+function isAllowedColabUrl(value: string): boolean {
+  if (!value.startsWith('https://colab.research.google.com/')) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && url.hostname === 'colab.research.google.com'
+  } catch {
+    return false
+  }
+}
+
 const route = useRoute()
 const router = useRouter()
 const slug = computed(() => String(route.params.slug ?? ''))
@@ -110,6 +120,7 @@ const editTitle = ref('')
 const editSummary = ref('')
 const editLanguage = ref<'python' | 'qasm' | 'typescript'>('python')
 const editVisibility = ref<'public' | 'private'>('public')
+const editColabUrl = ref('')
 const editCode = ref('')
 const editError = ref('')
 const codeTextareaRef = ref<HTMLTextAreaElement | null>(null)
@@ -176,6 +187,7 @@ watch(
       editSummary.value = nb.summary ?? ''
       editLanguage.value = nb.language
       editVisibility.value = nb.visibility
+      editColabUrl.value = nb.colab_url ?? ''
       editCode.value = nb.code_content ?? ''
     }
   },
@@ -265,6 +277,7 @@ function enterEditMode() {
   editSummary.value = notebook.value.summary ?? ''
   editLanguage.value = notebook.value.language
   editVisibility.value = notebook.value.visibility
+  editColabUrl.value = notebook.value.colab_url ?? ''
   editCode.value = notebook.value.code_content ?? ''
   editError.value = ''
   confirmDelete.value = false
@@ -330,6 +343,11 @@ async function handleSaveEdit() {
     editError.value = t('Code content is required.')
     return
   }
+  const trimmedColabUrl = editColabUrl.value.trim()
+  if (trimmedColabUrl && !isAllowedColabUrl(trimmedColabUrl)) {
+    editError.value = t('Colab URL must start with https://colab.research.google.com/')
+    return
+  }
   try {
     await updateMutation.mutateAsync({
       slug: notebook.value.slug,
@@ -338,6 +356,7 @@ async function handleSaveEdit() {
       language: editLanguage.value,
       visibility: editVisibility.value,
       code_content: editCode.value,
+      colab_url: trimmedColabUrl || null,
     })
     isEditing.value = false
   } catch (err: unknown) {
@@ -392,9 +411,18 @@ function handleDownloadIpynb() {
 
 function handleOpenInColab() {
   if (!notebook.value) return
+  const colabUrl = notebook.value.colab_url?.trim()
+  if (colabUrl) {
+    window.open(colabUrl, '_blank', 'noopener,noreferrer')
+    return
+  }
   handleDownloadIpynb()
+  window.open(COLAB_CREATE_URL, '_blank', 'noopener,noreferrer')
+  const filename = `${notebook.value.slug || 'notebook'}.ipynb`
   showColabNotice(
-    t('Downloaded .ipynb — upload it in Google Colab (File → Upload notebook) to run.')
+    t('Downloaded {filename} — upload it in Google Colab (File → Upload notebook) to run.', {
+      filename,
+    })
   )
 }
 
@@ -490,8 +518,18 @@ function imageSrc(raw: string): string {
     >
       <template #actions>
         <Button
-          v-if="isPythonNotebook"
           variant="primary"
+          size="sm"
+          class="rounded-full"
+          @click="handleOpenInColab"
+        >
+          <ExternalLink class="h-3.5 w-3.5" />
+          {{ t('Open in Colab') }}
+        </Button>
+
+        <Button
+          v-if="isPythonNotebook"
+          variant="secondary"
           size="sm"
           class="rounded-full"
           :disabled="isRunning"
@@ -511,17 +549,6 @@ function imageSrc(raw: string): string {
           <Download class="h-3.5 w-3.5" />
           {{ t('Download .ipynb') }}
         </Button>
-
-        <a
-          :href="COLAB_CREATE_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex h-9 items-center justify-center gap-2 rounded-full border border-subtle bg-surface-card px-4 py-1.5 text-[13px] font-medium text-primary no-underline transition-colors hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-accent/40"
-          @click="handleOpenInColab"
-        >
-          <ExternalLink class="h-3.5 w-3.5" />
-          {{ t('Open in Colab') }}
-        </a>
 
         <Button
           v-if="authUser && !isOwner"
@@ -635,14 +662,10 @@ function imageSrc(raw: string): string {
           >
             <div class="space-y-3 text-sm text-secondary">
               <p class="m-0">
-                {{
-                  isPythonNotebook
-                    ? t('Python notebooks execute directly in your browser via WebAssembly (Pyodide), or can be exported as .ipynb for Google Colab.')
-                    : t('Export this notebook as .ipynb to run or inspect in an external environment.')
-                }}
+                {{ t('Google Colab is the primary runtime for SiamQuantum Atlas notebooks. Export this notebook as .ipynb or link a saved Google Colab URL to run it there.') }}
               </p>
               <p class="m-0 text-xs text-muted">
-                {{ t('Open in Colab downloads the .ipynb file and opens Google Colab — upload the downloaded file there to run Qiskit, PennyLane, or GPU workloads.') }}
+                {{ t('Browser preview uses Pyodide (WebAssembly) for lightweight Python checks only; use Google Colab for Qiskit, PennyLane, or GPU workloads.') }}
               </p>
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <Button variant="secondary" size="sm" class="rounded-full" @click="handleTabChange('code')">
@@ -708,6 +731,20 @@ function imageSrc(raw: string): string {
                   v-model="editSummary"
                   type="text"
                   maxlength="500"
+                  class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="mb-1.5 block text-xs font-medium text-secondary">
+                  {{ t('Google Colab URL (optional)') }}
+                </label>
+                <input
+                  v-model="editColabUrl"
+                  type="text"
+                  inputmode="url"
+                  maxlength="2048"
+                  placeholder="https://colab.research.google.com/drive/..."
                   class="h-10 w-full rounded-sm border border-subtle bg-page px-3.5 text-base md:text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
                 />
               </div>

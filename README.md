@@ -107,7 +107,7 @@ Errors return `{ "ok": false, "data": null, "error": { "code": "...", "message":
 
 - **Datasets**: `GET /api/datasets`, `GET /api/datasets/:slug`, `POST /api/datasets` (auth), `POST /api/datasets/:slug/versions` (owner/admin multipart `file` + `version_tag` `vMAJOR.MINOR.PATCH`), `GET /api/datasets/:slug/versions/:tag/download` (SHA-256 verified stream).
 - **Benchmarks & Leaderboards**: `GET /api/benchmarks`, `GET /api/benchmarks/:slug`, `GET /api/benchmarks/:slug/participation`, `POST /api/benchmarks/:slug/join` (auth), `POST /api/benchmarks` (admin), `POST /api/benchmarks/:slug/submissions` (auth multipart `file` + `title`), `GET /api/benchmarks/:slug/leaderboard`, `GET /api/leaderboards/researchers`.
-- **Notebooks**: `GET /api/notebooks`, `GET /api/notebooks/:slug`, `POST /api/notebooks` (auth), `POST /api/notebooks/:slug/queue` (auth owner; queues for external runner — see `docs/NOTEBOOK_EXECUTION_CONTRACT.md`).
+- **Notebooks**: `GET /api/notebooks`, `GET /api/notebooks/:slug`, `GET /api/notebooks/:slug/ipynb` (nbformat v4 `.ipynb` download with the same visibility rules), `POST /api/notebooks` (auth; optional validated `colab_url` under `https://colab.research.google.com/`), `PATCH/DELETE /api/notebooks/:slug` (owner/admin), `POST /api/notebooks/:slug/fork` (auth), `POST /api/notebooks/:slug/queue` (auth owner; legacy/optional status hook). Google Colab is the primary runtime, browser Pyodide is the lightweight Python preview, and the execution model is documented in `docs/NOTEBOOK_EXECUTION_CONTRACT.md`.
 - **Discussions**: `GET /api/discussions?target_type=dataset|benchmark&target_id=<id>`, `POST /api/discussions` (auth), `POST /api/discussions/:id/replies` (auth), `PATCH /api/discussions/:id` (author), `PATCH /api/discussions/replies/:id` (author), `PATCH /api/admin/discussions/:id/moderate` (admin), `PATCH /api/admin/discussion-replies/:id/moderate` (admin).
 - **Teams**: `GET /api/teams/mine` (auth), `POST /api/teams` (auth), `POST /api/teams/:id/invite` (owner), `POST /api/teams/:id/respond` (auth), `POST /api/teams/:id/leave` (auth member).
 - **Models**: `GET /api/models`, `GET /api/models/:slug`, `POST /api/models` (auth), `POST /api/models/:slug/versions` (owner multipart `file` + `version_tag` `vMAJOR.MINOR.PATCH`), `GET /api/models/:slug/versions/:tag/download` (SHA-256 verified stream).
@@ -115,5 +115,14 @@ Errors return `{ "ok": false, "data": null, "error": { "code": "...", "message":
 - **Rankings & Medals**: `GET /api/leaderboards/researchers`, `GET /api/rankings/users`, `POST /api/admin/medals/sync` (admin).
 - **Notifications**: `GET /api/notifications` (auth), `PATCH /api/notifications/:id/read` (auth), `POST /api/notifications/read-all` (auth).
 - **Profiles & Moderation**: `GET /api/researchers/:id`, `GET/PATCH /api/admin/datasets`, `GET/PATCH /api/admin/benchmarks`, `GET/PATCH /api/admin/benchmark-submissions`.
-- **Dataset Moderation Default**: `DATASET_MODERATION_DEFAULT` (`approved` | `pending`, default `approved`) controls the initial `moderation_status` assigned to newly created datasets in `POST /api/datasets`.
 - **D1 / R2 vs Local Fallback**: Production uses Cloudflare D1 (`DB`) and R2 (`STORAGE`); local Bun development uses `SQLITE_PATH` and `STORAGE_LOCAL_PATH` (`server/src/lib/storage.ts`).
+
+### Dataset moderation default (production decision: Option B)
+
+**Production decision: Option B** — new datasets are `approved` by default, so submissions publish immediately. Operators must explicitly opt into pre-publication review by setting:
+
+```env
+DATASET_MODERATION_DEFAULT=pending
+```
+
+`server/src/routes/datasets.ts` already implements this default (`approved` unless `DATASET_MODERATION_DEFAULT=pending`); no code behavior change is needed.

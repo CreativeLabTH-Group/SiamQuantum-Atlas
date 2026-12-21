@@ -25,6 +25,7 @@ import type { AppEnv } from './db/client'
 
 type OriginEnv = {
   ALLOWED_ORIGINS?: string
+  APP_URL?: string
   APP_ENV?: string
   NODE_ENV?: string
 }
@@ -40,13 +41,30 @@ function isProductionEnv(env?: OriginEnv): boolean {
   )
 }
 
+function normalizeOrigin(value: string | undefined | null): string | null {
+  const trimmed = value?.trim()
+  if (!trimmed) return null
+  try {
+    const url = new URL(trimmed)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    return url.origin
+  } catch {
+    return null
+  }
+}
+
 function getAllowedOrigins(env?: OriginEnv): string[] {
+  const origins = new Set<string>()
   const raw: string | undefined = env?.ALLOWED_ORIGINS ?? process.env.ALLOWED_ORIGINS
-  if (!raw || !raw.trim()) return []
-  return raw
-    .split(',')
-    .map((origin: string) => origin.trim())
-    .filter(Boolean)
+  if (raw) {
+    for (const entry of raw.split(',')) {
+      const origin = normalizeOrigin(entry)
+      if (origin) origins.add(origin)
+    }
+  }
+  const appUrl = normalizeOrigin(env?.APP_URL ?? process.env.APP_URL)
+  if (appUrl) origins.add(appUrl)
+  return [...origins]
 }
 
 function requestOriginFrom(url: string): string | null {

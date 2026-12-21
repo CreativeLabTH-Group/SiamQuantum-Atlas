@@ -236,6 +236,7 @@ describe('SiamQuantum Hono API', () => {
       '0010_api_tokens.sql',
       '0011_benchmark_suite.sql',
       '0012_password_reset_tokens.sql',
+      '0013_notebook_colab_url.sql',
     ])
 
     const tables = database
@@ -2432,6 +2433,147 @@ measure q[1] -> c[1];`
     expect(delRes.status).toBe(200)
     expect(((await delRes.json()) as any).data).toEqual({ deleted: true, slug: privNb.slug })
     expect((await app.request(`/api/notebooks/${privNb.slug}`, { headers: { Cookie: alice.cookie } })).status).toBe(404)
+  })
+
+  it('supports notebook colab_url validation and .ipynb export with visibility guards', async () => {
+    const admin = await registerUser('nb-colab-admin')
+    database.run("UPDATE local_users SET role = 'admin' WHERE id = ?", [admin.userId])
+    const alice = await registerUser('nb-colab-alice')
+    const bob = await registerUser('nb-colab-bob')
+
+    const colabUrl = 'https://colab.research.google.com/drive/abc123'
+    const codeContent = 'print("hello from ipynb")\n# %% [markdown]\n# Title\n# %%\nprint("second cell")'
+
+    for (const invalid of [
+      'https://example.com/notebook.ipynb',
+      'http://colab.research.google.com/drive/abc123',
+      'https://colab.research.google.com.evil.test/drive/abc123',
+    ]) {
+      const invalidRes = await app.request('/api/notebooks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+        body: JSON.stringify({
+          title: 'Invalid Colab URL',
+          language: 'python',
+          code_content: 'print("nope")',
+          colab_url: invalid,
+        }),
+      })
+      expect(invalidRes.status).toBe(422)
+      expect(((await invalidRes.json()) as any).error.code).toBe('notebook_invalid')
+    }
+
+    const createRes = await app.request('/api/notebooks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({
+        title: 'Colab Export Notebook',
+        summary: 'Runs in Google Colab',
+        language: 'python',
+        code_content: codeContent,
+        visibility: 'public',
+        colab_url: `  ${colabUrl}  `,
+      }),
+    })
+    expect(createRes.status).toBe(201)
+    const pubNb = ((await createRes.json()) as any).data.notebook
+    expect(pubNb.colab_url).toBe(colabUrl)
+
+    const detailRes = await app.request(`/api/notebooks/${pubNb.slug}`)
+    expect(detailRes.status).toBe(200)
+    expect(((await detailRes.json()) as any).data.notebook.colab_url).toBe(colabUrl)
+
+    const listRes = await app.request(`/api/notebooks?q=${encodeURIComponent('Colab Export Notebook')}`)
+    expect(listRes.status).toBe(200)
+    const listed = ((await listRes.json()) as any).data.items.find((item: any) => item.slug === pubNb.slug)
+    expect(listed).toBeTruthy()
+    expect(listed.colab_url).toBe(colabUrl)
+
+    const badPatchRes = await app.request(`/api/notebooks/${pubNb.slug}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ colab_url: 'https://evil.example/colab' }),
+    })
+    expect(badPatchRes.status).toBe(422)
+    expect(((await badPatchRes.json()) as any).error.code).toBe('notebook_invalid')
+
+    const updatedColabUrl = 'https://colab.research.google.com/github/example/demo/blob/main/notebook.ipynb'
+    const patchRes = await app.request(`/api/notebooks/${pubNb.slug}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ colab_url: ` ${updatedColabUrl} ` }),
+    })
+    expect(patchRes.status).toBe(200)
+    expect(((await patchRes.json()) as any).data.notebook.colab_url).toBe(updatedColabUrl)
+
+    const clearRes = await app.request(`/api/notebooks/${pubNb.slug}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ colab_url: null }),
+    })
+    expect(clearRes.status).toBe(200)
+    expect(((await clearRes.json()) as any).data.notebook.colab_url).toBeNull()
+
+    const restoreRes = await app.request(`/api/notebooks/${pubNb.slug}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({ colab_url: updatedColabUrl }),
+    })
+    expect(restoreRes.status).toBe(200)
+
+    const forkRes = await app.request(`/api/notebooks/${pubNb.slug}/fork`, {
+      method: 'POST',
+      headers: { Cookie: bob.cookie },
+    })
+    expect(forkRes.status).toBe(201)
+    expect(((await forkRes.json()) as any).data.notebook.colab_url).toBe(updatedColabUrl)
+
+    const ipynbRes = await app.request(`/api/notebooks/${pubNb.slug}/ipynb`)
+    expect(ipynbRes.status).toBe(200)
+    expect(ipynbRes.headers.get('content-type')).toContain('application/x-ipynb+json')
+    expect(ipynbRes.headers.get('content-disposition')).toBe(
+      `attachment; filename="${pubNb.slug}.ipynb"`
+    )
+    const ipynb = (await ipynbRes.json()) as any
+    expect(ipynb.nbformat).toBe(4)
+    expect(Array.isArray(ipynb.cells)).toBe(true)
+    expect(ipynb.cells.length).toBeGreaterThanOrEqual(1)
+    expect(ipynb.metadata.title).toBe('Colab Export Notebook')
+    expect(ipynb.metadata.kernelspec.name).toBe('python3')
+    expect(ipynb.metadata.language_info.name).toBe('python')
+    const codeCells = ipynb.cells.filter((cell: any) => cell.cell_type === 'code')
+    expect(codeCells.length).toBeGreaterThanOrEqual(1)
+    const joinedSources = ipynb.cells
+      .map((cell: any) => (Array.isArray(cell.source) ? cell.source.join('') : String(cell.source)))
+      .join('\n')
+    expect(joinedSources).toContain('print("hello from ipynb")')
+    expect(joinedSources).toContain('print("second cell")')
+    expect(ipynb.cells.some((cell: any) => cell.cell_type === 'markdown')).toBe(true)
+
+    const privateRes = await app.request('/api/notebooks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+      body: JSON.stringify({
+        title: 'Private Colab Notebook',
+        language: 'python',
+        code_content: 'print("secret")',
+        visibility: 'private',
+        colab_url: colabUrl,
+      }),
+    })
+    expect(privateRes.status).toBe(201)
+    const privNb = ((await privateRes.json()) as any).data.notebook
+
+    expect((await app.request(`/api/notebooks/${privNb.slug}/ipynb`)).status).toBe(404)
+    expect(
+      (await app.request(`/api/notebooks/${privNb.slug}/ipynb`, { headers: { Cookie: bob.cookie } })).status
+    ).toBe(404)
+    expect(
+      (await app.request(`/api/notebooks/${privNb.slug}/ipynb`, { headers: { Cookie: alice.cookie } })).status
+    ).toBe(200)
+    expect(
+      (await app.request(`/api/notebooks/${privNb.slug}/ipynb`, { headers: { Cookie: admin.cookie } })).status
+    ).toBe(200)
   })
 
   it('supports teams/mine members without PII, invite by email/display_name/user_id with /teams link, and owner-guarded PATCH/DELETE', async () => {

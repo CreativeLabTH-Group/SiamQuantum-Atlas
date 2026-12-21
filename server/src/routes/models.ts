@@ -2,7 +2,13 @@ import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import { getSql, type AppEnv } from '../db/client'
 import { currentUser, requireScope, requireUser, type LocalUser } from '../lib/auth'
-import { MAX_ARTIFACT_BYTES, contentTypeForArtifact, safeFileName, sha256Hex } from '../lib/artifacts'
+import {
+  MAX_ARTIFACT_BYTES,
+  contentTypeForArtifact,
+  isAllowedModelArtifact,
+  safeFileName,
+  sha256Hex,
+} from '../lib/artifacts'
 import { fail, intParam, nowIso, ok } from '../lib/http'
 import { compareSemver, pickLatestSemver, versionTagSchema } from '../lib/semver'
 import { allocateSuffixedSlug, slugify, slugSchema } from '../lib/slug'
@@ -143,14 +149,32 @@ modelRoutes.post('/models/:slug/versions', async (c) => {
 
   const sql = getSql(c)
   const slug = c.req.param('slug').trim()
-  const [model] = await sql<{ id: number; owner_id: string }[]>`
-    SELECT id, owner_id FROM models WHERE slug = ${slug} AND owner_id = ${user.id} LIMIT 1
-  `
+  const ownerId = c.req.query('owner')?.trim()
+  const rows = ownerId
+    ? await sql<ModelWriteRow[]>`
+        SELECT * FROM models WHERE slug = ${slug} AND owner_id = ${ownerId} LIMIT 1
+      `
+    : await sql<ModelWriteRow[]>`SELECT * FROM models WHERE slug = ${slug} ORDER BY id ASC`
+
+  let model = rows.find((row) => row.owner_id === user.id)
   if (!model) {
-    const [anyModel] = await sql<{ id: number }[]>`SELECT id FROM models WHERE slug = ${slug} LIMIT 1`
-    if (anyModel && user.role !== 'admin') return fail(c, 403, 'model_forbidden', 'Only the owner can publish versions.')
-    return fail(c, 404, 'model_not_found', 'Model not found.')
+    if (user.role === 'admin') {
+      if (rows.length > 1) {
+        return fail(c, 409, 'model_slug_ambiguous', 'Multiple models share this slug; pass ?owner=<user_id>.')
+      }
+      model = rows[0]
+    } else {
+      const visible = rows.filter(
+        (row) => row.visibility === 'public' && row.moderation_status === 'approved'
+      )
+      if (visible.length === 0) return fail(c, 404, 'model_not_found', 'Model not found.')
+      if (visible.length > 1) {
+        return fail(c, 409, 'model_slug_ambiguous', 'Multiple models share this slug; pass ?owner=<user_id>.')
+      }
+      return fail(c, 403, 'model_forbidden', 'Only the owner can publish versions.')
+    }
   }
+  if (!model) return fail(c, 404, 'model_not_found', 'Model not found.')
 
   const body = await c.req.parseBody()
   const parsedTag = versionTagSchema.safeParse(typeof body.version_tag === 'string' ? body.version_tag : '')
@@ -159,6 +183,14 @@ modelRoutes.post('/models/:slug/versions', async (c) => {
   const file = body.file
   if (!(file instanceof File) || file.size <= 0 || file.size > MAX_ARTIFACT_BYTES) {
     return fail(c, 422, 'model_file_invalid', 'A non-empty model artifact file (<= 50MB) is required.')
+  }
+  if (!isAllowedModelArtifact(file.name)) {
+    return fail(
+      c,
+      400,
+      'model_file_type_invalid',
+      'Artifact must have a supported model file extension.'
+    )
   }
 
   const [dup] = await sql<{ id: number }[]>`
@@ -215,6 +247,7 @@ type ModelWriteRow = {
   task_type: string
   license: string
   visibility: string
+  moderation_status: string
 }
 
 async function loadModelForWrite(c: Context<AppEnv>, user: LocalUser) {
@@ -224,17 +257,29 @@ async function loadModelForWrite(c: Context<AppEnv>, user: LocalUser) {
   const rows = ownerId
     ? await sql<ModelWriteRow[]>`SELECT * FROM models WHERE slug = ${slug} AND owner_id = ${ownerId} LIMIT 1`
     : await sql<ModelWriteRow[]>`SELECT * FROM models WHERE slug = ${slug} ORDER BY id ASC`
-  const model = rows.find((row) => row.owner_id === user.id) ?? (rows.length === 1 ? rows[0] : undefined)
-  if (!model) {
+
+  const owned = rows.find((row) => row.owner_id === user.id)
+  if (owned) return { model: owned }
+
+  if (user.role === 'admin') {
     if (rows.length > 1) {
       return { error: fail(c, 409, 'model_slug_ambiguous', 'Multiple models share this slug; pass ?owner=<user_id>.') }
     }
+    const model = rows[0]
+    if (!model) return { error: fail(c, 404, 'model_not_found', 'Model not found.') }
+    return { model }
+  }
+
+  const visible = rows.filter(
+    (row) => row.visibility === 'public' && row.moderation_status === 'approved'
+  )
+  if (visible.length === 0) {
     return { error: fail(c, 404, 'model_not_found', 'Model not found.') }
   }
-  if (model.owner_id !== user.id && user.role !== 'admin') {
-    return { error: fail(c, 403, 'model_forbidden', 'Only the owner can modify this model.') }
+  if (visible.length > 1) {
+    return { error: fail(c, 409, 'model_slug_ambiguous', 'Multiple models share this slug; pass ?owner=<user_id>.') }
   }
-  return { model }
+  return { error: fail(c, 403, 'model_forbidden', 'Only the owner can modify this model.') }
 }
 
 modelRoutes.patch('/models/:slug', async (c) => {

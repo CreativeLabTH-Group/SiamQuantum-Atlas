@@ -101,7 +101,7 @@ describe('dataset PATCH/DELETE', () => {
       [owner.userId, id, id, now, now]
     )
 
-    expect((await app.request('/api/datasets/patchable', json(other.cookie, 'DELETE'))).status).toBe(403)
+    expect((await app.request('/api/datasets/patchable', json(other.cookie, 'DELETE'))).status).toBe(404)
     expect((await app.request('/api/datasets/patchable', json(admin.cookie, 'DELETE'))).status).toBe(200)
     expect(database.query('SELECT COUNT(*) AS n FROM dataset_versions WHERE dataset_id = ?').get(id)).toEqual({ n: 0 })
     expect(database.query("SELECT dataset_id, dataset_version_id FROM benchmarks WHERE slug = 'bm-del'").get()).toEqual({
