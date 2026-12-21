@@ -33,13 +33,58 @@ export interface QualityAssessment {
   rejectionReason: string | null
 }
 
+export type CredibilityTier = 1 | 2 | 3
+export type CredibilityTierKey = 'institutional' | 'verified_media' | 'community'
+
+export interface CredibilityClassification {
+  tier: CredibilityTier
+  tierKey: CredibilityTierKey
+  reason: string
+}
+
 export const MIN_PUBLIC_CONFIDENCE = 0.7
 export const MIN_AI_CONFIDENCE = 0.75
-export const MIN_YOUTUBE_VIEWS = 50
+export const MIN_YOUTUBE_VIEWS = 1000
 export const HEURISTIC_FALLBACK_CONFIDENCE = 0.45
 
+export const INSTITUTIONAL_DOMAINS = [
+  '.ac.th',
+  '.edu',
+  '.go.th',
+  '.or.th',
+  'arxiv.org',
+  'ieee.org',
+  'nature.com',
+  'aps.org',
+  'sciencedirect.com',
+  'springer.com',
+  'openalex.org',
+  'nist.gov',
+  'ibm.com',
+  'research.google',
+  'sq2.chula.ac.th',
+] as const
+
+export const VERIFIED_MEDIA_DOMAINS = [
+  'blognone.com',
+  'techsauce.co',
+  'thaipbs.or.th',
+  'tnnthailand.com',
+  'thestandard.co',
+  'matichon.co.th',
+  'prachachat.net',
+  'reuters.com',
+  'bloomberg.com',
+  'nikkei.com',
+  'bbc.com',
+  'theguardian.com',
+] as const
+
 export const YOUTUBE_ALLOWLIST_RE =
-  /(?:university|มหาวิทยาลัย|สถาบัน|วิทยาลัย|\bschool\b|\bcollege\b|\bacademy\b|institute|laborator(?:y|ies)|\bresearch\b|วิทยาศาสตร์|ฟิสิกส์|\bnsm\b|nsmthailand|nstda|\bnst\b|chula|จุฬา|มทส|\brmut|ราชมงคล|thai pbs|ไทยพีบีเอส|\btnn\b|ch7hd|ช่อง\s*7|techsauce|beartai|bt brief|the secret sauce|if channel|set thailand|quantum technology foundation|thailand national cyber academy|techtalk thai|\baiat\b|\bnongkem\b|one to many|the projectile|curiosity channel|sarakadee|สมาคมโปรแกรมเมอร์ไทย|thepa|\bswu\b|matichon|prachachat|blognone|reuters|\bbbc\b|\bcnn\b|bloomberg|nikkei|guardian|associated press|ieee|nature|arxiv|siam\s*quantum|siamquantum|\bmit\b|stanford|harvard|oxford|cambridge|\bibm\b|google quantum|\bnist\b)/iu
+  /(?:university|มหาวิทยาลัย|สถาบัน|วิทยาลัย|\bschool\b|\bcollege\b|\bacademy\b|institute|laborator(?:y|ies)|\bresearch\b|วิทยาศาสตร์|ฟิสิกส์|\bnsm\b|nsmthailand|nstda|\bnst\b|chula|จุฬา|มทส|\brmut|ราชมงคล|thai pbs|ไทยพีบีเอส|\btnn\b|tnnthailand|ch7hd|ช่อง\s*7|techsauce|beartai|bt brief|the secret sauce|the\s*standard|thestandard|if channel|set thailand|quantum technology foundation|thailand national cyber academy|techtalk thai|\baiat\b|\bnongkem\b|one to many|the projectile|curiosity channel|sarakadee|สมาคมโปรแกรมเมอร์ไทย|thepa|\bswu\b|matichon|prachachat|blognone|reuters|\bbbc\b|\bcnn\b|bloomberg|nikkei|guardian|associated press|ieee|nature|arxiv|siam\s*quantum|siamquantum|\bmit\b|stanford|harvard|oxford|cambridge|\bibm\b|google quantum|\bnist\b)/iu
+
+export const INSTITUTIONAL_CHANNEL_RE =
+  /(?:university|มหาวิทยาลัย|สถาบัน|วิทยาลัย|\bschool\b|\bcollege\b|\bacademy\b|institute|laborator(?:y|ies)|\bresearch\b|วิทยาศาสตร์|ฟิสิกส์|\bnsm\b|nsmthailand|nstda|\bnst\b|chula|จุฬา|มทส|\brmut|ราชมงคล|quantum technology foundation|thailand national cyber academy|siam\s*quantum|siamquantum|\bswu\b|\bieee\b|\barxiv\b|\bmit\b|stanford|harvard|oxford|cambridge|\bibm\b|google quantum|\bnist\b)/iu
 
 const CRYPTO_RE =
   /(?:\bbitcoin\b|\bbtc\b|\bethereum\b|\bsatoshi\b|\bcrypto(?:currency)?\b|\baltcoin\b|\bbinance\b|\bbitkub\b|\bcoinbase\b|\bblockchain\b|\bweb3\b|\bnft\b|\bdefi\b|\bstablecoin\b|\bairdrop\b|\bhodl\b|\bmining\b|\bminer\b|บิตคอยน์|บิตคอย|คริปโต|คริปโตเคอเรนซี|สกุลเงินดิจิทัล|ขุดเหมือง|กระเป๋าเงินดิจิทัล|เหรียญดิจิทัล|binance|bitkub)/iu
@@ -58,10 +103,19 @@ const SCIFI_SPECULATIVE_CONTEXT_RE =
   /(?:movie|film|trailer|episode|anime|manga|cartoon|entertainment|game|gaming|fantasy|adventure|story|เรื่องเล่า|นิยาย|การ์ตูน|อนิเมะ|บันเทิง|หนัง|ชม|ฟัง|นอนฟัง|นั่งฟัง|รีวิว|review|XenoFeels|Dark spoil|SoloKrub)/iu
 
 const SPAM_CLICKBAIT_RE =
-  /(?:#(?:viral|fyp|foryou|trending|ad|sponsored|promo|giveaway|crypto|bitcoin|binance|bitkub|pgslot|slot|casino|gambling|หวย|ดูดวง)\b|ดูดวง|หวย|เลขเด็ด|โชคลาภ|เสี่ยงโชค|pgslot|สล็อต|คาสิโน|บาคาร่า|เว็บพนัน|พนัน|เดิมพัน|แจกฟรี|ฟรีเครดิต|โปรโมชั่น|ลดราคา|ขายของ|ลิงก์ในไบโอ|กดลิงก์|สมัครเลย|กดติดตาม|ติดตามชม|ติดตามได้เลย|subscribe|giveaway|promo code|casino|slot machine|gambling|betting|forex|binary option|airdrop|pump and dump|\baffiliate\b|\bsponsor(?:ed)?\b|โฆษณา|คุณไม่มีทางเชื่อ|สุดสยอง|ห้ามพลาด|คลิกเลย|มนุษย์เสือก|แหกทุกกฎ|กลายพันธุ์|สยอง|สยิว|สะพรึง|shocking|unbelievable|you won't believe|insane|game over|exposed|secret revealed|\bobsess(?:ed)?\b)/iu
+  /(?:#(?:viral|fyp|foryou|trending|ad|sponsored|promo|giveaway|crypto|bitcoin|binance|bitkub|pgslot|slot|casino|gambling|หวย|ดูดวง)\b|ดูดวง|หวย|เลขเด็ด|โชคลาภ|เสี่ยงโชค|pgslot|สล็อต|คาสิโน|บาคาร่า|เว็บพนัน|พนัน|เดิมพัน|แจกฟรี|ฟรีเครดิต|โปรโมชั่น|ลดราคา|ขายของ|ลิงก์ในไบโอ|กดลิงก์|สมัครเลย|กดติดตาม|ติดตามชม|ติดตามได้เลย|subscribe|giveaway|promo code|casino|slot machine|gambling|betting|forex|binary option|airdrop|pump and dump|\baffiliate\b|\bsponsor(?:ed)?\b|โฆษณา|คุณไม่มีทางเชื่อ|สุดสยอง|ห้ามพลาด|คลิกเลย|มนุษย์เสือก|แหกทุกกฎ|กลายพันธุ์|สยอง|สยิว|สะพรึง|shocking|unbelievable|you won't believe|insane|game over|exposed|secret revealed|\bobsess(?:ed)?\b|(?:แฮก|แฮ็ก)(?:ได้)?\s*ใน\s*(?:\d+|[๐-๙]+|[xX]+)\s*(?:วินาที|นาที)|hack(?:s|ed)?\s+(?:in|within)\s+(?:\d+|[xX]+)\s+(?:seconds?|minutes?))/iu
+
+const CRYPTO_SENSATIONAL_RE =
+  /(?:(?:\bbitcoin\b|\bbtc\b|\bethereum\b|\bcrypto(?:currency)?\b|\baltcoin\b|บิตคอยน์?|บิทคอยน์?|คริปโต(?:เคอเรนซี)?|เหรียญดิจิทัล).{0,60}(?:\bprice\b|ราคา|ตาย|\bdead\b|\bdie[ds]?\b|\bcrash(?:es|ed)?\b|\bcollapse[sd]?\b|พัง|ล่ม|ร่วง|ดิ่ง|ทุบ|พุ่ง|millionaire|รวย|กำไร|ขาดทุน|\bpump\b|\bdump\b|\bhack(?:ed|s)?\b|แฮก|แฮ็ก)|(?:\bprice\b|ราคา|ตาย|\bdead\b|\bdie[ds]?\b|\bcrash(?:es|ed)?\b|\bcollapse[sd]?\b|พัง|ล่ม|ร่วง|ดิ่ง|ทุบ|พุ่ง|millionaire|\bpump\b|\bdump\b|\bhack(?:ed|s)?\b|แฮก|แฮ็ก).{0,60}(?:\bbitcoin\b|\bbtc\b|\bethereum\b|\bcrypto(?:currency)?\b|\baltcoin\b|บิตคอยน์?|บิทคอยน์?|คริปโต(?:เคอเรนซี)?|เหรียญดิจิทัล))/iu
 
 const QUANTUM_SUBJECT_RE =
   /(?:quantum|ควอนตัม|ควอนตั้ม|qubit|คิวบิต|qbit|qudit|post[- ]?quantum|โพสต์[- ]?ควอนตัม|quantinuum|jiuzhang|จิ่วจาง|sycamore|quantum[- ]?(?:computing|computer|communication|sensing|materials?|education|policy|industry|fundamentals|information|technology|mechanics|physics|algorithm|error correction|circuit)|คอมพิวเตอร์ควอนตัม|กลศาสตร์ควอนตัม|ฟิสิกส์ควอนตัม|เทคโนโลยีควอนตัม|การเข้ารหัสเชิงควอนตัม|การสื่อสารควอนตัม|การตรวจจับควอนตัม|วัสดุควอนตัม|อัลกอริทึมควอนตัม|ควอนตัมคอมพิวติ้ง|ควอนตัมคอมพิวติง|คิวบิต|ควอนตัมบิต|superposition|entanglement|พัวพัน|qkd|quantum[- ]safe|quantum[- ]resistant)/iu
+
+const STRONG_QUANTUM_SUBJECT_RE =
+  /(?:qubit|คิวบิต|qbit|qudit|post[- ]?quantum|โพสต์[- ]?ควอนตัม|quantinuum|jiuzhang|จิ่วจาง|sycamore|quantum[- ]?(?:computing|computer|communication|sensing|materials?|education|policy|industry|fundamentals|information|technology|mechanics|physics|algorithm|error correction|circuit|cryptograph(?:y|ic)|encryption|key distribution|key exchange|network|internet|satellite|radar|sensor|clock|simulation|supremacy|advantage|annealing|gate|chip|device|hardware)|คอมพิวเตอร์ควอนตัม|กลศาสตร์ควอนตัม|ฟิสิกส์ควอนตัม|เทคโนโลยีควอนตัม|การเข้ารหัสเชิงควอนตัม|การสื่อสารควอนตัม|การตรวจจับควอนตัม|วัสดุควอนตัม|อัลกอริทึมควอนตัม|ควอนตัมคอมพิวติ้ง|ควอนตัมคอมพิวติง|ควอนตัมบิต|superposition|entanglement|พัวพัน|qkd|quantum[- ]safe|quantum[- ]resistant)/iu
+
+const GENERAL_ECONOMY_ASEAN_RE =
+  /(?:\basean\b|อาเซียน|\beconom(?:y|ies|ic|ics)\b|เศรษฐกิจ|จีดีพี|\bgdp\b|\binflation\b|เงินเฟ้อ|\btrade\b|การค้า|\bexports?\b|ส่งออก|\bimports?\b|นำเข้า|\bfdi\b|ลงทุน|\bmarket(?:s)?\b|ตลาด(?:หุ้น|ทุน)?|\bstocks?\b|หุ้น|baht|เงินบาท|interest rate|ดอกเบี้ย|fiscal|งบประมาณ|tourism|ท่องเที่ยว|\bgrowth\b|เติบโต)/iu
 
 const THAI_SIGNAL_RE =
   /(?:[\u0E00-\u0E7F]|\bthailand\b|\bthai\b|กรุงเทพ|เชียงใหม่|จุฬา|มหาวิทยาลัย|สถาบัน|ประเทศไทย|ไทย)/iu
@@ -84,10 +138,80 @@ function combinedText(row: QualitySourceFields): string {
   return `${row.title ?? ''}\n${row.raw_text ?? ''}`
 }
 
+export function extractHostname(url?: string | null): string | null {
+  const raw = url?.trim()
+  if (!raw) return null
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    return parsed.hostname.toLowerCase().replace(/\.$/, '')
+  } catch {
+    return null
+  }
+}
+
+export function hostnameMatchesDomain(hostname: string | null | undefined, domain: string): boolean {
+  const host = hostname?.trim().toLowerCase().replace(/\.$/, '') ?? ''
+  const normalized = domain.trim().toLowerCase().replace(/^\.+/, '')
+  if (!host || !normalized) return false
+  return host === normalized || host.endsWith(`.${normalized}`)
+}
+
+function findMatchingDomain(
+  hostname: string | null,
+  domains: readonly string[],
+): string | null {
+  if (!hostname) return null
+  for (const domain of domains) {
+    if (hostnameMatchesDomain(hostname, domain)) return domain
+  }
+  return null
+}
+
 export function isAllowlistedChannel(channelTitle?: string | null): boolean {
   const channel = channelTitle?.trim() ?? ''
   if (!channel) return false
   return YOUTUBE_ALLOWLIST_RE.test(channel)
+}
+
+export function isInstitutionalChannel(channelTitle?: string | null): boolean {
+  const channel = channelTitle?.trim() ?? ''
+  if (!channel) return false
+  return INSTITUTIONAL_CHANNEL_RE.test(channel)
+}
+
+export function classifyCredibilityTier(row: QualitySourceFields): CredibilityClassification {
+  const platform = (row.platform ?? '').trim().toLowerCase()
+  if (platform === 'manual_seed') {
+    return { tier: 1, tierKey: 'institutional', reason: 'manual_seed' }
+  }
+
+  const hostname = extractHostname(row.url)
+  if (findMatchingDomain(hostname, VERIFIED_MEDIA_DOMAINS) && hostname) {
+    return {
+      tier: 2,
+      tierKey: 'verified_media',
+      reason: `verified_media_domain:${hostname}`,
+    }
+  }
+  if (findMatchingDomain(hostname, INSTITUTIONAL_DOMAINS) && hostname) {
+    return {
+      tier: 1,
+      tierKey: 'institutional',
+      reason: `institutional_domain:${hostname}`,
+    }
+  }
+  if (isInstitutionalChannel(row.channel_title)) {
+    return { tier: 1, tierKey: 'institutional', reason: 'institutional_youtube_channel' }
+  }
+  if (isAllowlistedChannel(row.channel_title)) {
+    return { tier: 2, tierKey: 'verified_media', reason: 'allowlisted_youtube_channel' }
+  }
+  return { tier: 3, tierKey: 'community', reason: 'community_source' }
+}
+
+export function hasStrongQuantumSignal(text: string): boolean {
+  return STRONG_QUANTUM_SUBJECT_RE.test(text)
 }
 
 export function isPostQuantumResearch(text: string): boolean {
@@ -124,9 +248,17 @@ export function assessSourceQuality(row: QualitySourceFields): QualityAssessment
   const summary = `${title}\n${(row.raw_text ?? '').slice(0, 200)}`
   const platform = (row.platform ?? '').trim().toLowerCase()
   const allowlisted = isAllowlistedChannel(row.channel_title)
+  const institutionalChannel = isInstitutionalChannel(row.channel_title)
+  const credibility = classifyCredibilityTier(row)
+  const cryptoClickbait = CRYPTO_SENSATIONAL_RE.test(summary)
+  const spamClickbait = isSpamClickbait(title)
+  const clickbait = spamClickbait || cryptoClickbait
   const reasons: QualityReason[] = []
 
-  if (CRYPTO_RE.test(summary) && !isPostQuantumResearch(summary)) {
+  if (
+    (CRYPTO_RE.test(summary) || cryptoClickbait) &&
+    !(isPostQuantumResearch(summary) && credibility.tier <= 2 && !clickbait)
+  ) {
     reasons.push('off_topic_crypto')
   }
   if (PSEUDOSCIENCE_RE.test(summary)) {
@@ -138,16 +270,21 @@ export function assessSourceQuality(row: QualitySourceFields): QualityAssessment
   ) {
     reasons.push('sci_fi_entertainment')
   }
-  if (isSpamClickbait(title)) {
+  if (spamClickbait) {
     reasons.push('spam_clickbait')
   }
-  if (isLowEffortShort(row) && !allowlisted) {
+  if (isLowEffortShort(row) && !institutionalChannel) {
     reasons.push('low_effort_shorts')
   }
   if (platform === 'youtube' && Number(row.view_count ?? 0) < MIN_YOUTUBE_VIEWS && !allowlisted) {
     reasons.push('youtube_low_views')
   }
   if (!QUANTUM_SUBJECT_RE.test(text)) {
+    reasons.push('not_quantum_tech')
+  } else if (
+    (platform === 'youtube' && !allowlisted && !hasStrongQuantumSignal(text)) ||
+    (GENERAL_ECONOMY_ASEAN_RE.test(text) && !hasStrongQuantumSignal(title))
+  ) {
     reasons.push('not_quantum_tech')
   }
 

@@ -113,6 +113,8 @@ export interface SourceItem {
   like_count?: number
   comment_count?: number
   relevance_confidence?: number | null
+  credibility_tier?: 1 | 2 | 3
+  credibility_label?: 'institutional' | 'verified_media' | 'community'
 }
 
 export interface AnalyticsFilters {
@@ -236,18 +238,20 @@ export interface SourcesQueryParams {
   platform?: string
   q?: string
   quality?: string
+  tier?: string
 }
 
 export function useSourcesQuery(params: MaybeRefOrGetter<SourcesQueryParams> = {}) {
   return useQuery({
     queryKey: computed(() => {
       const value = toValue(params) ?? {}
-      return ['sources', value.year ?? '', value.platform ?? '', value.q ?? '', value.quality ?? '']
+      return ['sources', value.year ?? '', value.platform ?? '', value.q ?? '', value.quality ?? '', value.tier ?? '']
     }),
     queryFn: async (): Promise<SourceItem[]> => {
       const value = toValue(params) ?? {}
       const quality = value.quality && value.quality !== 'all' ? value.quality : undefined
-      if (!value.year && !value.platform && !value.q && !quality) {
+      const tier = value.tier && value.tier !== 'all' ? value.tier : undefined
+      if (!value.year && !value.platform && !value.q && !quality && !tier) {
         const data = await fetchSnapshot<{ items?: SourceItem[] }>(
           '/data/sources.json',
           '/api/sources?page=1&page_size=1000',
@@ -262,6 +266,7 @@ export function useSourcesQuery(params: MaybeRefOrGetter<SourcesQueryParams> = {
         if (value.platform) query.set('platform', value.platform)
         if (value.q) query.set('search', value.q)
         if (quality) query.set('quality', quality)
+        if (tier) query.set('tier', tier)
         query.set('page_size', '100')
         query.set('page', String(page))
         return query.toString()
@@ -1729,6 +1734,7 @@ export interface ResearcherProfileResponse {
     id: string
     handle?: string | null
     display_name: string
+    banner_variant?: string | null
     organization: string | null
     focus: string | null
     avatar_url: string | null

@@ -55,6 +55,7 @@ researcherRoutes.get('/researchers/:id', async (c) => {
       id: string
       handle: string | null
       display_name: string
+      banner_variant: string | null
       organization: string | null
       focus: string | null
       avatar_url: string | null
@@ -64,7 +65,7 @@ researcherRoutes.get('/researchers/:id', async (c) => {
       last_seen_at: string | null
     }[]
   >`
-    SELECT id, handle, display_name, organization, focus, avatar_url, bio, website_url, created_at, last_seen_at
+    SELECT id, handle, display_name, banner_variant, organization, focus, avatar_url, bio, website_url, created_at, last_seen_at
     FROM local_users
     WHERE id = ${param} OR LOWER(handle) = LOWER(${param})
     ORDER BY CASE WHEN id = ${param} THEN 0 ELSE 1 END

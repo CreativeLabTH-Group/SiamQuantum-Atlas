@@ -17,7 +17,7 @@ trap cleanup EXIT INT TERM
 (cd server && exec env PORT="${API_PORT:-8766}" bun --watch src/index.ts) &
 api_pid=$!
 
-(cd frontend && exec ./node_modules/.bin/vite) &
+(cd frontend && exec bun --bun ./node_modules/.bin/vite) &
 web_pid=$!
 
 echo "API:  http://127.0.0.1:${API_PORT:-8766}"

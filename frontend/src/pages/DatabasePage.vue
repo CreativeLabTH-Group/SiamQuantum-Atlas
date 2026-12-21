@@ -22,8 +22,9 @@ const searchQuery = ref(String(route.query.q ?? ''))
 const selectedPlatform = ref('all')
 const selectedYear = ref('all')
 const selectedQuality = ref('all')
+const selectedCredibility = ref('credible')
 const { data: sources, isPending, isError, error: sourcesError, refetch } = useSourcesQuery(
-  computed(() => ({ quality: selectedQuality.value }))
+  computed(() => ({ quality: selectedQuality.value, tier: selectedCredibility.value }))
 )
 const { data: approvedSubmissions } = useApprovedSubmissionsQuery()
 const filtersOpen = ref(false)
@@ -76,6 +77,8 @@ function submissionToSource(item: AdminSubmission): SourceItem | null {
     published_year: Number.isFinite(parsedYear) ? parsedYear : new Date().getFullYear(),
     raw_text: item.description,
     channel_title: item.submitted_by,
+    credibility_tier: 3,
+    credibility_label: 'community',
   }
 }
 
@@ -94,7 +97,27 @@ function sourcePriority(platform: string): number {
   }
 }
 
+function sourceTier(item: SourceItem): number {
+  if (
+    item.credibility_tier === 1 ||
+    item.credibility_tier === 2 ||
+    item.credibility_tier === 3
+  ) {
+    return item.credibility_tier
+  }
+  switch (item.credibility_label) {
+    case 'institutional':
+      return 1
+    case 'verified_media':
+      return 2
+    default:
+      return 3
+  }
+}
+
 function compareSources(a: SourceItem, b: SourceItem): number {
+  const tierDiff = sourceTier(a) - sourceTier(b)
+  if (tierDiff !== 0) return tierDiff
   const priorityDiff = sourcePriority(a.platform) - sourcePriority(b.platform)
   if (priorityDiff !== 0) return priorityDiff
   const confidenceDiff =
@@ -112,7 +135,9 @@ function compareSources(a: SourceItem, b: SourceItem): number {
 
 const allSources = computed(() => {
   const base = sources.value ?? []
-  const includeCommunity = selectedQuality.value === 'all' || selectedQuality.value === 'verified'
+  const includeCommunity =
+    selectedCredibility.value === 'all' &&
+    (selectedQuality.value === 'all' || selectedQuality.value === 'verified')
   if (!includeCommunity) return [...base].sort(compareSources)
   const seen = new Set(base.map((item) => item.url))
   const community = (approvedSubmissions.value ?? [])
@@ -152,7 +177,7 @@ const shownStart = computed(() =>
 )
 const shownEnd = computed(() => Math.min(currentPage.value * pageSize, filteredSources.value.length))
 
-watch([searchQuery, selectedPlatform, selectedYear, selectedQuality], () => {
+watch([searchQuery, selectedPlatform, selectedYear, selectedQuality, selectedCredibility], () => {
   currentPage.value = 1
 })
 
@@ -223,6 +248,43 @@ function formatCount(value?: number): string {
   if (!value) return ''
   return formatCompactNumber(value)
 }
+
+type CredibilityBadgeKey = 'institutional' | 'verified_media' | 'community'
+
+function normalizedCredibility(item: SourceItem): CredibilityBadgeKey {
+  if (
+    item.credibility_label === 'institutional' ||
+    item.credibility_label === 'verified_media' ||
+    item.credibility_label === 'community'
+  ) {
+    return item.credibility_label
+  }
+  if (item.credibility_tier === 1) return 'institutional'
+  if (item.credibility_tier === 2) return 'verified_media'
+  return 'community'
+}
+
+function credibilityLabel(item: SourceItem): string {
+  switch (normalizedCredibility(item)) {
+    case 'institutional':
+      return t('Institutional')
+    case 'verified_media':
+      return t('Verified Media')
+    default:
+      return t('Community')
+  }
+}
+
+function credibilityDotClass(item: SourceItem): string {
+  switch (normalizedCredibility(item)) {
+    case 'institutional':
+      return 'bg-accent'
+    case 'verified_media':
+      return 'bg-success'
+    default:
+      return 'bg-muted'
+  }
+}
 </script>
 
 <template>
@@ -276,7 +338,7 @@ function formatCount(value?: number): string {
       </div>
       <!-- Filters Bar -->
       <div
-        class="flex flex-col gap-3 w-full sm:flex-row sm:items-center sm:justify-end"
+        class="flex flex-col gap-3 w-full sm:flex-row sm:flex-wrap sm:items-center sm:justify-end"
         :class="filtersOpen ? '' : 'hidden lg:flex'"
       >
         <div class="order-1 w-full max-w-[420px] sm:order-1">
@@ -321,6 +383,23 @@ function formatCount(value?: number): string {
             </Select>
           </div>
 
+          <div class="order-2 col-span-2 min-w-0 w-full sm:col-span-1 sm:w-auto">
+            <Select v-model="selectedCredibility">
+              <SelectTrigger
+                class="w-full sm:w-[230px] bg-surface border-subtle hover:bg-surface-hover"
+                :aria-label="t('Credibility tier')"
+              >
+                <SelectValue :placeholder="t('Credible Sources')" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="credible">{{ t('Credible (Institutional & Verified Media)') }}</SelectItem>
+                <SelectItem value="1">{{ t('Institutional & Academic Only') }}</SelectItem>
+                <SelectItem value="2">{{ t('Verified Media') }}</SelectItem>
+                <SelectItem value="all">{{ t('All Sources (Include Community / Unverified)') }}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           <div class="order-3 col-span-2 min-w-0 w-full sm:col-span-1 sm:w-auto">
             <Select v-model="selectedYear">
               <SelectTrigger class="w-full sm:w-[130px] bg-surface border-subtle hover:bg-surface-hover">
@@ -345,6 +424,7 @@ function formatCount(value?: number): string {
               <col style="width: 96px">
               <col>
               <col style="width: 120px">
+              <col style="width: 138px">
               <col style="width: 70px">
               <col style="width: 112px">
             </colgroup>
@@ -353,27 +433,28 @@ function formatCount(value?: number): string {
                 <th class="p-3.5 pl-5">{{ t('ID') }}</th>
                 <th class="p-3.5">{{ t('Title / Subject') }}</th>
                 <th class="p-3.5">{{ t('Platform') }}</th>
+                <th class="p-3.5">{{ t('Credibility') }}</th>
                 <th class="p-3.5">{{ t('Year') }}</th>
                 <th class="p-3.5 text-right pr-5">{{ t('Provenance') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-subtle">
               <tr v-if="isPending">
-                <td colspan="5" class="p-8 text-center text-muted">
+                <td colspan="6" class="p-8 text-center text-muted">
                   <div class="space-y-3 max-w-md mx-auto">
                     <Skeleton v-for="i in 5" :key="i" variant="text" />
                   </div>
                 </td>
               </tr>
               <tr v-else-if="isError">
-                <td colspan="5" class="p-8 text-center text-xs text-danger">
+                <td colspan="6" class="p-8 text-center text-xs text-danger">
                   <p class="font-semibold m-0">{{ t('Unable to load source data') }}</p>
                   <p class="mt-1 text-muted">{{ sourcesError?.message }}</p>
                   <Button size="sm" variant="danger" class="mt-3" @click="refetch()">{{ t('Retry') }}</Button>
                 </td>
               </tr>
               <tr v-else-if="!paginatedSources.length">
-                <td colspan="5" class="p-8">
+                <td colspan="6" class="p-8">
                   <EmptyState :title="t('No Data Here')" />
                 </td>
               </tr>
@@ -393,6 +474,18 @@ function formatCount(value?: number): string {
                 </td>
                 <td class="p-3.5 whitespace-nowrap">
                   <TechLogo :name="platformName(item.platform)" variant="chip" />
+                </td>
+                <td class="p-3.5 whitespace-nowrap">
+                  <span
+                    class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-subtle bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-secondary"
+                  >
+                    <span
+                      class="h-1.5 w-1.5 shrink-0 rounded-full"
+                      :class="credibilityDotClass(item)"
+                      aria-hidden="true"
+                    />
+                    {{ credibilityLabel(item) }}
+                  </span>
                 </td>
                 <td class="p-3.5 text-secondary tabular-nums whitespace-nowrap">{{ item.published_year }}</td>
                 <td class="p-3.5 text-right pr-5 whitespace-nowrap">
@@ -456,12 +549,29 @@ function formatCount(value?: number): string {
                       class="h-full w-full object-cover"
                       @error="markThumbFailed(item.id)"
                     />
-                    <div v-else class="h-full w-full bg-page" />
+                    <img
+                      v-else
+                      src="/covers/datasets.jpg"
+                      :alt="item.title || t('Source thumbnail')"
+                      loading="lazy"
+                      decoding="async"
+                      class="h-full w-full object-cover"
+                    />
                     <div class="absolute left-2.5 top-2.5">
                       <TechLogo :name="platformName(item.platform)" variant="chip" />
                     </div>
                     <span class="absolute right-2.5 top-2.5 rounded-sm border border-subtle bg-surface/95 px-2 py-0.5 text-xs tabular-nums text-primary">
                       {{ item.published_year }}
+                    </span>
+                    <span
+                      class="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-subtle bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-secondary"
+                    >
+                      <span
+                        class="h-1.5 w-1.5 shrink-0 rounded-full"
+                        :class="credibilityDotClass(item)"
+                        aria-hidden="true"
+                      />
+                      {{ credibilityLabel(item) }}
                     </span>
                   </div>
                 </template>

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   MIN_YOUTUBE_VIEWS,
   assessSourceQuality,
+  classifyCredibilityTier,
   formatRejectionReason,
   isAllowlistedChannel,
   isNearDuplicateTitle,
@@ -180,10 +181,267 @@ describe('assessSourceQuality', () => {
     expect(result.rejectionReason).toBe('quality_gate:not_quantum_tech')
   })
 
+  it('rejects Shorts from Tier 2 allowlisted media channels while allowing Tier 1 institutional channels', () => {
+    const shortFields: QualitySourceFields = {
+      platform: 'youtube',
+      title: 'Quantum computing in 60 seconds #Shorts',
+      raw_text:
+        'A quick quantum computing explainer covering qubits and entanglement.',
+      url: 'https://www.youtube.com/shorts/tier-two',
+      view_count: 50000,
+    }
+
+    const media = assessSourceQuality(
+      source({ ...shortFields, channel_title: 'Blognone' }),
+    )
+    const institution = assessSourceQuality(
+      source({ ...shortFields, channel_title: 'MIT Department of Physics' }),
+    )
+
+    expect(media.accepted).toBe(false)
+    expect(media.reasons).toContain('low_effort_shorts')
+    expect(classifyCredibilityTier({ platform: 'youtube', channel_title: 'Blognone' }).tier).toBe(2)
+    expect(institution.accepted).toBe(true)
+    expect(institution.reasons).toEqual([])
+  })
+
+  it('rejects Bitcoin and hack-in-seconds clickbait even with quantum and Google mentions', () => {
+    const bitcoinDead = assessSourceQuality(
+      source({
+        platform: 'manual_seed',
+        title: 'Bitcoin ตาย! Google quantum computing แฮกใน 5 วินาที',
+        raw_text:
+          'Google quantum computer breakthrough will hack Bitcoin in 5 seconds as post-quantum cryptography arrives; crypto price collapses.',
+      }),
+    )
+    const cryptoPrice = assessSourceQuality(
+      source({
+        title: 'Bitcoin price prediction with Google quantum computing',
+        raw_text:
+          'Analysts say Google quantum computing news could move Bitcoin price and crypto markets.',
+      }),
+    )
+    const hackSeconds = assessSourceQuality(
+      source({
+        platform: 'youtube',
+        channel_title: 'Daily Tech Clips',
+        url: 'https://www.youtube.com/watch?v=hack',
+        view_count: 100000,
+        title: 'Google quantum computer แฮกใน 5 วินาที',
+        raw_text:
+          'Google quantum computing and qubits used to แฮก encryption in 5 seconds.',
+      }),
+    )
+
+    expect(bitcoinDead.accepted).toBe(false)
+    expect(bitcoinDead.reasons).toContain('off_topic_crypto')
+    expect(bitcoinDead.primaryReason).toBe('off_topic_crypto')
+    expect(cryptoPrice.accepted).toBe(false)
+    expect(cryptoPrice.reasons).toContain('off_topic_crypto')
+    expect(hackSeconds.accepted).toBe(false)
+    expect(hackSeconds.reasons).toContain('spam_clickbait')
+  })
+
+  it('allows genuine post-quantum cryptography research on Tier 1 and Tier 2 sources but rejects Tier 3 crypto mentions', () => {
+    const fields: QualitySourceFields = {
+      title: 'Post-quantum cryptography migration for Bitcoin wallets',
+      raw_text:
+        'NIST FIPS 203 ML-KEM and ML-DSA post-quantum encryption can protect cryptocurrency wallets and Bitcoin keys against quantum attacks.',
+    }
+
+    const institutional = assessSourceQuality(
+      source({ ...fields, platform: 'manual_seed' }),
+    )
+    const verifiedMedia = assessSourceQuality(
+      source({ ...fields, url: 'https://www.blognone.com/node/pqc' }),
+    )
+    const community = assessSourceQuality(
+      source({
+        ...fields,
+        platform: 'web',
+        url: 'https://unknown-blog.example/pqc',
+      }),
+    )
+
+    expect(institutional.accepted).toBe(true)
+    expect(institutional.reasons).toEqual([])
+    expect(verifiedMedia.accepted).toBe(true)
+    expect(verifiedMedia.reasons).toEqual([])
+    expect(community.accepted).toBe(false)
+    expect(community.reasons).toContain('off_topic_crypto')
+  })
+
+  it('rejects tangential economy and ASEAN news that only mentions quantum in passing', () => {
+    const result = assessSourceQuality(
+      source({
+        platform: 'web',
+        url: 'https://www.reuters.com/markets/asean-outlook-2025',
+        title: 'ASEAN economies set for steady growth as trade recovers',
+        raw_text:
+          'Southeast Asian economies and ASEAN trade ministers discussed GDP growth, inflation, exports and tourism; a brief mention of quantum technology appeared in the closing statement.',
+      }),
+    )
+
+    expect(result.accepted).toBe(false)
+    expect(result.reasons).toContain('not_quantum_tech')
+    expect(result.primaryReason).toBe('not_quantum_tech')
+  })
+
+  it('enforces stricter view and strong-signal thresholds on non-allowlisted YouTube channels', () => {
+    const base: QualitySourceFields = {
+      platform: 'youtube',
+      channel_title: 'Random Quantum Channel',
+      url: 'https://www.youtube.com/watch?v=views',
+      title: 'Quantum computing explained',
+      raw_text:
+        'An introduction to quantum computing, qubits and entanglement.',
+    }
+
+    const below = assessSourceQuality(source({ ...base, view_count: 999 }))
+    const atThreshold = assessSourceQuality(
+      source({ ...base, view_count: 1000 }),
+    )
+    const weak = assessSourceQuality(
+      source({
+        platform: 'youtube',
+        channel_title: 'Random Quantum Channel',
+        url: 'https://www.youtube.com/watch?v=weak',
+        view_count: 50000,
+        title: 'Quantum news roundup',
+        raw_text: "A brief mention of quantum in today's news update.",
+      }),
+    )
+
+    expect(below.accepted).toBe(false)
+    expect(below.primaryReason).toBe('youtube_low_views')
+    expect(atThreshold.accepted).toBe(true)
+    expect(weak.accepted).toBe(false)
+    expect(weak.reasons).toContain('not_quantum_tech')
+    expect(weak.primaryReason).toBe('not_quantum_tech')
+  })
+
   it('formats rejection reasons consistently', () => {
     expect(formatRejectionReason('duplicate_title')).toBe(
       'quality_gate:duplicate_title',
     )
+  })
+})
+
+describe('classifyCredibilityTier', () => {
+  it('classifies manual seeds, institutional domains, and institutional channels as tier 1', () => {
+    expect(
+      classifyCredibilityTier({
+        platform: 'manual_seed',
+        url: 'https://example.com/seed',
+      }),
+    ).toEqual({
+      tier: 1,
+      tierKey: 'institutional',
+      reason: 'manual_seed',
+    })
+
+    const chula = classifyCredibilityTier({
+      platform: 'web',
+      url: 'https://www.chula.ac.th/quantum',
+    })
+    expect(chula.tier).toBe(1)
+    expect(chula.tierKey).toBe('institutional')
+    expect(chula.reason).toContain('institutional_domain')
+
+    expect(
+      classifyCredibilityTier({
+        platform: 'web',
+        url: 'https://research.ibm.com/quantum',
+      }).tier,
+    ).toBe(1)
+    expect(
+      classifyCredibilityTier({
+        platform: 'web',
+        url: 'https://sq2.chula.ac.th/',
+      }).tier,
+    ).toBe(1)
+    expect(
+      classifyCredibilityTier({
+        platform: 'youtube',
+        url: 'https://www.youtube.com/watch?v=abc',
+        channel_title: 'MIT Department of Physics',
+      }),
+    ).toEqual({
+      tier: 1,
+      tierKey: 'institutional',
+      reason: 'institutional_youtube_channel',
+    })
+  })
+
+  it('classifies verified media domains and allowlisted channels as tier 2', () => {
+    const blognone = classifyCredibilityTier({
+      platform: 'web',
+      url: 'https://www.blognone.com/node/123',
+    })
+    expect(blognone.tier).toBe(2)
+    expect(blognone.tierKey).toBe('verified_media')
+    expect(blognone.reason).toContain('verified_media_domain')
+    expect(
+      classifyCredibilityTier({
+        platform: 'web',
+        url: 'https://www.thaipbs.or.th/news/1',
+      }).tier,
+    ).toBe(2)
+    expect(
+      classifyCredibilityTier({
+        platform: 'web',
+        url: 'https://reuters.com/technology/quantum',
+      }).tier,
+    ).toBe(2)
+    expect(
+      classifyCredibilityTier({
+        platform: 'youtube',
+        url: 'https://www.youtube.com/watch?v=abc',
+        channel_title: 'Blognone',
+      }),
+    ).toEqual({
+      tier: 2,
+      tierKey: 'verified_media',
+      reason: 'allowlisted_youtube_channel',
+    })
+  })
+
+  it('classifies unknown sources as tier 3 and ignores lookalike domains and invalid URLs', () => {
+    expect(
+      classifyCredibilityTier({
+        platform: 'web',
+        url: 'https://evil-ibm.com/quantum',
+      }),
+    ).toEqual({
+      tier: 3,
+      tierKey: 'community',
+      reason: 'community_source',
+    })
+    expect(
+      classifyCredibilityTier({
+        platform: 'web',
+        url: 'https://ibm.com.evil.example/quantum',
+      }).tier,
+    ).toBe(3)
+    expect(
+      classifyCredibilityTier({
+        platform: 'web',
+        url: 'not a valid url',
+      }).tier,
+    ).toBe(3)
+    expect(
+      classifyCredibilityTier({
+        platform: 'youtube',
+        url: 'https://www.youtube.com/watch?v=abc',
+        channel_title: 'Random Creator',
+      }).tier,
+    ).toBe(3)
+    expect(
+      classifyCredibilityTier({
+        platform: 'community',
+        url: 'https://example.com/post',
+      }).tier,
+    ).toBe(3)
   })
 })
 

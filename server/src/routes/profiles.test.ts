@@ -70,6 +70,14 @@ describe('profiles', () => {
     expect((await patchProfile(b.cookie, { handle: 'alice-q' })).status).toBe(409)
   })
 
+  it('persists and returns the selected profile banner public variant', async () => {
+    const a = await registerUser('banner')
+    expect((await patchProfile(a.cookie, { banner_variant: 'aurora' })).status).toBe(200)
+    const profile = ((await (await app.request(`/api/researchers/${a.userId}`)).json()) as any).data
+    expect(profile.banner_variant).toBe('aurora')
+    expect(profile.researcher.banner_variant).toBe('aurora')
+  })
+
   it('serves public profile by id and handle without email or exact last_seen_at', async () => {
     const a = await registerUser('carol')
     await patchProfile(a.cookie, { handle: 'carol-q' })

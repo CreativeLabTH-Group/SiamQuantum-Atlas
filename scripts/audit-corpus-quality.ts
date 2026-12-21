@@ -4,8 +4,10 @@ import { dirname, resolve } from 'node:path'
 import {
   MIN_PUBLIC_CONFIDENCE,
   assessSourceQuality,
+  classifyCredibilityTier,
   formatRejectionReason,
   selectUniqueSources,
+  type CredibilityTier,
   type QualitySourceFields,
 } from '../server/src/lib/corpusQuality'
 
@@ -153,6 +155,16 @@ function formatReasonBreakdown(plans: PlannedRow[]): Array<[string, number]> {
   })
 }
 
+function credibilityTierBreakdown(
+  rows: CorpusRow[],
+): Record<CredibilityTier, number> {
+  const counts: Record<CredibilityTier, number> = { 1: 0, 2: 0, 3: 0 }
+  for (const row of rows) {
+    counts[classifyCredibilityTier(row).tier] += 1
+  }
+  return counts
+}
+
 function planCleanup(candidates: CorpusRow[]): PlannedRow[] {
   const planned = new Map<number, PlannedRow>()
   const accepted: CorpusRow[] = []
@@ -253,6 +265,7 @@ function main(): void {
     const strictScopePlanned = strictScopeCandidates.filter((row) =>
       plannedIds.has(row.id),
     ).length
+    const tierBreakdown = credibilityTierBreakdown(candidates)
     const breakdown = formatReasonBreakdown(plans)
     const shown = Math.min(30, plans.length)
 
@@ -271,6 +284,10 @@ function main(): void {
       `Strict public-scope candidates to soft-hide: ${strictScopePlanned}`,
     )
     console.log(`Rows to soft-hide: ${plans.length}`)
+    console.log('Breakdown by credibility_tier:')
+    console.log(`  1 (institutional): ${tierBreakdown[1]}`)
+    console.log(`  2 (verified_media): ${tierBreakdown[2]}`)
+    console.log(`  3 (community): ${tierBreakdown[3]}`)
     console.log('Breakdown by reason:')
     if (breakdown.length === 0) {
       console.log('  (none)')

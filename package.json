@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "check:slop": "bun scripts/check-slop.ts",
+    "check:i18n": "bun frontend/scripts/check-i18n.ts",
+    "check:ui": "bun frontend/scripts/check-ui.ts",
     "docs:api": "bun scripts/gen-api-docs.ts",
     "check:docs": "bun scripts/gen-api-docs.ts --check",
     "typecheck:worker": "cd worker && bun --bun ./node_modules/.bin/tsc --noEmit"

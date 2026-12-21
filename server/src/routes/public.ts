@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { getSql, PUBLIC_SCOPE, relevanceMeta, scopeClause, type AppEnv } from '../db/client'
 import { fail, intParam, ok } from '../lib/http'
 import { cacheResponse } from '../lib/cache'
+import { classifyCredibilityTier, type QualitySourceFields } from '../lib/corpusQuality'
 
 export const publicRoutes = new Hono<AppEnv>()
 
@@ -254,6 +255,21 @@ publicRoutes.get('/sources', async (c) => {
       return fail(c, 422, 'quality_invalid', 'Invalid quality filter. Expected one of: all, verified, curated, press, news, youtube.')
     }
 
+    const tierParam = c.req.query('tier')?.trim().toLowerCase() ?? ''
+    let tierFilter: '1' | '2' | '3' | 'credible' | null = null
+    if (tierParam === '' || tierParam === 'all') {
+      tierFilter = null
+    } else if (
+      tierParam === '1' ||
+      tierParam === '2' ||
+      tierParam === '3' ||
+      tierParam === 'credible'
+    ) {
+      tierFilter = tierParam
+    } else {
+      return fail(c, 422, 'tier_invalid', 'Invalid tier filter. Expected one of: all, credible, 1, 2, 3.')
+    }
+
     const sourceId = c.req.query('source_id')
     if (sourceId) add((p) => `s.id = ${p}`, Number.parseInt(sourceId, 10))
     const year = c.req.query('year')
@@ -269,12 +285,7 @@ publicRoutes.get('/sources', async (c) => {
 
     const where = `WHERE ${conditions.join(' AND ')}`
     const offset = (page - 1) * pageSize
-    const [totalRow] = await sql.unsafe<{ total: number }[]>(
-      `SELECT CAST(COUNT(*) AS INTEGER) AS total FROM sources s LEFT JOIN entities e ON e.source_id = s.id ${where}`,
-      params
-    )
-    const items = await sql.unsafe<SourceRow[]>(
-      `SELECT s.*, e.content_type, e.production_type, e.area, e.engagement_level,
+    const baseSelect = `SELECT s.*, e.content_type, e.production_type, e.area, e.engagement_level,
               e.media_format, e.user_intent,
               CASE WHEN EXISTS (
                 SELECT 1 FROM geo g
@@ -283,11 +294,55 @@ publicRoutes.get('/sources', async (c) => {
               ) THEN 1 ELSE 0 END AS has_real_geo
        FROM sources s
        LEFT JOIN entities e ON e.source_id = s.id
-       ${where}
+       ${where}`
+
+    if (tierFilter) {
+      const rows = await sql.unsafe<SourceRow[]>(
+        `${baseSelect}
+         ORDER BY ${SOURCE_CREDIBILITY_ORDER}`,
+        params
+      )
+      const classified = rows
+        .map((row) => ({ row, classification: classifyCredibilityTier(row as QualitySourceFields) }))
+        .filter(({ classification }) => {
+          if (tierFilter === 'credible') return classification.tier === 1 || classification.tier === 2
+          return String(classification.tier) === tierFilter
+        })
+      const items = classified.slice(offset, offset + pageSize).map(({ row, classification }) => ({
+        ...row,
+        credibility_tier: classification.tier,
+        credibility_label: classification.tierKey,
+      }))
+      return ok(
+        c,
+        {
+          total: classified.length,
+          page,
+          page_size: pageSize,
+          items,
+        },
+        { relevance: await relevanceMeta(sql) }
+      )
+    }
+
+    const [totalRow] = await sql.unsafe<{ total: number }[]>(
+      `SELECT CAST(COUNT(*) AS INTEGER) AS total FROM sources s LEFT JOIN entities e ON e.source_id = s.id ${where}`,
+      params
+    )
+    const rows = await sql.unsafe<SourceRow[]>(
+      `${baseSelect}
        ORDER BY ${SOURCE_CREDIBILITY_ORDER}
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, pageSize, offset]
     )
+    const items = rows.map((row) => {
+      const classification = classifyCredibilityTier(row as QualitySourceFields)
+      return {
+        ...row,
+        credibility_tier: classification.tier,
+        credibility_label: classification.tierKey,
+      }
+    })
     return ok(
       c,
       {

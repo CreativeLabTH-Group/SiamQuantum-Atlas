@@ -66,6 +66,7 @@ curl -sS "/api/corpus/coverage?year=2026"
 | `include_filtered` | query | `string` | No | - |
 | `relevance_scope` | query | `string` | No | - |
 | `quality` | query | `string` | No | - |
+| `tier` | query | `string` | No | - |
 | `source_id` | query | `string` | No | - |
 | `year` | query | `string` | No | - |
 | `platform` | query | `string` | No | - |

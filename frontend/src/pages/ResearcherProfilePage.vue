@@ -32,6 +32,7 @@ import MarkdownRenderer from '@/components/ui/MarkdownRenderer.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { t } from '@/composables/useLocale'
 import { formatDate } from '@/lib/format'
+import { getProfileBannerTheme, getProfileCoverImage } from '@/lib/profileBanner'
 
 type ProfileTabId =
   | 'about'
@@ -66,6 +67,8 @@ const displayName = computed(
   () => data.value?.display_name ?? data.value?.researcher.display_name ?? ''
 )
 const avatarUrl = computed(() => data.value?.avatar_url ?? data.value?.researcher.avatar_url ?? null)
+const bannerTheme = computed(() => getProfileBannerTheme(data.value?.banner_variant))
+const bannerCoverImage = computed(() => getProfileCoverImage(data.value?.banner_variant))
 const organization = computed(
   () => data.value?.organization ?? data.value?.researcher.organization ?? null
 )
@@ -400,21 +403,18 @@ function switchToWork() {
         </div>
 
         <section
-          class="relative rounded-2xl border border-subtle overflow-hidden min-h-[180px] sm:min-h-[220px] bg-gradient-to-br from-surface-card via-surface to-accent/10"
+          class="relative rounded-2xl border border-subtle overflow-hidden min-h-[180px] sm:min-h-[220px]"
+          :style="bannerTheme.style"
         >
           <div
+            v-if="bannerCoverImage"
             aria-hidden="true"
             class="pointer-events-none select-none absolute inset-y-0 right-0 w-full sm:w-[46%] overflow-hidden [mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.45)_45%,black_90%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.45)_45%,black_90%)]"
           >
             <img
-              :src="
-                profile?.banner_variant &&
-                ['datasets', 'models', 'notebooks', 'courses', 'competitions'].includes(profile.banner_variant)
-                  ? `/covers/${profile.banner_variant}.jpg`
-                  : '/covers/datasets.jpg'
-              "
+              :src="bannerCoverImage"
               alt=""
-              class="h-full w-full object-cover opacity-75"
+              class="h-full w-full object-cover opacity-45"
             />
           </div>
 

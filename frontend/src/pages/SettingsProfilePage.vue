@@ -10,15 +10,20 @@ import Input from '@/components/ui/Input.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import SettingsPageLayout from '@/components/SettingsPageLayout.vue'
 import { t } from '@/composables/useLocale'
+import {
+  PROFILE_BANNER_THEMES,
+  getProfileBannerTheme,
+  type ProfileBannerId,
+} from '@/lib/profileBanner'
 
 const HANDLE_RE = /^[a-z0-9_-]{3,30}$/
 
-const bannerVariants = computed(() => [
-  { id: 'default', label: t('Default'), previewClass: 'bg-gradient-to-br from-surface-card via-surface to-accent/15' },
-  { id: 'aurora', label: t('Aurora'), previewClass: 'bg-gradient-to-br from-surface-card via-accent/20 to-emerald-500/15' },
-  { id: 'quantum', label: t('Quantum'), previewClass: 'bg-gradient-to-br from-surface-card via-indigo-500/20 to-accent/15' },
-  { id: 'midnight', label: t('Midnight'), previewClass: 'bg-gradient-to-br from-page via-surface to-surface-hover' },
-])
+const bannerLabels = computed<Record<ProfileBannerId, string>>(() => ({
+  default: t('Default'),
+  aurora: t('Aurora'),
+  quantum: t('Quantum'),
+  midnight: t('Midnight'),
+}))
 
 const queryClient = useQueryClient()
 const { data: authUser, isPending: isAuthPending } = useAuthUserQuery()
@@ -45,6 +50,10 @@ const form = ref({
   bannerVariant: 'default',
   avatarUrl: '',
 })
+
+const selectedBannerTheme = computed(() => getProfileBannerTheme(form.value.bannerVariant))
+const previewDisplayName = computed(() => form.value.displayName.trim() || t('Your Name'))
+const previewHandle = computed(() => form.value.handle.trim().replace(/^@+/, ''))
 
 const isSaving = ref(false)
 const saveSuccess = ref(false)
@@ -341,18 +350,37 @@ async function deleteAccount() {
             <span class="block text-xs font-medium text-secondary">
               {{ t('Profile Banner Theme') }}
             </span>
+            <div class="space-y-1.5">
+              <span class="block text-xs font-medium text-secondary">
+                {{ t('Live Banner Preview') }}
+              </span>
+              <div
+                class="relative flex min-h-[96px] sm:min-h-[112px] items-center gap-4 overflow-hidden rounded-xl border border-subtle px-4 py-4 sm:px-6"
+                :style="selectedBannerTheme.style"
+              >
+                <img
+                  :src="form.avatarUrl || '/default-avatar.svg'"
+                  alt=""
+                  class="h-14 w-14 sm:h-16 sm:w-16 shrink-0 rounded-full border-2 border-white/30 bg-surface-card object-cover"
+                />
+                <div class="min-w-0 space-y-0.5">
+                  <p v-if="previewHandle" class="m-0 break-all text-xs font-medium text-white/75">@{{ previewHandle }}</p>
+                  <p class="m-0 truncate text-lg font-semibold text-white sm:text-xl">{{ previewDisplayName }}</p>
+                </div>
+              </div>
+            </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <button
-                v-for="variant in bannerVariants"
+                v-for="variant in PROFILE_BANNER_THEMES"
                 :key="variant.id"
                 type="button"
                 @click="form.bannerVariant = variant.id"
                 class="group flex min-h-10 w-full min-w-0 flex-col items-start gap-2 rounded-xl border p-2.5 text-left transition-colors cursor-pointer bg-page"
                 :class="form.bannerVariant === variant.id ? 'border-accent' : 'border-subtle hover:border-primary/30'"
               >
-                <div class="h-10 w-full rounded-lg border border-subtle" :class="variant.previewClass" />
+                <div class="h-10 w-full rounded-lg border border-subtle" :style="variant.style" />
                 <div class="flex w-full items-center justify-between gap-1 text-xs font-medium text-primary">
-                  <span class="min-w-0 break-words">{{ variant.label }}</span>
+                  <span class="min-w-0 break-words">{{ bannerLabels[variant.id] }}</span>
                   <Check v-if="form.bannerVariant === variant.id" class="h-3.5 w-3.5 shrink-0 text-accent" />
                 </div>
               </button>
